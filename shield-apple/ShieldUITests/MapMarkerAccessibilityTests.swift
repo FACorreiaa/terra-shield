@@ -98,7 +98,7 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "no event detail")
         let selected = app.buttons.matching(NSPredicate(format: "label CONTAINS ', updated ' AND selected == true")).firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 10), "no event selected after a tap")
-        XCTAssertGreaterThanOrEqual(selected.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(selected.frame.width, Self.minimumTarget)
     }
 
     func testAircraftAreButtonsThatSelect() throws {
@@ -169,10 +169,15 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         throw NoMarker()
     }
 
+    /// 44 pt, less a hair: XCUITest reads the frame back through its own conversion and a marker
+    /// at a fractional position comes back 43.99999999999997 wide (2026-11-26, a base and a quake;
+    /// the app's frame is 44).
+    private static let minimumTarget: CGFloat = 44 - 0.01
+
     private func assertTarget(_ marker: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(marker.elementType, .button, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(marker.frame.width, 44, marker.label, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(marker.frame.height, 44, marker.label, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(marker.frame.width, Self.minimumTarget, marker.label, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(marker.frame.height, Self.minimumTarget, marker.label, file: file, line: line)
         XCTAssertFalse(marker.isSelected, marker.label, file: file, line: line)
     }
 

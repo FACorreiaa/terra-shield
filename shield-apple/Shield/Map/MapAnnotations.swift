@@ -66,17 +66,10 @@ class MarkerView: MKAnnotationView {
     override var accessibilityFrame: CGRect {
         get {
             if isHidden { return .zero }
-            return Self.voiceOverFrame(around: UIAccessibility.convertToScreenCoordinates(bounds, in: self))
+            let grow = CGSize(width: max(0, 44 - bounds.width) / 2, height: max(0, 44 - bounds.height) / 2)
+            return UIAccessibility.convertToScreenCoordinates(bounds.insetBy(dx: -grow.width, dy: -grow.height), in: self)
         }
         set { super.accessibilityFrame = newValue }
-    }
-
-    /// The drawn marker, in screen points, grown to at least 44 × 44 around its centre. Grown
-    /// after the conversion, so the conversion's rounding can't leave it a hair under 44.
-    static func voiceOverFrame(around drawn: CGRect) -> CGRect {
-        let size = CGSize(width: max(44, drawn.width), height: max(44, drawn.height))
-        return CGRect(x: drawn.midX - size.width / 2, y: drawn.midY - size.height / 2,
-                      width: size.width, height: size.height)
     }
 
     override func accessibilityActivate() -> Bool { selectOnMap() }
