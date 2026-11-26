@@ -28,6 +28,21 @@ struct EventMapSnippet: View {
                     .stroke(color, style: StrokeStyle(lineWidth: style.width, lineJoin: .round,
                                                       dash: style.dashed ? [6, 4] : []))
             }
+            // An NHC storm's forecast track over its cone, as on the main map.
+            if let track = EventArea.track(for: event) {
+                MapPolyline(track)
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                ForEach(event.cycloneForecast?.points ?? []) { point in
+                    Annotation("", coordinate: CLLocationCoordinate2D(latitude: point.coordinate.latitude,
+                                                                      longitude: point.coordinate.longitude)) {
+                        Circle()
+                            .fill(color)
+                            .frame(width: 6, height: 6)
+                            .overlay(Circle().strokeBorder(.black.opacity(0.6), lineWidth: 1))
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
             Annotation("", coordinate: CLLocationCoordinate2D(latitude: event.centroid.latitude,
                                                               longitude: event.centroid.longitude)) {
                 HazardMarker(type: event.type, severity: event.severity, kind: event.kind,
@@ -47,7 +62,9 @@ struct EventMapSnippet: View {
         .contentShape(Rectangle())
         .onTapGesture { showOnMap?() }
         .accessibilityElement()
-        .accessibilityLabel("Map of the event’s \(shape.hasShape ? "area" : "location")")
+        .accessibilityLabel(event.cycloneForecast == nil
+            ? "Map of the event’s \(shape.hasShape ? "area" : "location")"
+            : "Map of the storm’s forecast cone and track")
         .accessibilityAddTraits(showOnMap == nil ? [] : .isButton)
         .accessibilityHint(showOnMap == nil ? "" : "Shows it on the main map")
     }
