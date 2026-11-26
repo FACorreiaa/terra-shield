@@ -943,7 +943,7 @@ private struct MapControls: View {
             .accessibilityValue(showsDetections ? "Shown" : "Hidden")
             .accessibilityAddTraits(.isToggle)
             .help(showsDetections ? "Hide satellite heat detections" : "Show satellite heat detections")
-            .keyboardShortcut("h", modifiers: [.command, .option])
+            .keyboardShortcut("e", modifiers: [.command, .option]) // ⌥⌘H is the system's Hide Others
             Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             button("globe.europe.africa", label: "Show the whole world", action: fitWorld)
                 .keyboardShortcut("0", modifiers: .command)
