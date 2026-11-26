@@ -43,6 +43,19 @@ final class CycloneTrackTests: XCTestCase {
         }
     }
 
+    /// MapKit draws only the tiles that touch an overlay's bounds, so the track's bounds leave
+    /// room for the dots at its ends: about 5 pt at world zoom (a 390 pt-wide world) and more
+    /// when zoomed in.
+    func testTheTracksBoundsHoldTheDotsAtItsEnds() throws {
+        let line = try XCTUnwrap(EventArea.track(for: storm(dora)))
+        let points = UnsafeBufferPointer(start: line.points(), count: line.pointCount)
+        let margin = MKMapSize.world.width / 390 * 6
+        for p in points {
+            let dot = MKMapRect(x: p.x - margin, y: p.y - margin, width: margin * 2, height: margin * 2)
+            XCTAssertTrue(line.boundingMapRect.contains(dot), "the dot at \(p) reaches past the track's bounds")
+        }
+    }
+
     func testOnlyAStormWithATrackHasOne() {
         XCTAssertNil(EventArea.track(for: storm(dora, stormId: nil)), "GDACS's cyclones have no track")
         XCTAssertNil(EventArea.track(for: storm([(0, 12.1, -169.8)])), "one point is no line")

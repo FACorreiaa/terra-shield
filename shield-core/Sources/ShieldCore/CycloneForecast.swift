@@ -76,8 +76,12 @@ extension HazardEvent {
                                points: points)
     }
 
+    /// As `JSONDecoder.shield` reads dates: with fractional seconds first (which `.iso8601` alone
+    /// rejects on older systems), then without.
     private static func forecastDate(_ raw: String) -> Date? {
-        try? Date(raw, strategy: .iso8601)
+        if let date = try? Date(raw, strategy: .iso8601.year().month().day()
+            .time(includingFractionalSeconds: true).timeZone(separator: .omitted)) { return date }
+        return try? Date(raw, strategy: .iso8601)
     }
 }
 

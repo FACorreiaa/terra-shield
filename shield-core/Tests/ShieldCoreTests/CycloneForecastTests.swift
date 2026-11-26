@@ -72,6 +72,19 @@ struct CycloneForecastTests {
         #expect(points[1].stormType == nil)
     }
 
+    /// Times read as the rest of the API's are, with or without fractional seconds.
+    @Test func aFractionalTimeIsKept() throws {
+        var event = try decode(CycloneFixture.franklin)
+        event.attrs["forecast"] = .array([
+            .object(["tau": .number(0), "lon": .number(-70.2), "lat": .number(14.5),
+                     "at": .string("2023-08-22T00:00:00.000Z")]),
+        ])
+        event.attrs["forecastIssuedAt"] = .string("2023-08-22T03:00:00.250Z")
+        let forecast = try #require(event.cycloneForecast)
+        #expect(forecast.points.first?.at == date("2023-08-22T00:00:00Z"))
+        #expect(forecast.issuedAt == Date(timeIntervalSince1970: date("2023-08-22T03:00:00Z").timeIntervalSince1970 + 0.25))
+    }
+
     /// NHC's storm-type codes, as NHC names them; a code not listed reads as sent.
     @Test func stormTypesReadAsNHCNamesThem() {
         #expect(CycloneForecast.Point.name(ofStormType: "TD") == "Tropical depression")

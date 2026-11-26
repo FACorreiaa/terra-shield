@@ -105,7 +105,15 @@ enum EventArea {
 
 /// An NHC storm's forecast track (`EventArea.track(for:)`); its own type so the map tells it
 /// from the cone.
-final class CycloneTrack: MKPolyline {}
+final class CycloneTrack: MKPolyline {
+    /// The line's bounds with room for the dots at its ends: MapKit draws only the tiles that
+    /// touch an overlay's bounds, so an end dot past them would be cut. The margin fits a dot
+    /// at world zoom (about 2.6% of the world for a 390 pt-wide world) and more when zoomed in.
+    override var boundingMapRect: MKMapRect {
+        let margin = MKMapSize.world.width * 0.026
+        return super.boundingMapRect.insetBy(dx: -margin, dy: -margin)
+    }
+}
 
 /// The track's line with a dot on each forecast point, in screen points at every zoom; the dot
 /// has a dark ring so it reads on the cone's dashes and on land.
