@@ -94,7 +94,9 @@ an official warning feed covers the country (`coverage`).
 - **Debug only:** the app's Beta and Release configurations leave `ShieldWidgets.appex` out of the
   embed phase (`EXCLUDED_SOURCE_FILE_NAMES`); a Release simulator build has no `PlugIns`. The
   extension target itself still builds in every configuration, so the signing step at S3.9 needs
-  either its profile or the target dropped from the Release build.
+  either its profile or the target dropped from the Release build. A Debug build for a real iPhone signs the extension
+  with the team's wildcard development profile (`84X9WYBF36.*`, checked 2026-11-26), so running it
+  on a device registers no new App ID.
 - It shares the app's `Tokens.gen.swift` and `Assets.xcassets` (synchronized-folder membership),
   so it carries the catalog's images too (about 3.5 MB): fine for Debug, to trim before shipping.
 - Its face, `CountryWidgetView`, is also compiled into the app for the component gallery:
