@@ -681,15 +681,17 @@ INSERT INTO events (
     $12, $13, $14, $15,
     now(), $16, $17,
     CASE WHEN $5::text = 'resolved' THEN 'resolved' ELSE 'created' END,
-    -- First seen active: now, or, for a new version of warnings it
-    -- supersedes (MeteoAlarm), when the earliest of them was first seen,
-    -- so an update is not reported as a new warning. Never set on an
-    -- event that arrives already resolved, or on conflict (kept as is).
-    CASE WHEN $5::text = 'resolved' THEN NULL
-         WHEN EXISTS (SELECT 1 FROM events p WHERE p.source_id = $1
+    -- First seen active: for a new version of warnings it supersedes
+    -- (MeteoAlarm), when the earliest of them was first seen, even if it
+    -- arrives ended, so an update is not reported as a new warning and
+    -- replay (ADR 39) still shows the warning before it; else now. Never
+    -- set on any other event that arrives already resolved, or on
+    -- conflict (kept as is).
+    CASE WHEN EXISTS (SELECT 1 FROM events p WHERE p.source_id = $1
                       AND p.source_event_id = ANY($18::text[]))
          THEN (SELECT min(p.first_seen_at) FROM events p WHERE p.source_id = $1
                AND p.source_event_id = ANY($18::text[]))
+         WHEN $5::text = 'resolved' THEN NULL
          ELSE now() END
 FROM (
     -- Feeds send the odd self-intersecting polygon; repair it here so

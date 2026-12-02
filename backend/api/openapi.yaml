@@ -142,6 +142,55 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
+  /v1/replay:
+    get:
+      operationId: replayEvents
+      tags: [events]
+      summary: The map as Shield showed it at a past minute (timeline replay).
+      description: >
+        ADR 39. The events Shield had seen active by `at` and that were
+        active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON
+        negotiation, order and `truncated`), with `asOf` and each event's
+        `geometryCurrent`. Status, severity, source severity, title, end and
+        last update are as they were at `at`, rebuilt from the event's
+        revisions; its shape and the other fields are as stored now. Events
+        deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took
+        over) never appear, and an ending a feed sweep found late (ADR 36)
+        shows active until the sweep. As on `/v1/events`, conflicts and
+        volcanic ash appear only when `type` or `category` names them.
+        Replay never feeds the stream or alerts.
+      parameters:
+        - { name: at, in: query, required: true, description: "RFC 3339; rounded down to the minute. At most 90 days back (400, code replay_too_old) and not ahead of the server's clock by more than a minute (400, code replay_future); up to a minute ahead reads as now. A past minute is cached 5 minutes; one within 2 minutes of now, still filling, 15 seconds like the live list.", schema: { type: string, format: date-time } }
+        - $ref: "#/components/parameters/BBox"
+        - $ref: "#/components/parameters/Zoom"
+        - $ref: "#/components/parameters/Category"
+        - { name: type, in: query, description: "Comma-separated event types, as on /v1/events: hazards only unless conflict or volcanic_ash is named.", schema: { type: string } }
+        - { name: severity, in: query, description: "Comma-separated severities, as they were at `at`.", schema: { type: string } }
+        - { name: kind, in: query, description: "Comma-separated kinds.", schema: { type: string } }
+        - { name: source, in: query, description: "Comma-separated source ids.", schema: { type: string } }
+        - { name: country, in: query, description: "ISO 3166-1 alpha-2.", schema: { type: string, pattern: "^[A-Z]{2}$" } }
+        - { name: near, in: query, description: "lon,lat, as on /v1/events.", schema: { type: string } }
+        - { name: radiusKm, in: query, schema: { type: number, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: status, in: query, description: "Accepted for parity with /v1/events: empty or active only (400 otherwise), as replay lists what was active at `at`.", schema: { type: string } }
+        - { name: since, in: query, description: "Accepted for parity with /v1/events. Every event replay lists was active at `at`, and an active event matches any window (ADR 36), so it narrows nothing.", schema: { type: string, format: date-time } }
+        - { name: until, in: query, description: "As on /v1/events, by the event's start (`startedAt`, else `observedAt`) as stored now.", schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 2000, default: 500 } }
+      responses:
+        "200":
+          description: Events as they were at `at`.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventList" }
+            application/geo+json:
+              schema: { $ref: "#/components/schemas/EventFeatureCollection" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
   /v1/events/{id}:
     get:
       operationId: getEvent
@@ -687,6 +736,12 @@ components:
             Only on a `near` query: distance in km from the point to the
             event's geometry, to 0.1 km; 0 when the point is inside a warning
             area or footprint.
+        geometryCurrent:
+          type: boolean
+          description: >
+            Only on replay (`/v1/replay`): true, as the event's shape and the
+            fields no revision records (summary, observedAt, attrs, countries)
+            are as stored now, not as they were at `asOf`.
     Cluster:
       type: object
       required: [centroid, count, maxSeverity, types, severities, statuses, activeSeverities, bbox]
@@ -736,6 +791,7 @@ components:
           items: { $ref: "#/components/schemas/Cluster" }
         truncated: { type: boolean, description: "More events matched than limit." }
         generatedAt: { type: string, format: date-time }
+        asOf: { type: string, format: date-time, description: "Only on replay: the minute the list shows (`at` rounded down)." }
     Geometry:
       type: object
       description: A GeoJSON geometry (RFC 7946), WGS 84, longitude first.
@@ -760,6 +816,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/EventFeature" }
         truncated: { type: boolean }
+        asOf: { type: string, format: date-time, description: "Only on replay: the minute the collection shows (`at` rounded down)." }
     Revision:
       type: object
       required: [at, changes]

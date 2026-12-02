@@ -232,10 +232,10 @@ func TestChangesAcrossVersions(t *testing.T) {
 	upsert(
 		ev("v1", "moderate"), ev("w1", "moderate"), ev("x1", "moderate"), ev("y1", "moderate"),
 		ev("c1", "moderate"), ev("d1", "moderate"), ev("r1", "moderate"),
-		ev("m1a", "moderate"), ev("m1b", "severe"), ev("o1", "moderate"),
+		ev("m1a", "moderate"), ev("m1b", "severe"), ev("o1", "moderate"), ev("k1", "moderate"),
 	)
 	if _, err := pool.Exec(ctx, `UPDATE events SET first_seen_at = now() - interval '2 days'
-		WHERE source_event_id IN ('v1', 'w1', 'c1', 'd1', 'r1', 'm1a', 'm1b', 'o1')`); err != nil {
+		WHERE source_event_id IN ('v1', 'w1', 'c1', 'd1', 'r1', 'm1a', 'm1b', 'o1', 'k1')`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE events SET first_seen_at = NULL WHERE source_event_id IN ('x1', 'y1')`); err != nil {
@@ -262,7 +262,10 @@ func TestChangesAcrossVersions(t *testing.T) {
 		ev("u2", "minor", "not-stored"),  // nothing stored to carry on
 		ev("o2", "moderate", "o1"),       // ended before the window: new
 	)
-	replace(ev("c3", "severe", "c2"), ev("d3", "moderate", "d2"))
+	// k1's next version arrives ended: the warning ended with it.
+	k2 := ev("k2", "moderate", "k1")
+	k2.Status, k2.EndedAt = domain.StatusResolved, &at
+	replace(ev("c3", "severe", "c2"), ev("d3", "moderate", "d2"), k2)
 	rows, err := store.NewChangeRepository(pool).List(ctx, domain.ChangeQuery{Since: time.Now().Add(-time.Hour), Types: domain.HazardTypes()})
 	if err != nil {
 		t.Fatal(err)
@@ -278,6 +281,7 @@ func TestChangesAcrossVersions(t *testing.T) {
 		"r2": "escalated moderate",
 		"u2": "new ",
 		"o2": "new ",
+		"k2": "ended ",
 	}
 	if !maps.Equal(got, want) {
 		t.Fatalf("changes %v\nwant %v", got, want)
@@ -287,5 +291,11 @@ func TestChangesAcrossVersions(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM event_revisions r JOIN events e ON e.id = r.event_id
 		WHERE e.source_event_id = 'c3'`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("c3 has %d revisions, %v", n, err)
+	}
+	// k2 keeps k1's first sighting, though it arrived ended.
+	var kept bool
+	if err := pool.QueryRow(ctx, `SELECT first_seen_at < now() - interval '1 day' FROM events
+		WHERE source_event_id = 'k2'`).Scan(&kept); err != nil || !kept {
+		t.Fatalf("k2 first seen kept %v, %v", kept, err)
 	}
 }

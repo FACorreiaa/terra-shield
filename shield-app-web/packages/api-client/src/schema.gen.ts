@@ -109,6 +109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The map as Shield showed it at a past minute (timeline replay).
+         * @description ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+         */
+        get: operations["replayEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{id}": {
         parameters: {
             query?: never;
@@ -440,6 +460,8 @@ export interface components {
              * @description Only on a `near` query: distance in km from the point to the event's geometry, to 0.1 km; 0 when the point is inside a warning area or footprint.
              */
             distanceKm?: number;
+            /** @description Only on replay (`/v1/replay`): true, as the event's shape and the fields no revision records (summary, observedAt, attrs, countries) are as stored now, not as they were at `asOf`. */
+            geometryCurrent?: boolean;
         };
         Cluster: {
             centroid: components["schemas"]["Coordinate"];
@@ -471,6 +493,11 @@ export interface components {
             truncated: boolean;
             /** Format: date-time */
             generatedAt: string;
+            /**
+             * Format: date-time
+             * @description Only on replay: the minute the list shows (`at` rounded down).
+             */
+            asOf?: string;
         };
         /** @description A GeoJSON geometry (RFC 7946), WGS 84, longitude first. */
         Geometry: {
@@ -491,6 +518,11 @@ export interface components {
             type: "FeatureCollection";
             features: components["schemas"]["EventFeature"][];
             truncated?: boolean;
+            /**
+             * Format: date-time
+             * @description Only on replay: the minute the collection shows (`at` rounded down).
+             */
+            asOf?: string;
         };
         Revision: {
             /** Format: date-time */
@@ -1061,6 +1093,63 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Matching events. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventList"];
+                    "application/geo+json": components["schemas"]["EventFeatureCollection"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replayEvents: {
+        parameters: {
+            query: {
+                /** @description RFC 3339; rounded down to the minute. At most 90 days back (400, code replay_too_old) and not ahead of the server's clock by more than a minute (400, code replay_future); up to a minute ahead reads as now. A past minute is cached 5 minutes; one within 2 minutes of now, still filling, 15 seconds like the live list. */
+                at: string;
+                /** @description minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian. */
+                bbox?: components["parameters"]["BBox"];
+                /** @description Map zoom level; drives clustering and geometry simplification. */
+                zoom?: components["parameters"]["Zoom"];
+                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories. */
+                category?: components["parameters"]["Category"];
+                /** @description Comma-separated event types, as on /v1/events: hazards only unless conflict or volcanic_ash is named. */
+                type?: string;
+                /** @description Comma-separated severities, as they were at `at`. */
+                severity?: string;
+                /** @description Comma-separated kinds. */
+                kind?: string;
+                /** @description Comma-separated source ids. */
+                source?: string;
+                /** @description ISO 3166-1 alpha-2. */
+                country?: string;
+                /** @description lon,lat, as on /v1/events. */
+                near?: string;
+                radiusKm?: number;
+                /** @description Accepted for parity with /v1/events: empty or active only (400 otherwise), as replay lists what was active at `at`. */
+                status?: string;
+                /** @description Accepted for parity with /v1/events. Every event replay lists was active at `at`, and an active event matches any window (ADR 36), so it narrows nothing. */
+                since?: string;
+                /** @description As on /v1/events, by the event's start (`startedAt`, else `observedAt`) as stored now. */
+                until?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events as they were at `at`. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

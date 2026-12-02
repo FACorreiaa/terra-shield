@@ -46,6 +46,9 @@ type Event struct {
 	Attrs               map[string]any   `json:"attrs"`
 	// DistanceKm is set only on a near query.
 	DistanceKm *float64 `json:"distanceKm,omitempty"`
+	// GeometryCurrent is set on replay: the shape and the fields no
+	// revision records are as stored now, not as they were then.
+	GeometryCurrent bool `json:"geometryCurrent,omitempty"`
 }
 
 // Cluster is several events merged at low zoom.
@@ -71,6 +74,8 @@ type eventPage struct {
 	Events    []Event   `json:"events"`
 	Clusters  []Cluster `json:"clusters"`
 	Truncated bool      `json:"truncated"`
+	// AsOf is set on replay: the minute the list shows.
+	AsOf *time.Time `json:"asOf,omitempty"`
 }
 
 type eventList struct {
@@ -89,6 +94,8 @@ type featureCollection struct {
 	Type      string    `json:"type"`
 	Features  []feature `json:"features"`
 	Truncated bool      `json:"truncated"`
+	// AsOf is set on replay, as on eventPage.
+	AsOf *time.Time `json:"asOf,omitempty"`
 }
 
 // provisionalKey is the attr adapters set; the API lifts it to the top level.
