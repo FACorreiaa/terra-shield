@@ -199,6 +199,43 @@
     - **Known limits.** Events deleted since never appear (a MeteoAlarm cancellation; an EMSC quake USGS took over, ADR 34). An ending a sweep found late (ADR 36) is stamped at the sweep, so the event shows active until then. If one feed lists two new versions replacing the same active warning, one ended and one active, the ended one may record the ending while the warning goes on (which adopts the history depends on upsert order; not seen, fixed only if it is). Rows stored before migration 00017 with no reopen are left out (none in production, which starts after it). Replay never feeds the stream or alerts.
     - **Measured** (local database, 2026-12-02, after the review): the world at zoom 2, 1,178 events (7.0 KB gzipped) now and an hour back, p50 44 and 27 ms; three days back 83 events, 44 ms; the live list 34 ms.
     - **Not here:** past shapes; a batched frames call (`from`/`to`/`step`) for an auto-play mode, until a client needs one; cross-source merging, which the owner turned into `related` links between events (no merge; BACKLOG item 5).
+40. **Ask, the Shield agent: Anthropic by default, Gemini and OpenAI as options, MCP later** (owner, 2026-12-02). It extends ADR 23. The contract for the clients is `docs/agent.md`.
+    - **Why now.** The agent is the last feature before release and infra (owner, 2026-12-02). It is agentic first, reads all of Shield's data, and was planned with the web session. The Apple facts came from `LiveMapModel`; no Apple UI session answered.
+    - **Providers.** Each is on when its key is set: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`.
+      - Anthropic is the default (`AGENT_DEFAULT_PROVIDER`), on `claude-haiku-5-5` at effort `low`, as in the house Haiku trial.
+      - The user may pick another provider in the app. With no pick, the server default applies.
+      - Official SDKs: `anthropic-sdk-go`, Google's `genai`, and `openai-go` on Chat Completions. Chat Completions is the OpenAI-compatible wire, so one adapter also serves compatible endpoints by base URL.
+      - Adapters are named for the wire format, not the vendor (ADR 23): `messages`, `generatecontent`, `chatcompletions`.
+    - **One loop, one tool registry.**
+      - The server runs the tool loop. Every provider sees the same tools.
+      - Data tools read the existing repositories in-process, through the API's own parsers, so defaults and validation never drift.
+      - Client-action tools (`map_fit`, `filters_set`, `layer_set`, `event_open`, …) become `action` stream events that the client applies. They never round-trip.
+      - Tool names are `snake_case`, because Anthropic and OpenAI allow only letters, digits, `_` and `-`. Stream action types are dotted (`map.fit`), the web's naming.
+      - Tool schemas use one neutral dialect that each adapter renders: every property listed in `required`, optional ones nullable, no numeric or length bounds. Bounds are checked by the parsers.
+    - **History.**
+      - Kept server-side for 24 hours after the last turn, under a random id, with no IP and no identity. Message text is never logged.
+      - Each provider's native transcript is replayed unchanged, so thinking blocks and Gemini's thought signatures stay valid.
+      - A transcript is saved only when a turn completes. An interrupted turn rolls back, so a tool call never dangles.
+      - One turn per conversation at a time.
+    - **Failover** (owner).
+      - When the chosen provider fails, the next provider that's on (`AGENT_FAILOVER_ORDER`) answers in a new conversation seeded with a plain-text summary. Native blocks never cross providers.
+      - Failures that trigger it: an outage, the spend cap, a refusal, or an empty reply cut off at `max_tokens`.
+      - The stream says who answered, and a mid-answer failover tells the client to discard the partial text.
+    - **Limits.** Per IP: one turn at a time, about 20 an hour, about 60 a day. Per turn: 8 tool steps and 90 seconds. A global daily spend cap (`AGENT_DAILY_BUDGET_USD`), counted from each provider's reported usage. Provider-side caps (a Console workspace limit) are set with the keys.
+    - **Privacy.**
+      - The privacy policy and the App Store label name every provider that's on.
+      - Gemini only on the paid tier: the free tier lets Google use prompts, and Google's terms require paid services for users in the EEA, UK and Switzerland.
+      - Requests carry the question and the map state, never an identity. Location is sent only after Locate.
+      - Saved regions are sent as a name and a bbox.
+    - **MCP** (owner, phase 2). A read-only `/mcp` server (Streamable HTTP, the official Go MCP SDK) serves the same data tools to any MCP client: Claude, ChatGPT, Gemini CLI, Hermes Agent, OpenClaw. It excludes the client actions and `aircraft_in_view`, because adsb.lol's quota is shared. Shield's own agent does not need MCP.
+    - **Order.** Each step is one PR with a Fable review. No stranger has used Shield yet, so Anthropic ships end to end before the other providers.
+      1. This ADR and `docs/agent.md`.
+      2. The backend core, on a scripted fake provider.
+      3. The Anthropic adapter.
+      4. The clients, Apple first (mobile first).
+      5. The Gemini and OpenAI adapters, plus failover.
+      6. MCP.
+    - **Gate.** No key exists (product first), so every adapter test runs on stub servers whose streams are hand-built from each provider's docs. A stub accepts any request, so it cannot prove the provider would. Each provider stays off until a live check with the owner's key passes: about 20 scripted questions, run once, with the cost approved first. The live streams then become the fixtures.
 41. **Related events: one volcano's reports linked, never merged** (owner, 2026-12-02: "Related links, no merge"; BACKLOG item 5; ADR 40 is the AI agent's). `GET /v1/events/{id}` gains `related`: the other sources' events for the same volcano, each `{id, source, type, kind, status, title}`, official warnings first, then by source, then active first; at most 10; an empty list for every other type. Lists, replay, counts and the stream are unchanged, so another source's change never moves a list ETag and ash stays opt-in. Each id opens through the detail endpoint like any other, an opt-in type included.
     - **The key is the GVP volcano number** (`attrs.vnum`). USGS's alert levels (ADR 35) and the VAAC's ash (ADR 38) already carried it; EONET's volcanoes now carry it too, parsed from the Smithsonian page EONET links (`volcano.cfm?vn=` on volcano.si.edu, six digits as the VAAC gives them). An attrs change is a write, so every stored EONET volcano gains it on its next poll, and each sends one `updated` on the stream then. GDACS's volcanoes carry no number and link to nothing.
     - **Other sources only:** a second EONET episode of the same volcano is the same source, so it is not "also reported by" and is not listed.
