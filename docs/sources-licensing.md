@@ -59,3 +59,30 @@ Notes:
   United States" (no copyright), but the site's terms forbid commercial use without the Smithsonian's written
   permission, and its pages sit behind a bot check (scripted requests get 403; the weekly RSS file does load).
   Shield reaches GVP's open eruptions through NASA EONET instead. Permission would be the owner's to request.
+- **Other cyclone centres: not used** (checked 2026-12-02; BACKLOG item 1). None grants redistribution for a
+  public app. The bulletins NOAA mirrors on the GTS (`tgftp.nws.noaa.gov/data/raw/wt/`) keep their issuer's
+  terms, so the mirror is no way around them. GDACS keeps covering these basins with impact events. Permission is
+  the owner's to request; the drafts are kept outside the repo.
+  - **Australian Bureau of Meteorology** (TCWCs Perth, Darwin, Brisbane). `bom.gov.au/copyright`: content not
+    marked CC BY is for "personal use, or use within your organisation. You must not supply it to any other
+    person or use it for any commercial purpose." The anonymous FTP carries the same terms, and "Users intending
+    to publish Bureau data should do so as Registered Users" (paid). The data would suit: Technical Bulletins
+    (IDW27600, IDQ20018, IDQ20069, IDD20020, IDD20021) to +120 h with 10-minute winds and a location accuracy per
+    point (a cone), and CXML bulletins (IDQ65255–65257, IDW60350–60352, IDD65441–65442). The site answers 403 to
+    automated fetches.
+  - **Météo-France, RSMC La Réunion.** The Licence Ouverte covers only files on `meteo.data.gouv.fr`, which has no
+    cyclone forecasts (only the 1987–2026 best-track CSV). `meteofrance.com/droits-de-reproduction` grants
+    "un droit d'usage privé, individuel et personnel" and forbids repeated, systematic extraction. Data: WTIO30
+    FMEE (English; WTIO31 is the same in French) to +72 h with 10-minute winds and 28/34 kt radii, an outlook to
+    96 h, no cone; the website's cone comes from a private, token-gated endpoint. Needs written permission.
+  - **IMD, RSMC New Delhi.** `rsmcnewdelhi.imd.gov.in/copyright-policy.php`: no reproduction "without due
+    permission"; IMD's RTI page: weather data "are copyrighted and priced". Advisories are PDFs only (to +120 h,
+    3-minute winds, a cone only as a graphic); the GeoJSON behind `dss.imd.gov.in`'s map is undocumented and was
+    stale. Needs permission and a stable feed.
+  - **Fiji Meteorological Service, RSMC Nadi.** `met.gov.fj` says "All Rights Reserved" and publishes no terms.
+    Data: WTPS11–13 NFFN advisories to +48 h with 10-minute winds and quadrant gale radii; the cone is only an
+    image. Needs written permission.
+  - **MetService, TCWC Wellington** (south of 25°S). Its Data Access Policy lists the TCWC's tropical cyclone
+    advisories as open access, "freely available with no restrictions on use", but its web terms forbid resupply
+    and automated access. WTNZ41 NZKL gives +12/+24 h positions only, no cone. Small gain; written confirmation
+    first.
