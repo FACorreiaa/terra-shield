@@ -10,7 +10,11 @@ interface Page {
   country: string | undefined;
   /** Sources & attribution. */
   sources: boolean;
-  /** A page with no use for the map's search field: the Countries list (its own filter) and Sources. */
+  /** Settings. */
+  settings: boolean;
+  /** A page that takes the phone's sheet with its title and Done: Sources, Settings. */
+  sheetTitle: "Sources" | "Settings" | undefined;
+  /** A page with no use for the map's search field: the Countries list (its own filter), Sources, Settings. */
   fieldless: boolean;
 }
 
@@ -24,7 +28,14 @@ function usePage(): Page {
     select: (match) => match.params.iso2,
   });
   const sources = useMatch({ from: "/_app/sources", shouldThrow: false }) !== undefined;
-  return { onMap, listing, country, sources, fieldless: listing || sources };
+  const settings = useMatch({ from: "/_app/settings", shouldThrow: false }) !== undefined;
+  let sheetTitle: Page["sheetTitle"] = undefined;
+  if (sources) {
+    sheetTitle = "Sources";
+  } else if (settings) {
+    sheetTitle = "Settings";
+  }
+  return { onMap, listing, country, sources, settings, sheetTitle, fieldless: listing || sheetTitle !== undefined };
 }
 
 /** Keyboard focus after a country closes: its row in the list, else the list's filter. */

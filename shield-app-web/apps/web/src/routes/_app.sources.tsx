@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
 import { useIsWide } from "@/app/shell/useBreakpoint.ts";
+import { useSheetPage } from "@/app/shell/useSheetPage.ts";
 import { SourcesView } from "@/features/sources/SourcesView.tsx";
 import { useSources } from "@/features/sources/useSources.ts";
 import { useRefreshOnOpen } from "@/lib/useRefreshOnOpen.ts";
@@ -12,15 +13,11 @@ import { useRefreshOnOpen } from "@/lib/useRefreshOnOpen.ts";
 function SourcesSection(): ReactElement {
   const { data, isError, refetch } = useSources();
   useRefreshOnOpen(refetch);
-  const { now, selectedId, select } = useLiveMap();
+  const { now } = useLiveMap();
+  // On a phone the sheet would show an open event or aircraft over the section: it closes (key 5
+  // keeps it elsewhere).
+  useSheetPage();
   const wide = useIsWide();
-  // On a phone the sheet shows an open event over the section: Sources closes it (key 5 keeps it
-  // elsewhere), replacing the entry, so Back and Done return to it.
-  useEffect(() => {
-    if (!wide && selectedId !== undefined) {
-      select(undefined);
-    }
-  }, [wide, selectedId, select]);
   const retry = useCallback(() => {
     void refetch();
   }, [refetch]);

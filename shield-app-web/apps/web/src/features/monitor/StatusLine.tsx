@@ -38,7 +38,7 @@ function StatusLine({ status, onRetry }: StatusLineProps): ReactElement {
           status.live && FILL[status.dot],
         )}
       />
-      <span className={cn("font-mono text-meta", status.warns ? "text-warning" : "text-muted")}>
+      <span className={cn("truncate font-mono text-meta", status.warns ? "text-warning" : "text-muted")}>
         {status.text}
         {status.live ? <span className="sr-only">, live</span> : undefined}
       </span>

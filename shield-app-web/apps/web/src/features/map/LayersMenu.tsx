@@ -51,8 +51,15 @@ function useDismiss(
   }, [open, root, button, close]);
 }
 
-/** Globe or flat, as a two-segment control over native radios (arrow keys move between them). */
-function ProjectionChoice({ projection, onProjectionChange }: LayersMenuProps): ReactElement {
+/**
+ * Globe or flat, as a two-segment control over native radios (arrow keys move between them); in
+ * the layers panel and in Settings, both writing the one saved choice.
+ */
+function ProjectionChoice({
+  projection,
+  onProjectionChange,
+  legend = "Map",
+}: LayersMenuProps & { legend?: string }): ReactElement {
   const name = useId();
   const choose = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -65,7 +72,7 @@ function ProjectionChoice({ projection, onProjectionChange }: LayersMenuProps): 
   );
   return (
     <fieldset>
-      <legend className="mb-2 text-meta text-muted">Map</legend>
+      <legend className="mb-2 text-meta text-muted">{legend}</legend>
       <div className="grid grid-cols-2 gap-1 rounded-sm bg-canvas/60 p-1">
         {PROJECTIONS.map((option) => (
           <label
@@ -135,4 +142,4 @@ function LayersMenu({ projection, onProjectionChange }: LayersMenuProps): ReactE
   );
 }
 
-export { LayersMenu };
+export { LayersMenu, ProjectionChoice };

@@ -178,10 +178,15 @@ test.describe("landing on a phone", () => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Site" });
     const links = nav.getByRole("link");
-    await expect(links).toHaveText(["Live map", "Countries", "Sources"]);
+    await expect(links).toHaveText(["Live map", "Countries", "Sources", ""]);
+    await expect(links.last()).toHaveAccessibleName("Settings");
     const each = await links.all();
     const boxes = await Promise.all(each.map((link) => link.boundingBox()));
-    expect(boxes.every((box) => (box?.height ?? 0) >= 44 && (box?.x ?? 0) + (box?.width ?? 0) <= 390)).toBe(true);
+    expect(
+      boxes.every(
+        (box) => (box?.height ?? 0) >= 44 && (box?.width ?? 0) >= 44 && (box?.x ?? 0) + (box?.width ?? 0) <= 390,
+      ),
+    ).toBe(true);
   });
 });
 

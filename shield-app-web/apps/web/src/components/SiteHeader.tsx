@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { Brand } from "@/app/shell/Brand.tsx";
@@ -10,6 +11,9 @@ const SITE_LINKS = [
   { to: "/countries", label: "Countries" },
   { to: "/sources", label: "Sources" },
 ] as const;
+
+/** The footer's links: the site's pages, then Settings. */
+const FOOTER_LINKS = [...SITE_LINKS, { to: "/settings", label: "Settings" }] as const;
 
 const LINK =
   "flex min-h-11 items-center rounded-sm px-3 text-meta text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:text-ink";
@@ -43,6 +47,18 @@ function SiteHeader({ placement = "page" }: { placement?: keyof typeof PLACEMENT
                 </Link>
               </li>
             ))}
+            <li>
+              {/* An icon, so the four fit a phone's width beside the mark. */}
+              <Link
+                to="/settings"
+                search={keepSelection}
+                aria-label="Settings"
+                title="Settings"
+                className={`${LINK} min-w-11 justify-center`}
+              >
+                <Settings aria-hidden className="size-4" />
+              </Link>
+            </li>
           </ul>
         </nav>
       </div>
@@ -50,4 +66,4 @@ function SiteHeader({ placement = "page" }: { placement?: keyof typeof PLACEMENT
   );
 }
 
-export { LINK as SITE_LINK, SITE_LINKS, SiteHeader };
+export { FOOTER_LINKS, LINK as SITE_LINK, SITE_LINKS, SiteHeader };

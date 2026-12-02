@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import type { Unsubscribe } from "@/lib/storage.ts";
-import { readStored, subscribeStored, writeStored } from "@/lib/storage.ts";
+import { readStored, removeStored, subscribeStored, writeStored } from "@/lib/storage.ts";
 
 import type { Projection } from "./basemapStyle.ts";
 
@@ -41,6 +41,13 @@ function setProjection(projection: Projection): void {
   notify();
 }
 
+/** Settings' Clear: forgets the saved choice, here and, through storage, in other tabs. */
+function clearMapPrefs(): void {
+  removeStored(KEY);
+  cache.prefs = DEFAULTS;
+  notify();
+}
+
 /** Calls `listener` when the prefs change here or in another tab. */
 function subscribeMapPrefs(listener: () => void): Unsubscribe {
   listeners.add(listener);
@@ -64,4 +71,4 @@ function resetMapPrefsForTests(): void {
 }
 
 export type { MapPrefs };
-export { mapPrefs, resetMapPrefsForTests, setProjection, subscribeMapPrefs, useMapPrefs };
+export { clearMapPrefs, mapPrefs, resetMapPrefsForTests, setProjection, subscribeMapPrefs, useMapPrefs };

@@ -18,6 +18,7 @@ type Shortcut =
         | "previous"
         | "clear"
         | "help"
+        | "settings"
         | "search";
     };
 
@@ -47,6 +48,7 @@ const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "a", does: "Show or hide live flights" },
   { keys: "c", does: "Show or hide armed conflicts" },
   { keys: "r", does: "Refresh now" },
+  { keys: ",", does: "Settings" },
   { keys: "?", does: "These shortcuts" },
 ];
 
@@ -63,6 +65,7 @@ const SINGLE = new Map<string, Shortcut>([
   ["Escape", { action: "clear" }],
   ["?", { action: "help" }],
   ["/", { action: "search" }],
+  [",", { action: "settings" }],
 ]);
 const SECTION_KEYS = new Set(["1", "2", "3", "4", "5"]);
 const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "flights"]);
