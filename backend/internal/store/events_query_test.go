@@ -64,6 +64,7 @@ func TestEventListFiltersAndOrder(t *testing.T) {
 	ctx := context.Background()
 	since := listNow.Add(-150 * time.Minute)
 	endedWindow, afterEnd := listNow.Add(-45*time.Minute), listNow.Add(-20*time.Minute)
+	beforeMost := listNow.Add(-270 * time.Minute)
 	resolved := []domain.Status{domain.StatusResolved}
 
 	cases := []struct {
@@ -105,9 +106,18 @@ func TestEventListFiltersAndOrder(t *testing.T) {
 			[]string{"quake-pt", "quake-off-pt"},
 		},
 		{
-			"since/until on updatedAt",
+			// Active events are still going on: any since matches them,
+			// however long ago their source last updated them (ADR 36).
+			"since: every active event, resolved by its end",
 			domain.EventQuery{Since: &since, Until: &listNow},
-			[]string{"resolved-pt", "drought-es", "quake-pt"},
+			[]string{"resolved-pt", "fiji-east", "drought-es", "quake-pt", "quake-off-pt", "fiji-west"},
+		},
+		{
+			// Until bounds an active event by its start (here its
+			// observation): only fiji-east began 4.5 h or more ago.
+			"until: active by start",
+			domain.EventQuery{Until: &beforeMost},
+			[]string{"fiji-east"},
 		},
 		{
 			// resolved-pt was last updated 1 h ago and ended 30 min ago: a

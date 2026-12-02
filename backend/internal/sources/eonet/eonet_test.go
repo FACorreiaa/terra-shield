@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -123,6 +125,7 @@ func TestFormatNumber(t *testing.T) {
 type fakeStore struct {
 	got      []domain.Event
 	active   []string // stored active volcanoes
+	all      []string // every stored active event
 	asked    string   // the attr ActiveIDsWithAttr was asked for
 	resolved []string
 }
@@ -133,6 +136,8 @@ func (f *fakeStore) Upsert(_ context.Context, _ string, events []domain.Event) (
 }
 
 func (*fakeStore) Delete(context.Context, string, []string) (int, error) { return 0, nil }
+
+func (f *fakeStore) ActiveIDs(context.Context, string) ([]string, error) { return f.all, nil }
 
 func (f *fakeStore) ActiveIDsWithAttr(_ context.Context, _, key, value string) ([]string, error) {
 	f.asked = key + "=" + value
@@ -290,5 +295,44 @@ func TestMerge(t *testing.T) {
 	}
 	if !slices.Equal(ids, []string{"x", "y", "z"}) || got[1].Title != "window" {
 		t.Fatalf("%v, y from %q", ids, got[1].Title)
+	}
+}
+
+// A stored event the 30-day window no longer lists ends, volcanoes aside
+// (the open list owns them); a window cut to under half the last full read
+// ends nothing that poll, and an unchanged window is not read at all.
+func TestPollResolvesOutOfWindow(t *testing.T) {
+	window := read(t, "cases.json")
+	inWindow, err := listed(window)
+	if err != nil || len(inWindow) < 3 {
+		t.Fatal(len(inWindow), err)
+	}
+	store := &fakeStore{active: []string{"EONET_980"}, all: []string{"EONET_OLD", inWindow[1], "EONET_980"}}
+	body := atomic.Value{}
+	body.Store(window)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/volcanoes") {
+			_, _ = w.Write(read(t, "volcanoes-open.json"))
+			return
+		}
+		_, _ = w.Write(body.Load().([]byte))
+	}))
+	defer srv.Close()
+	s := New(fetch.New(fetch.Options{HostGap: time.Millisecond}), store, nil)
+	s.url, s.volcanoURL = srv.URL+"/all", srv.URL+"/volcanoes"
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(store.resolved, []string{"EONET_OLD"}) {
+		t.Fatalf("resolved %v", store.resolved)
+	}
+	store.resolved = nil
+	body.Store([]byte(`{"events": [{"id": "` + inWindow[1] + `"}]}`))
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.resolved != nil {
+		t.Fatalf("cut window resolved %v, %v", store.resolved, err)
+	}
+	body.Store([]byte(`{"events": []}`))
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.resolved != nil {
+		t.Fatalf("empty window resolved %v, %v", store.resolved, err)
 	}
 }

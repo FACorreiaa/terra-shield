@@ -18,6 +18,13 @@
 //     or flood is assigned every country it covers (ADR 4). GDACS's own
 //     affected-country list is kept in attrs either way.
 //
+// Ending: an event the feed marks iscurrent=false ends at its last date.
+// The file keeps only recent episodes (wildfires for about three days), so
+// an event can also drop out without that mark; once a full read of the
+// file no longer lists it, it ends at that poll (ADR 36). A file that is
+// empty, or under half the size of the last full read, ends nothing that
+// poll: a lasting shrink is trusted on the next one.
+//
 // License: CC BY 4.0 (European Union), credit to GDACS required.
 package gdacs
 
@@ -30,6 +37,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"shield/internal/domain"
@@ -49,18 +57,31 @@ const (
 	PollInterval = 5 * time.Minute
 )
 
+// Store is what the adapter needs.
+type Store interface {
+	ingest.EventStore
+	ActiveIDs(ctx context.Context, sourceID string) ([]string, error)
+	Resolve(ctx context.Context, sourceID string, sourceEventIDs []string, at time.Time) (int, error)
+}
+
 // Source is the GDACS adapter.
 type Source struct {
 	feedURL     string
 	geometryURL string
 	client      *fetch.Client
-	store       ingest.EventStore
+	store       Store
 	footprints  *footprintCache
 	logger      *slog.Logger
+	now         func() time.Time
+	// lastListed is how many events the last full read listed.
+	lastListed atomic.Int64
 }
 
 // New builds the adapter on the production feed.
-func New(client *fetch.Client, store ingest.EventStore, logger *slog.Logger) *Source {
+func New(client *fetch.Client, store Store, logger *slog.Logger) *Source {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
 	return &Source{
 		feedURL:     FeedURL,
 		geometryURL: GeometryURL,
@@ -68,6 +89,7 @@ func New(client *fetch.Client, store ingest.EventStore, logger *slog.Logger) *So
 		store:       store,
 		footprints:  newFootprintCache(),
 		logger:      logger,
+		now:         time.Now,
 	}
 }
 
@@ -96,10 +118,11 @@ func (s *Source) Poll(ctx context.Context, v domain.Validators) (ingest.Result, 
 	if resp.NotModified {
 		return ingest.Result{Validators: resp.Validators, NotModified: true}, nil
 	}
-	items, err := Parse(resp.Body)
+	f, err := decode(resp.Body)
 	if err != nil {
 		return ingest.Result{}, err
 	}
+	items := f.normalize()
 	events := make([]domain.Event, 0, len(items))
 	for i := range items {
 		s.applyFootprint(ctx, &items[i])
@@ -110,7 +133,32 @@ func (s *Source) Poll(ctx context.Context, v domain.Validators) (ingest.Result, 
 	if err != nil {
 		return ingest.Result{}, err
 	}
-	return ingest.Result{Validators: resp.Validators, Upserted: n}, nil
+	r, err := s.resolveUnlisted(ctx, f.listed())
+	if err != nil {
+		return ingest.Result{}, err
+	}
+	return ingest.Result{Validators: resp.Validators, Upserted: n + r}, nil
+}
+
+// resolveUnlisted ends the stored active events a full read of the file no
+// longer lists, unless the file looks cut short.
+func (s *Source) resolveUnlisted(ctx context.Context, listed map[string]bool) (int, error) {
+	last := s.lastListed.Swap(int64(len(listed)))
+	if len(listed) == 0 || int64(len(listed))*2 < last {
+		s.logger.Warn("gdacs feed shrank; ending nothing this poll", "listed", len(listed), "last", last)
+		return 0, nil
+	}
+	active, err := s.store.ActiveIDs(ctx, ID)
+	if err != nil {
+		return 0, err
+	}
+	var gone []string
+	for _, id := range active {
+		if !listed[id] {
+			gone = append(gone, id)
+		}
+	}
+	return s.store.Resolve(ctx, ID, gone, s.now())
 }
 
 const (
@@ -177,18 +225,43 @@ type Item struct {
 // Parse normalizes the GDACS RSS feed. Items of unknown or skipped types,
 // or without a usable id, point or alert level, are dropped.
 func Parse(body []byte) ([]Item, error) {
+	f, err := decode(body)
+	if err != nil {
+		return nil, err
+	}
+	return f.normalize(), nil
+}
+
+func decode(body []byte) (*feed, error) {
 	var f feed
 	// The file starts with a UTF-8 BOM, which encoding/xml rejects.
 	if err := xml.Unmarshal(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")), &f); err != nil {
 		return nil, fmt.Errorf("gdacs: decode: %w", err)
 	}
+	return &f, nil
+}
+
+func (f *feed) normalize() []Item {
 	var items []Item
 	for i := range f.Items {
 		if it, ok := normalize(&f.Items[i]); ok {
 			items = append(items, it)
 		}
 	}
-	return items, nil
+	return items
+}
+
+// listed is every event id the file names, readable or not, so an item
+// Shield cannot read is never taken as ended.
+func (f *feed) listed() map[string]bool {
+	ids := make(map[string]bool, len(f.Items))
+	for i := range f.Items {
+		code, id := strings.TrimSpace(f.Items[i].EventType), strings.TrimSpace(f.Items[i].EventID)
+		if code != "" && id != "" {
+			ids[code+id] = true
+		}
+	}
+	return ids
 }
 
 func normalize(it *item) (Item, bool) {

@@ -1,6 +1,7 @@
 package gdacs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -15,7 +16,6 @@ import (
 
 	"shield/internal/domain"
 	"shield/internal/fetch"
-	"shield/internal/ingest"
 )
 
 func read(t *testing.T, name string) []byte {
@@ -158,7 +158,11 @@ func TestTitle(t *testing.T) {
 	}
 }
 
-type fakeStore struct{ got []domain.Event }
+type fakeStore struct {
+	got      []domain.Event
+	active   []string
+	resolved []string
+}
 
 func (f *fakeStore) Upsert(_ context.Context, sourceID string, events []domain.Event) (int, error) {
 	if sourceID != ID {
@@ -170,7 +174,70 @@ func (f *fakeStore) Upsert(_ context.Context, sourceID string, events []domain.E
 
 func (*fakeStore) Delete(context.Context, string, []string) (int, error) { return 0, nil }
 
-var _ ingest.EventStore = (*fakeStore)(nil)
+func (f *fakeStore) ActiveIDs(context.Context, string) ([]string, error) { return f.active, nil }
+
+func (f *fakeStore) Resolve(_ context.Context, _ string, ids []string, _ time.Time) (int, error) {
+	f.resolved = append(f.resolved, ids...)
+	return len(ids), nil
+}
+
+var _ Store = (*fakeStore)(nil)
+
+// An active event the file no longer lists ends; one it lists, even
+// unreadably or as ended, is left to the item; a file cut to under half
+// the last full read ends nothing that poll, and is trusted on the next.
+func TestPollResolvesUnlisted(t *testing.T) {
+	full := read(t, "rss.xml")
+	items := strings.Split(string(full), "<item>")
+	short := []byte(strings.Join(items[:3], "<item>") + "</channel></rss>") // two items
+	// The first item is an earthquake (never stored); make the first
+	// wildfire unreadable.
+	wf := bytes.Index(full, []byte("<gdacs:eventtype>WF</gdacs:eventtype>"))
+	unreadable := string(full[:wf]) + strings.Replace(string(full[wf:]), "<gdacs:alertlevel>", "<gdacs:alertlevel>Purple", 1)
+	body := atomic.Value{}
+	body.Store([]byte(unreadable))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/geometry" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(body.Load().([]byte))
+	}))
+	defer srv.Close()
+	f, err := decode(full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed []string
+	for id := range f.listed() {
+		listed = append(listed, id)
+	}
+	if len(listed) != 13 {
+		t.Fatalf("listed %d", len(listed))
+	}
+	store := &fakeStore{active: append([]string{"WF1", "TC2"}, listed...)}
+	s := newTestSource(srv.URL, srv.URL+"/geometry", store)
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.got) != 11 || !reflect.DeepEqual(store.resolved, []string{"WF1", "TC2"}) {
+		t.Fatalf("stored %d, resolved %v", len(store.got), store.resolved)
+	}
+
+	store.resolved = nil
+	body.Store(short)
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.resolved != nil {
+		t.Fatalf("cut file resolved %v, %v", store.resolved, err)
+	}
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || len(store.resolved) != 13 {
+		t.Fatalf("lasting shrink resolved %d, %v", len(store.resolved), err)
+	}
+	store.resolved = nil
+	body.Store([]byte(`<rss><channel></channel></rss>`))
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.resolved != nil {
+		t.Fatalf("empty file resolved %v, %v", store.resolved, err)
+	}
+}
 
 func TestPollConditional(t *testing.T) {
 	body := read(t, "rss.xml")
@@ -209,7 +276,7 @@ func TestInfo(t *testing.T) {
 	}
 }
 
-func newTestSource(feedURL, geometryURL string, store ingest.EventStore) *Source {
+func newTestSource(feedURL, geometryURL string, store Store) *Source {
 	s := New(fetch.New(fetch.Options{HostGap: time.Millisecond}), store, slog.New(slog.DiscardHandler))
 	s.feedURL, s.geometryURL = feedURL, geometryURL
 	return s

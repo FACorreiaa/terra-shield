@@ -16,6 +16,12 @@
 // otherwise the volcano ends at the poll that no longer lists it. An
 // empty, failed or sharply shrunk open list resolves nothing.
 //
+// Other events end when EONET closes them, or when they leave the 30-day
+// window still open (EONET never closes most wildfires; 36 sat open in
+// Shield from October): no observation in 30 days, so they end at the poll
+// that no longer lists them (ADR 36). A window that is empty, or under
+// half the size of the last full read, ends nothing that poll.
+//
 // EONET aggregates other feeds. Same-origin duplicates are dropped, per
 // ADR 5's ownership rule:
 //   - events whose source is GDACS (Shield ingests GDACS directly),
@@ -41,6 +47,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"shield/internal/domain"
@@ -64,6 +71,7 @@ const (
 // once EONET no longer lists them.
 type Store interface {
 	ingest.EventStore
+	ActiveIDs(ctx context.Context, sourceID string) ([]string, error)
 	ActiveIDsWithAttr(ctx context.Context, sourceID, key, value string) ([]string, error)
 	Resolve(ctx context.Context, sourceID string, sourceEventIDs []string, at time.Time) (int, error)
 }
@@ -76,6 +84,8 @@ type Source struct {
 	store      Store
 	logger     *slog.Logger
 	now        func() time.Time
+	// lastListed is how many events the last full read of the window listed.
+	lastListed atomic.Int64
 }
 
 // New builds the adapter on the production feed.
@@ -112,8 +122,12 @@ func (s *Source) Poll(ctx context.Context, v domain.Validators) (ingest.Result, 
 		return ingest.Result{}, err
 	}
 	var events []domain.Event
+	var window []string
 	if !resp.NotModified {
 		if events, err = Parse(resp.Body); err != nil {
+			return ingest.Result{}, err
+		}
+		if window, err = listed(resp.Body); err != nil {
 			return ingest.Result{}, err
 		}
 	}
@@ -129,7 +143,44 @@ func (s *Source) Poll(ctx context.Context, v domain.Validators) (ingest.Result, 
 	if err != nil {
 		return ingest.Result{}, err
 	}
+	if !resp.NotModified {
+		w, err := s.resolveOutOfWindow(ctx, window)
+		if err != nil {
+			return ingest.Result{}, err
+		}
+		r += w
+	}
 	return ingest.Result{Validators: resp.Validators, Upserted: n + r}, nil
+}
+
+// resolveOutOfWindow ends the stored active events other than volcanoes
+// that a full read of the 30-day window no longer lists, unless the window
+// looks cut short. Volcanoes follow the open list instead.
+func (s *Source) resolveOutOfWindow(ctx context.Context, window []string) (int, error) {
+	last := s.lastListed.Swap(int64(len(window)))
+	if len(window) == 0 || int64(len(window))*2 < last {
+		s.logger.Warn("eonet window shrank; ending nothing this poll", "listed", len(window), "last", last)
+		return 0, nil
+	}
+	active, err := s.store.ActiveIDs(ctx, ID)
+	if err != nil {
+		return 0, err
+	}
+	volcanoes, err := s.store.ActiveIDsWithAttr(ctx, ID, "category", "volcanoes")
+	if err != nil {
+		return 0, err
+	}
+	keep := make(map[string]bool, len(window)+len(volcanoes))
+	for _, id := range slices.Concat(window, volcanoes) {
+		keep[id] = true
+	}
+	var gone []string
+	for _, id := range active {
+		if !keep[id] {
+			gone = append(gone, id)
+		}
+	}
+	return s.store.Resolve(ctx, ID, gone, s.now())
 }
 
 // openVolcanoes reads the open list: the volcanoes to store, and every id

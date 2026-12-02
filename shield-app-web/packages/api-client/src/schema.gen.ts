@@ -1048,9 +1048,9 @@ export interface operations {
                 near?: string;
                 /** @description Radius for near, in km. Requires near. */
                 radiusKm?: number;
-                /** @description Only events that last mattered at or after this time: the last update for an active event, the end (`endedAt`, else the last update) for a resolved one. */
+                /** @description Only events going on at or after this time: every active event matches; a resolved one matches by its end (`endedAt`, else the last update). ADR 36. */
                 since?: string;
-                /** @description Only events that last mattered before this time, by the same rule as `since`. */
+                /** @description Only events going on before this time: an active event by its start (`startedAt`, else `observedAt`), a resolved one by its end, as for `since`. */
                 until?: string;
                 limit?: number;
             };
