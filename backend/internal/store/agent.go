@@ -57,12 +57,21 @@ func (r *AgentRepository) Release(ctx context.Context, id uuid.UUID) error {
 	return r.q.ReleaseConversation(ctx, id)
 }
 
-// Save creates or updates a conversation and ends its lease.
+// Save stores a conversation after a completed turn and ends its lease:
+// the first turn creates it; a later one updates it only if it still
+// exists, so one the user cleared during the turn stays cleared.
 func (r *AgentRepository) Save(ctx context.Context, c *domain.AgentConversation) error {
-	return r.q.SaveConversation(ctx, agentdb.SaveConversationParams{
-		ID: c.ID, Provider: c.Provider, Model: c.Model, Native: c.Native, SummaryText: c.Summary,
-		Turns: int32(min(c.Turns, 1<<30)), ContextTokens: c.ContextTokens, Now: r.now(),
+	turns := int32(min(c.Turns, 1<<30))
+	if c.Turns <= 1 {
+		return r.q.InsertConversation(ctx, agentdb.InsertConversationParams{
+			ID: c.ID, Provider: c.Provider, Model: c.Model, Native: c.Native, SummaryText: c.Summary,
+			Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
+		})
+	}
+	_, err := r.q.UpdateConversation(ctx, agentdb.UpdateConversationParams{
+		ID: c.ID, Native: c.Native, SummaryText: c.Summary, Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
 	})
+	return err
 }
 
 // Delete removes a conversation; a missing one is not an error.

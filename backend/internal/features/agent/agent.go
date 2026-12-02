@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
 	"net/http"
 	"regexp"
 	"slices"
@@ -211,6 +212,11 @@ func parseMessage(c *echo.Context) (agent.Request, error) {
 func (f *Feature) messages(c *echo.Context) error {
 	if f.svc == nil {
 		return errOff()
+	}
+	// JSON only: a cross-site form or text/plain POST needs no CORS
+	// preflight, so it could spend a visitor's turns and the day's budget.
+	if mt, _, _ := mime.ParseMediaType(c.Request().Header.Get("Content-Type")); mt != "application/json" {
+		return &httpx.Error{Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type", Reason: "send the message as application/json"}
 	}
 	req, err := parseMessage(c)
 	if err != nil {

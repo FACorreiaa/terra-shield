@@ -107,8 +107,13 @@ func newHarness(t *testing.T, cfg agent.Config, limits Limits, replies ...llmtes
 
 func newHarnessWith(t *testing.T, svc Service, store *memStore, fake *llmtest.Provider, limits Limits) *harness {
 	t.Helper()
+	return newHarnessConfig(t, config.Base{}, svc, store, fake, limits)
+}
+
+func newHarnessConfig(t *testing.T, cfg config.Base, svc Service, store *memStore, fake *llmtest.Provider, limits Limits) *harness {
+	t.Helper()
 	f := New(svc, limits, nil)
-	d := &server.Deps{Config: config.Base{}, Logger: slog.New(slog.DiscardHandler), Health: server.NewHealth()}
+	d := &server.Deps{Config: cfg, Logger: slog.New(slog.DiscardHandler), Health: server.NewHealth()}
 	srv, err := server.New(d, []server.Feature{f})
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +182,7 @@ func TestOffAndResting(t *testing.T) {
 		t.Errorf("off post: %d", w.Code)
 	}
 
-	h := newHarness(t, agent.Config{BudgetMicros: 10}, Limits{})
+	h := newHarness(t, agent.Config{BudgetMicros: 10, Prices: map[string]agent.Price{"anthropic": {Input: 1, Output: 5}}}, Limits{})
 	h.store.spent = 10
 	if w := h.do(t, http.MethodGet, "/v1/agent", ""); w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "agent_resting") {
 		t.Errorf("resting info: %d %s", w.Code, w.Body)
@@ -343,5 +348,71 @@ func TestLimiter(t *testing.T) {
 	l.take("c")
 	if _, ok := l.clients["b"]; ok {
 		t.Error("idle client kept")
+	}
+}
+
+// The server's middleware treats a turn as a stream: no request timeout,
+// no gzip, and browsers may POST JSON across origins.
+func TestServerTreatsTurnsAsStreams(t *testing.T) {
+	fake := llmtest.New("anthropic", llmtest.Reply{Wait: true})
+	reg, _ := tools.NewRegistry(tools.ActionTools()...)
+	store := newMemStore()
+	svc, err := agent.New([]llm.Provider{fake}, reg, store, agent.Config{TurnTimeout: 150 * time.Millisecond}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Base{RequestTimeout: 20 * time.Millisecond, AllowedOrigins: "https://shield.example"}
+	h := newHarnessConfig(t, cfg, svc, store, fake, Limits{})
+	h.feat.heartbeat = 10 * time.Millisecond
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/agent/messages", strings.NewReader(`{"message":"slow"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	h.srv.ServeHTTP(w, req)
+	if w.Header().Get("Content-Encoding") != "" {
+		t.Error("turn was gzipped")
+	}
+	names, data := sseEvents(w.Body.String())
+	// The 20 ms request timeout did not cut it: the turn's own 150 ms
+	// deadline ended it, after heartbeats.
+	if len(names) != 2 || names[1] != "error" || data[1]["code"] != "timeout" || strings.Count(w.Body.String(), ": ping") < 3 {
+		t.Errorf("events %v %v\n%s", names, data, w.Body)
+	}
+
+	pre := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/agent/messages", nil)
+	pre.Header.Set("Origin", "https://shield.example")
+	pre.Header.Set("Access-Control-Request-Method", "POST")
+	pre.Header.Set("Access-Control-Request-Headers", "content-type")
+	pw := httptest.NewRecorder()
+	h.srv.ServeHTTP(pw, pre)
+	if !strings.Contains(pw.Header().Get("Access-Control-Allow-Methods"), "POST") ||
+		!strings.Contains(strings.ToLower(pw.Header().Get("Access-Control-Allow-Headers")), "content-type") {
+		t.Errorf("preflight: %d %v", pw.Code, pw.Header())
+	}
+}
+
+func TestJSONOnly(t *testing.T) {
+	h := newHarness(t, agent.Config{}, Limits{TurnsPerHour: 1})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/agent/messages", strings.NewReader(`{"message":"hi"}`))
+	req.Header.Set("Content-Type", "text/plain")
+	w := httptest.NewRecorder()
+	h.srv.ServeHTTP(w, req)
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("text/plain: %d", w.Code)
+	}
+	if h.fake.Left() != 0 || len(h.fake.Offered) != 0 {
+		t.Error("reached the model")
+	}
+}
+
+func TestBudgetNeedsPrices(t *testing.T) {
+	reg, _ := tools.NewRegistry(tools.ActionTools()...)
+	p := []llm.Provider{llmtest.New("anthropic")}
+	if _, err := agent.New(p, reg, newMemStore(), agent.Config{BudgetMicros: 1}, nil); err == nil {
+		t.Error("a budget with an unpriced provider was accepted")
+	}
+	if _, err := agent.New(p, reg, newMemStore(), agent.Config{BudgetMicros: 1, Prices: map[string]agent.Price{"anthropic": {Input: 1, Output: 5}}}, nil); err != nil {
+		t.Error(err)
 	}
 }

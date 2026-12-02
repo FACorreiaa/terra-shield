@@ -122,6 +122,13 @@ func New(providers []llm.Provider, reg *tools.Registry, store Store, cfg Config,
 		s.log.Warn("agent: default provider not enabled", "default", s.def, "using", s.order[0])
 		s.def = s.order[0]
 	}
+	if cfg.BudgetMicros > 0 {
+		for _, id := range s.order {
+			if p := cfg.Prices[id]; p.Input <= 0 || p.Output <= 0 {
+				return nil, fmt.Errorf("agent: provider %q has no price, so the daily budget could not count it", id)
+			}
+		}
+	}
 	if s.cfg.MaxSteps <= 0 {
 		s.cfg.MaxSteps = defaultMaxSteps
 	}

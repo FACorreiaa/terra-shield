@@ -426,7 +426,7 @@ func TestExpiredConversationStartsOver(t *testing.T) {
 func TestBudget(t *testing.T) {
 	p := llmtest.New("anthropic", llmtest.Reply{Text: "Hi.", Usage: llm.Usage{OutputTokens: 1000}})
 	store := newMemStore()
-	s := newService(t, store, Config{BudgetMicros: 4000, Prices: map[string]Price{"anthropic": {Output: 5}}}, p)
+	s := newService(t, store, Config{BudgetMicros: 4000, Prices: map[string]Price{"anthropic": {Input: 1, Output: 5}}}, p)
 	turn(t, s, Request{Message: "q"})
 	if _, err := s.Start(context.Background(), Request{Message: "q"}); !errors.Is(err, ErrResting) {
 		t.Errorf("start = %v, want ErrResting", err)

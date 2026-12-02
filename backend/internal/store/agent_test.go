@@ -66,6 +66,15 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	if _, err := repo.Acquire(ctx, id, time.Minute); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("acquire deleted = %v", err)
 	}
+	// A turn that finishes after the user cleared the conversation does
+	// not bring it back.
+	c.Turns = 3
+	if err := repo.Save(ctx, &c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Acquire(ctx, id, time.Minute); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("cleared conversation came back: %v", err)
+	}
 }
 
 func TestAgentRetention(t *testing.T) {

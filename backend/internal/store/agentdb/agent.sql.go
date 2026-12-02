@@ -125,6 +125,39 @@ func (q *Queries) DeleteConversation(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const insertConversation = `-- name: InsertConversation :exec
+INSERT INTO agent_conversations (id, provider, model, native, summary_text, turns, context_tokens, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $8)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertConversationParams struct {
+	ID            uuid.UUID
+	Provider      string
+	Model         string
+	Native        []byte
+	SummaryText   string
+	Turns         int32
+	ContextTokens int64
+	Now           time.Time
+}
+
+// A conversation's first turn.
+func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversationParams) error {
+	_, err := q.db.Exec(ctx, insertConversation,
+		arg.ID,
+		arg.Provider,
+		arg.Model,
+		arg.Native,
+		arg.SummaryText,
+		arg.Turns,
+		arg.ContextTokens,
+		arg.Now,
+	)
+	return err
+}
+
 const purgeConversations = `-- name: PurgeConversations :execrows
 DELETE FROM agent_conversations
 WHERE updated_at < $1
@@ -154,46 +187,6 @@ func (q *Queries) ReleaseConversation(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const saveConversation = `-- name: SaveConversation :exec
-INSERT INTO agent_conversations (id, provider, model, native, summary_text, turns, context_tokens, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $8)
-ON CONFLICT (id) DO UPDATE SET
-    provider = EXCLUDED.provider,
-    model = EXCLUDED.model,
-    native = EXCLUDED.native,
-    summary_text = EXCLUDED.summary_text,
-    turns = EXCLUDED.turns,
-    context_tokens = EXCLUDED.context_tokens,
-    leased_until = NULL,
-    updated_at = EXCLUDED.updated_at
-`
-
-type SaveConversationParams struct {
-	ID            uuid.UUID
-	Provider      string
-	Model         string
-	Native        []byte
-	SummaryText   string
-	Turns         int32
-	ContextTokens int64
-	Now           time.Time
-}
-
-func (q *Queries) SaveConversation(ctx context.Context, arg SaveConversationParams) error {
-	_, err := q.db.Exec(ctx, saveConversation,
-		arg.ID,
-		arg.Provider,
-		arg.Model,
-		arg.Native,
-		arg.SummaryText,
-		arg.Turns,
-		arg.ContextTokens,
-		arg.Now,
-	)
-	return err
-}
-
 const spentMicros = `-- name: SpentMicros :one
 SELECT COALESCE(sum(cost_micros), 0)::bigint FROM agent_usage WHERE day = $1
 `
@@ -203,4 +196,41 @@ func (q *Queries) SpentMicros(ctx context.Context, day pgtype.Date) (int64, erro
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const updateConversation = `-- name: UpdateConversation :execrows
+UPDATE agent_conversations SET
+    native = $1,
+    summary_text = $2,
+    turns = $3,
+    context_tokens = $4,
+    leased_until = NULL,
+    updated_at = $5
+WHERE id = $6
+`
+
+type UpdateConversationParams struct {
+	Native        []byte
+	SummaryText   string
+	Turns         int32
+	ContextTokens int64
+	Now           time.Time
+	ID            uuid.UUID
+}
+
+// A later turn. No row: the user cleared it during the turn, and it stays
+// cleared.
+func (q *Queries) UpdateConversation(ctx context.Context, arg UpdateConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateConversation,
+		arg.Native,
+		arg.SummaryText,
+		arg.Turns,
+		arg.ContextTokens,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

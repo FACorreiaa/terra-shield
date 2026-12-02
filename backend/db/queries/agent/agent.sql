@@ -15,19 +15,24 @@ SELECT EXISTS (
 -- name: ReleaseConversation :exec
 UPDATE agent_conversations SET leased_until = NULL WHERE id = $1;
 
--- name: SaveConversation :exec
+-- name: InsertConversation :exec
+-- A conversation's first turn.
 INSERT INTO agent_conversations (id, provider, model, native, summary_text, turns, context_tokens, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(model), sqlc.arg(native), sqlc.arg(summary_text),
         sqlc.arg(turns), sqlc.arg(context_tokens), sqlc.arg(now), sqlc.arg(now))
-ON CONFLICT (id) DO UPDATE SET
-    provider = EXCLUDED.provider,
-    model = EXCLUDED.model,
-    native = EXCLUDED.native,
-    summary_text = EXCLUDED.summary_text,
-    turns = EXCLUDED.turns,
-    context_tokens = EXCLUDED.context_tokens,
+ON CONFLICT (id) DO NOTHING;
+
+-- name: UpdateConversation :execrows
+-- A later turn. No row: the user cleared it during the turn, and it stays
+-- cleared.
+UPDATE agent_conversations SET
+    native = sqlc.arg(native),
+    summary_text = sqlc.arg(summary_text),
+    turns = sqlc.arg(turns),
+    context_tokens = sqlc.arg(context_tokens),
     leased_until = NULL,
-    updated_at = EXCLUDED.updated_at;
+    updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id);
 
 -- name: DeleteConversation :exec
 DELETE FROM agent_conversations WHERE id = $1;

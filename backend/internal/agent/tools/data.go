@@ -598,7 +598,15 @@ func (x *data) whatChanged() Tool {
 			}
 			for {
 				a := changes.Summarize(rows, q.Since, now, limit)
-				b, err := json.Marshal(a)
+				srcIDs := make([]string, 0, len(a.Changes))
+				for i := range a.Changes {
+					srcIDs = append(srcIDs, a.Changes[i].Source)
+				}
+				out := struct {
+					changes.Answer
+					Credits []credit `json:"credits,omitempty"`
+				}{a, x.credits(ctx, srcIDs...)}
+				b, err := json.Marshal(out)
 				if err != nil {
 					return nil, err
 				}
@@ -606,7 +614,7 @@ func (x *data) whatChanged() Tool {
 					for i := range a.Changes {
 						t.cite(a.Changes[i].EventID)
 					}
-					return a, nil
+					return out, nil
 				}
 				limit /= 2
 			}
