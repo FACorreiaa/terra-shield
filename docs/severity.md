@@ -133,6 +133,24 @@ Rated by the strongest wind in NHC's forecast, the current one included, on the 
 `source_severity` is the current intensity and, when stronger, the forecast peak: "Cat 3 now, Cat 4 forecast",
 "45 kt now, 60 kt forecast". Rating by the peak is the owner's to change.
 
+## JMA typhoon forecasts (ADR 37)
+
+JMA's winds are 10-minute means. The owner chose (2026-12-02) one level per storm across sources: the strongest wind in
+JMA's report, the analysis included, is converted to 1-minute with the at-sea factor of the WMO-supported review of wind-averaging conversions (1-minute × 0.93 =
+10-minute; Harper, Kepert and Ginger, WMO/TD-No. 1555; read through secondary copies, not WMO's own text; the traditional
+factor is 0.88) and rated on NHC's Saffir-Simpson bands (`severity.CycloneWindKt`). The conversion is used only for the
+level; JMA's own figure is what is shown.
+
+| Peak wind, 10-minute (JMA) | as 1-minute | Shield |
+|---|---|---|
+| below 60 kt | below 64 kt | minor |
+| 60–89 kt | Category 1–2 | moderate |
+| 90–127 kt | Category 3–4 | severe |
+| 128 kt and over | Category 5 | extreme |
+
+`source_severity` is JMA's class in English now and, when stronger, at the peak: "Strong typhoon now, very strong typhoon
+forecast". JMA's own scale (strong 64–84, very strong 85–104, violent 105+ kt) was the alternative; the owner can switch.
+
 ## USGS volcano alert levels (ADR 35)
 
 Rated by the ground alert level, which is about people on the ground; the aviation colour code rates only a volcano

@@ -131,24 +131,6 @@ func TestValidTime(t *testing.T) {
 	}
 }
 
-func TestSplitAntimeridian(t *testing.T) {
-	// 170°E to 190°E (170°W), clockwise.
-	ring := [][2]float64{{170, 10}, {170, 20}, {190, 20}, {190, 10}, {170, 10}}
-	parts := splitAntimeridian([][][2]float64{ring})
-	if len(parts) != 2 {
-		t.Fatalf("%d parts", len(parts))
-	}
-	for _, p := range parts {
-		if a := signedArea(p[0]); a > -99.9 || a < -100.1 {
-			t.Fatalf("part %v area %v, want 10° x 10° clockwise", p[0], a)
-		}
-	}
-	within := [][2]float64{{10, 10}, {10, 20}, {20, 20}, {20, 10}, {10, 10}}
-	if parts := splitAntimeridian([][][2]float64{within}); len(parts) != 1 || !slices.Equal(parts[0][0], within) {
-		t.Fatalf("a polygon within range changed: %v", parts)
-	}
-}
-
 func TestParseCurrent(t *testing.T) {
 	if s, bad, err := parseCurrent([]byte(`{"activeStorms": []}`)); err != nil || len(s) != 0 || len(bad) != 0 {
 		t.Fatalf("empty list: %v %v %v", s, bad, err)

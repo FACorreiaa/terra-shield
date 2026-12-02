@@ -9,6 +9,7 @@ import (
 	"shield/internal/sources/eonet"
 	"shield/internal/sources/firms"
 	"shield/internal/sources/gdacs"
+	"shield/internal/sources/jma"
 	"shield/internal/sources/meteoalarm"
 	"shield/internal/sources/nhc"
 	"shield/internal/sources/nws"
@@ -49,6 +50,7 @@ func (c *container) sources() []ingest.Source {
 		tsunami.New(feeds, c.repos.Events, c.repos.NWSZones, c.logger),
 		nws.New(bulk, c.repos.Events, c.repos.NWSZones, c.logger),
 		nhc.New(feeds, c.repos.Events, c.logger),
+		jma.New(feeds, c.repos.Events, c.logger),
 		usgsvolcano.New(feeds, c.repos.Events, c.logger),
 		ucdp.New(feeds, c.repos.Events),
 		bases,
