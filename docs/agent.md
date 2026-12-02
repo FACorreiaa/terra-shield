@@ -33,8 +33,27 @@ PR; until then this page is the source of truth. Nothing here is live: no provid
 ```
 
 - A conversation keeps the provider of its first turn. To change provider, start a new conversation.
-- A second request on a conversation whose turn is still running gets **409**.
+- The body must be `application/json` (415 otherwise). `context` is at most 16 KB, and capabilities the server does not know are
+  ignored.
 - Agent streams do not count against `/v1/stream`'s cap of 8 streams per IP.
+
+### Errors before the stream
+
+These come as the usual JSON error envelope, before any event is sent.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | A malformed body or field; the reason names it. |
+| 400 | `provider_off` | `provider` names a provider that is not on. |
+| 409 | `conversation_busy` | A turn is still running on this conversation. |
+| 415 | `unsupported_media_type` | The body is not `application/json`. |
+| 429 | `turn_running` | This IP already has a turn running. Wait for it, or stop it. |
+| 429 | `turn_limit` | This IP's hourly or daily turns are spent. `Retry-After` says when. |
+| 503 | `agent_off` | No provider is on. Hide Ask. |
+| 503 | `agent_resting` | The day's budget is spent, until 00:00 UTC. |
+
+A conversation that expired or was cleared is not an error: the turn starts a new one, and its `conversation` event
+carries the new id.
 
 ### Stream events
 
@@ -49,7 +68,11 @@ Each event is an SSE `event:` name with a JSON `data:` line. A comment heartbeat
 | `notice` | `{kind: "failover", provider}` | Shows "Answered by …". |
 | `reset` | `{}` | Discards the partial answer text (a failover happened mid-answer). |
 | `done` | `{citations: [eventId], provider}` | Ends the turn. Citations become taps to the event (`?event=<id>` on web). |
-| `error` | `{code, message}` | Ends the turn with the message. |
+| `error` | `{code, message}` | Ends the turn with the message. `code` is `unavailable` (every provider failed), `steps` (too many lookups), `timeout` (90 s) or `internal`. |
+
+- **Citations** are the events the model pointed at: highlighted (`events_highlight`), opened (`event_open`) or read in
+  full (`get_event`), and only ones a data tool returned in that turn. Answers never contain event ids; a client shows
+  citations under the answer.
 
 - Stop is the client closing the request (`AbortController` on web, cancelling the task on Apple).
 - An interrupted turn is rolled back: the next message continues from the last completed answer.
