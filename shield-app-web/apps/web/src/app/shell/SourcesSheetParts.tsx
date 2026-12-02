@@ -1,26 +1,25 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { RadioTower, Settings } from "lucide-react";
-import type { ReactElement } from "react";
+import { Bookmark, RadioTower, Settings } from "lucide-react";
+import type { ReactElement, RefObject } from "react";
 import { use, useCallback, useEffect, useRef } from "react";
 
 import { RestingDetent, SheetDetentSetter } from "./sheetDetents.ts";
 import { focusLost } from "./useDetailFocus.ts";
+import type { Opener, SheetPage } from "./usePage.ts";
 
 const NO_EVENT = {};
 
-type SheetTitle = "Sources" | "Settings";
-
 /** The button that opens a page, found again when the page closes with Done. */
-function opener(page: SheetTitle): HTMLElement | null {
+function opener(page: Opener): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-opens-sheet="${page}"]`);
 }
 
 // Set by Done until the opener has focus again; read by a button as it mounts (Sources, which
 // comes back with the field once the page has gone) or in the next frame (Settings, which stayed).
-let returning: SheetTitle | undefined = undefined;
+let returning: Opener | undefined = undefined;
 
 /** Done gives keyboard focus back to the button that opened the page, whenever it is there. */
-function returnFocus(page: SheetTitle): void {
+function returnFocus(page: Opener): void {
   returning = page;
   requestAnimationFrame(() => {
     const button = opener(page);
@@ -31,15 +30,42 @@ function returnFocus(page: SheetTitle): void {
   });
 }
 
-/** Opens Sources at full height; an open event closes, or the sheet would keep showing it. */
-function SourcesButton(): ReactElement {
+/** A sheet header button that comes back as its page closes: focus goes to it as it mounts. */
+function useReturnedTo(page: Opener): RefObject<HTMLAnchorElement | null> {
   const button = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (returning === "Sources") {
+    if (returning === page) {
       returning = undefined;
       button.current?.focus();
     }
-  }, []);
+  }, [page]);
+  return button;
+}
+
+const HEADER_BUTTON =
+  "flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+/** Saved regions, from the sheet header's bookmark (DESIGN.md §10.4), at full height. */
+function SavedButton(): ReactElement {
+  const button = useReturnedTo("Saved");
+  return (
+    <Link
+      ref={button}
+      data-opens-sheet="Saved"
+      to="/saved"
+      search={NO_EVENT}
+      aria-label="Saved regions"
+      title="Saved regions (3)"
+      className={HEADER_BUTTON}
+    >
+      <Bookmark aria-hidden className="size-5" />
+    </Link>
+  );
+}
+
+/** Opens Sources at full height; an open event closes, or the sheet would keep showing it. */
+function SourcesButton(): ReactElement {
+  const button = useReturnedTo("Sources");
   return (
     <Link
       ref={button}
@@ -48,7 +74,7 @@ function SourcesButton(): ReactElement {
       search={NO_EVENT}
       aria-label="Sources"
       title="Sources (5)"
-      className="flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      className={HEADER_BUTTON}
     >
       <RadioTower aria-hidden className="size-5" />
     </Link>
@@ -72,10 +98,10 @@ function SettingsButton(): ReactElement {
 }
 
 /**
- * Sources and Settings take the sheet at full height, as the apps' Sources sheet does, and gives back the
- * height it found when it closes, unless the person has moved the sheet since.
+ * A sheet page takes the height it asks for (Sources at full height, as the apps' Sources sheet
+ * does) and gives back the height it found when it closes, unless the person has moved the sheet since.
  */
-function useSheetAtLarge(): void {
+function useSheetAt(detent: SheetPage["detent"]): void {
   const setDetent = use(SheetDetentSetter);
   const resting = use(RestingDetent);
   const found = useRef(resting);
@@ -84,47 +110,47 @@ function useSheetAtLarge(): void {
     latest.current = resting;
   }, [resting]);
   useEffect(() => {
-    setDetent?.("large");
+    setDetent?.(detent);
     const was = found.current;
     const current = latest;
     return () => {
-      if (current.current === "large") {
+      if (current.current === detent) {
         setDetent?.(was);
       }
     };
-  }, [setDetent]);
+  }, [setDetent, detent]);
 }
 
 /**
- * The phone's Sources or Settings title in the sheet's pinned header, with Done. Done goes back
+ * A sheet page’s title (Sources, Settings, Saved regions, New region) in the phone sheet’s pinned header, with Done. Done goes back
  * where the page was opened from (an event, a country), as the iPhone's Done dismisses its sheet;
  * opened from a link, it goes to the map.
  */
-function SheetPageTitle({ title }: { title: SheetTitle }): ReactElement {
-  useSheetAtLarge();
+function SheetPageTitle({ page }: { page: SheetPage }): ReactElement {
+  useSheetAt(page.detent);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Keyboard focus starts on the title: the button that opened it has gone with the field
     // (Sources), or stays behind in the capsule (Settings).
-    if (focusLost() || document.activeElement === opener(title)) {
+    if (focusLost() || document.activeElement === opener(page.opener)) {
       heading.current?.focus();
     }
-  }, [title]);
+  }, [page.opener]);
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const navigate = useNavigate();
   const done = useCallback(() => {
-    returnFocus(title);
+    returnFocus(page.opener);
     if (canGoBack) {
       router.history.back();
       return;
     }
     void navigate({ to: "/map", search: NO_EVENT });
-  }, [canGoBack, router, navigate, title]);
+  }, [canGoBack, router, navigate, page.opener]);
   return (
     <div className="flex items-center justify-between">
-      <h1 ref={heading} tabIndex={-1} className="text-title text-ink outline-none">
-        {title}
+      <h1 ref={heading} tabIndex={-1} className="min-w-0 truncate text-title text-ink outline-none">
+        {page.title}
       </h1>
       <button
         type="button"
@@ -137,4 +163,4 @@ function SheetPageTitle({ title }: { title: SheetTitle }): ReactElement {
   );
 }
 
-export { SettingsButton, SheetPageTitle, SourcesButton };
+export { SavedButton, SettingsButton, SheetPageTitle, SourcesButton };

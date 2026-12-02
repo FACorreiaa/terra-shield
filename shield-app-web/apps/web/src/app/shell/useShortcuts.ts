@@ -14,7 +14,7 @@ import type { Section } from "./sections.ts";
 import { SECTIONS } from "./sections.ts";
 import type { Shortcut } from "./shortcuts.ts";
 import { neighbour, shortcutFor } from "./shortcuts.ts";
-import { useCloseCountry, usePage } from "./usePage.ts";
+import { useCloseCountry, useCloseRegion, usePage } from "./usePage.ts";
 
 interface ShortcutTargets {
   toggleInspector: () => void;
@@ -29,8 +29,8 @@ interface Context extends ShortcutTargets {
   goTo: (to: Section["to"] | "/settings") => void;
   /** ↑/↓ walk the map's list only where it shows. */
   onMap: boolean;
-  /** Closes an open country's overview, up to the Countries list; false with none open. */
-  closeCountry: () => boolean;
+  /** Closes an open country's overview, up to the Countries list, or an open saved region, up to its list; false with neither open. */
+  closePage: () => boolean;
 }
 
 /** Each action, run with the app's current state; true when it did something (the key is then consumed). */
@@ -69,8 +69,8 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
   },
   next: (context) => step(context, 1),
   previous: (context) => step(context, -1),
-  // Search, then the event, then the country (MapScreen.swift).
-  clear: ({ live, search, closeCountry }) => {
+  // Search, then the event, then the country or saved region (MapScreen.swift).
+  clear: ({ live, search, closePage }) => {
     if (search.active) {
       search.end();
       return true;
@@ -83,7 +83,7 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
       live.selectAircraft(undefined);
       return true;
     }
-    return closeCountry();
+    return closePage();
   },
   source: ({ live: { selected, sources, detail } }) => {
     const source = selected === undefined ? undefined : sourceOf(selected, sources, detail);
@@ -137,21 +137,26 @@ function useShortcuts(targets: ShortcutTargets): void {
   const live = useLiveMap();
   const search = useMapSearch();
   const navigate = useNavigate();
-  const { onMap, country } = usePage();
+  const { onMap, country, regionId } = usePage();
   const close = useCloseCountry();
+  const closeRegion = useCloseRegion();
   const run = useEffectEvent((shortcut: Shortcut): boolean => {
-    const closeCountry = (): boolean => {
-      if (country === undefined) {
-        return false;
+    const closePage = (): boolean => {
+      if (country !== undefined) {
+        close(country.toUpperCase());
+        return true;
       }
-      close(country.toUpperCase());
-      return true;
+      if (regionId !== undefined) {
+        closeRegion(regionId);
+        return true;
+      }
+      return false;
     };
     const goTo = (to: Section["to"] | "/settings"): void => {
       // As the sidebar's links: the selected event stays open beside the section.
       void navigate({ to, search: (previous) => ({ event: previous.event }) });
     };
-    return HANDLERS[shortcut.action]({ ...targets, live, search, goTo, onMap, closeCountry }, shortcut);
+    return HANDLERS[shortcut.action]({ ...targets, live, search, goTo, onMap, closePage }, shortcut);
   });
 
   useEffect(() => {

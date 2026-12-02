@@ -593,22 +593,70 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        a desktop it is the sidebar's section; the site header has a gear and the footer a
        "Settings" link.
      - **Map:** Projection, Globe or Flat: the layers panel's control, writing the same choice.
-     - **On this device:** "Your filters, the heat and conflict layers and the map projection are
-       kept in this browser only, and nowhere else." and "Clear saved settings", which asks in place
-       first ("Clear your filters, the heat and conflict layers and the map projection in this
-       browser? This can’t be undone.", Clear / Cancel, focus on Cancel) and then says "Cleared.
-       Filters, the heat and conflict layers and the map projection are back to their defaults."
-       until a choice changes again. Flights are never saved (ADR 28), so Clear leaves them as they
+     - **On this device:** "Your saved regions, filters, the heat and conflict layers and the map
+       projection are kept in this browser only, and nowhere else." and "Clear saved settings",
+       which asks in place first ("Clear your saved regions, filters, the heat and conflict layers
+       and the map projection in this browser? This can’t be undone.", Clear / Cancel, focus on
+       Cancel) and then says "Cleared. Saved regions are gone; filters, the heat and conflict layers
+       and the map projection are back to their defaults." until a choice changes again (saved
+       regions since W9 part 2). Flights are never saved (ADR 28), so Clear leaves them as they
        are; the live stream's place is the app's own and stays.
      - **About:** the lockup, "Build" and the commit, and the credits: OpenFreeMap © OpenMapTiles
        Data from OpenStreetMap, Natural Earth when the map can't load, and each source's credit on
        Sources.
-     - **Not here yet:** notifications join with alerts (W9 part 3), saved regions and alerts join
-       Clear when they exist.
+     - **Not here yet:** notifications join with alerts (W9 part 3), and alerts join Clear then.
      - **Layer defaults stay on the map's controls.** The heat and conflicts switches are already
        saved where they're used; flights are never saved (ADR 28).
      - **No disclaimer inside About.** The phone sheet's footer and the desktop strip already show
        it on this page.
+   - **W9 part 2: Saved regions** (`/saved`, `/saved/new`, `/saved/{id}`; key `3`), kept in this
+     browser (`shield.regions`, owner 2026-11-19; DESIGN.md §10.4). Deviations and new words, for
+     the owner's verdict:
+     - **Where:** on a phone the sheet header's bookmark (beside Sources) opens the list at full
+       height with its title and Done; New region opens at half height and goes down to the peek
+       while drawing. A region's own page is like a country's: half height, its own heading and
+       Close, the search field kept. On a desktop it is the sidebar's third section.
+     - **List:** the card as DESIGN.md §10.4, its thumbnail drawn from Natural Earth (no tiles).
+       The last change reads "Updated 16 min ago · {title}" (the newest event's update), since no
+       change feed exists for an area. Below the list: "Saved regions are kept in this browser
+       only." At 25 regions (the most kept) Add region gives way to "25 regions are saved, the
+       most this browser keeps. Delete one to add another."
+     - **Empty:** "Watch the places that matter to you" / "Save a country, or draw an area on the
+       map, to see what is active there at a glance." / Add region.
+     - **New region:** Area as three choices (A country / Draw a box / Draw a shape); a country
+       is searched by name or code and its name becomes the region's until one is typed (a later
+       country replaces a name that came from an earlier one). Each choice keeps its own area, and
+       Save takes the one shown. Drawing happens on the main map with a notice ("Drag across the
+       map, or tap two opposite corners, to draw a box." / "Tap to add corners. Tap the first
+       corner, or press Enter, to close the shape.", the Enter part only with a mouse or trackpad),
+       and Cancel or Escape ends it. A shape too small to be an area is dropped and the notice
+       says "That area is too small. Draw a larger one."; a drawn shape is framed once the sheet is
+       back up. A box keeps the width it was drawn with, past 180° too, and once round the world
+       or more it is the whole world. Name (placeholder "Home, Family, Work trip"), then the region's own filters ("What this
+       region shows. Official warnings and observed events, moderate and up, unless you change
+       it."), types, minimum severity and kinds without satellite heat (regions hold hazards only).
+       Save region / Cancel; what is missing is said in words ("Choose an area and a name to
+       save."). "Saved in this browser only."
+     - **Region page:** the strip (Active · Severe+ · Official warnings), the type and severity
+       matrix and the events, as a country's; "Edit name and filters"; "Delete region", asked in
+       place ("Delete {name} from this browser? This can’t be undone.", focus on Cancel).
+       Empty: "No active events in this region from covered sources" / "Absence of data is not
+       safety." A region opened from another browser: "Region not found" / "This region isn’t
+       saved in this browser. Saved regions stay in the browser they were made in."
+     - **No recent changes on a region page:** the API has none for an area. A country region
+       doesn't borrow the country's either, so both kinds read the same.
+     - **Membership is the event's point.** Events carry no outline, so a drawn region holds an
+       event when its centroid is inside; a country region when the event names that country. The
+       server is asked by country or by the area's box (`limit=2000`, across ±180° too), and a
+       full answer is a lower bound ("4+").
+     - **Escape closes a region** as it closes a country, back to the list with focus on its card.
+       Deleting one opens the list first, focus on the first region or on Add region.
+     - **Kept when it can't be read:** each region is read on its own, so one a newer version
+       saved is skipped, not all of them, and an unknown hazard type drops out of its filters.
+       Before the first write over a list this version couldn't read, the list is kept aside.
+     - **Framing on the globe:** every "fit this box" (countries, clusters, Show on map, regions)
+       now centres the box in the room the sheet leaves; MapLibre's globe fit landed it far south.
+       The camera also keeps clear of the map's controls, on a phone and on a desktop.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

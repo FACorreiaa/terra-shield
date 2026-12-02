@@ -86,7 +86,9 @@ function useAircraftInput(map: MapLibreMap, onSelect: (hex: string) => void): vo
   useEffect(() => {
     const canvas = map.getCanvas();
     const click = map.on("click", (event) => {
-      const hex = event.originalEvent.target === canvas ? aircraftAt(map, event.point) : undefined;
+      // A region being drawn takes the map's taps (`data-drawing`, RegionOnMap).
+      const drawing = Object.hasOwn(map.getContainer().dataset, "drawing");
+      const hex = event.originalEvent.target === canvas && !drawing ? aircraftAt(map, event.point) : undefined;
       if (hex !== undefined) {
         selected(hex);
       }

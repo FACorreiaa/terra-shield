@@ -206,14 +206,15 @@ function DetectionRow(): ReactElement {
   );
 }
 
-function KindSection({ query, onChange }: SectionProps): ReactElement {
+/** The kinds; `detections` adds the heat layer's switch, which a saved region never has (detections aren't events). */
+function KindSection({ query, onChange, detections = true }: SectionProps & { detections?: boolean }): ReactElement {
   return (
     <Section title="Kind">
       <div className="divide-y divide-hairline rounded-md bg-ink/3 px-3">
         {EVENT_KINDS.map((kind) => (
           <KindRow key={kind} kind={kind} query={query} onChange={onChange} />
         ))}
-        <DetectionRow />
+        {detections ? <DetectionRow /> : undefined}
       </div>
     </Section>
   );

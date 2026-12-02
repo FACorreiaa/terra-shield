@@ -93,4 +93,4 @@ function fallbackStyle(projection: Projection): StyleSpecification {
   };
 }
 
-export { fallbackStyle };
+export { countriesGeoJSON, fallbackStyle };

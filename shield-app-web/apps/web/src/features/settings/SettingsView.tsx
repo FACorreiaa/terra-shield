@@ -67,8 +67,8 @@ function SettingsView(): ReactElement {
       </Group>
       <Group title="On this device">
         <p className="text-meta text-muted">
-          Your filters, the heat and conflict layers and the map projection are kept in this browser only, and nowhere
-          else.
+          Your saved regions, filters, the heat and conflict layers and the map projection are kept in this browser
+          only, and nowhere else.
         </p>
         <ClearLocalData />
       </Group>

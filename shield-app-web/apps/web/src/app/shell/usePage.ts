@@ -1,6 +1,17 @@
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useCallback, useSyncExternalStore } from "react";
 
+/** The buttons that open a sheet page, given focus back when it closes. */
+type Opener = "Sources" | "Settings" | "Saved";
+
+interface SheetPage {
+  /** The page's title, beside Done. */
+  title: string;
+  opener: Opener;
+  /** How high the phone's sheet opens for it. */
+  detent: "large" | "medium";
+}
+
 interface Page {
   /** The Monitor's map and list. */
   onMap: boolean;
@@ -12,10 +23,35 @@ interface Page {
   sources: boolean;
   /** Settings. */
   settings: boolean;
-  /** A page that takes the phone's sheet with its title and Done: Sources, Settings. */
-  sheetTitle: "Sources" | "Settings" | undefined;
-  /** A page with no use for the map's search field: the Countries list (its own filter), Sources, Settings. */
+  /** The saved regions' list. */
+  savedList: boolean;
+  /** Adding a region. */
+  newRegion: boolean;
+  /** The open saved region's id, on its page. */
+  regionId: string | undefined;
+  /** A page that takes the phone's sheet with its title and Done, and the button that opened it. */
+  sheetPage: SheetPage | undefined;
+  /** A page with no use for the map's search field: the Countries list (its own filter) and the sheet pages. */
   fieldless: boolean;
+}
+
+type SheetFlags = Pick<Page, "sources" | "settings" | "savedList" | "newRegion">;
+
+/**
+ * Sources, Settings and the regions' list take the sheet at full height; a new region keeps the map
+ * in view to draw on. A saved region opens as a country does, with its own header and Close.
+ */
+function sheetPageOf(flags: SheetFlags): SheetPage | undefined {
+  if (flags.sources) {
+    return { title: "Sources", opener: "Sources", detent: "large" };
+  }
+  if (flags.settings) {
+    return { title: "Settings", opener: "Settings", detent: "large" };
+  }
+  if (flags.savedList) {
+    return { title: "Saved regions", opener: "Saved", detent: "large" };
+  }
+  return flags.newRegion ? { title: "New region", opener: "Saved", detent: "medium" } : undefined;
 }
 
 /** Which section the address shows, by route rather than by path text (a trailing slash, a case). */
@@ -29,13 +65,26 @@ function usePage(): Page {
   });
   const sources = useMatch({ from: "/_app/sources", shouldThrow: false }) !== undefined;
   const settings = useMatch({ from: "/_app/settings", shouldThrow: false }) !== undefined;
-  let sheetTitle: Page["sheetTitle"] = undefined;
-  if (sources) {
-    sheetTitle = "Sources";
-  } else if (settings) {
-    sheetTitle = "Settings";
-  }
-  return { onMap, listing, country, sources, settings, sheetTitle, fieldless: listing || sheetTitle !== undefined };
+  const savedList = useMatch({ from: "/_app/saved/", shouldThrow: false }) !== undefined;
+  const newRegion = useMatch({ from: "/_app/saved/new", shouldThrow: false }) !== undefined;
+  const regionId = useMatch({
+    from: "/_app/saved/$regionId",
+    shouldThrow: false,
+    select: (match) => match.params.regionId,
+  });
+  const sheetPage = sheetPageOf({ sources, settings, savedList, newRegion });
+  return {
+    onMap,
+    listing,
+    country,
+    sources,
+    settings,
+    savedList,
+    newRegion,
+    regionId,
+    sheetPage,
+    fieldless: listing || sheetPage !== undefined,
+  };
 }
 
 /** Keyboard focus after a country closes: its row in the list, else the list's filter. */
@@ -53,6 +102,23 @@ function useCloseCountry(): (code: string | undefined) => void {
         await navigate({ to: "/countries" });
         requestAnimationFrame(() => {
           focusCountryRow(code);
+        });
+      };
+      void close();
+    },
+    [navigate],
+  );
+}
+
+/** Closes a saved region up to the regions' list, and puts keyboard focus on its card there. */
+function useCloseRegion(): (id: string) => void {
+  const navigate = useNavigate();
+  return useCallback(
+    (id: string) => {
+      const close = async (): Promise<void> => {
+        await navigate({ to: "/saved", search: {} });
+        requestAnimationFrame(() => {
+          document.querySelector<HTMLElement>(`[data-region-card="${CSS.escape(id)}"]`)?.focus();
         });
       };
       void close();
@@ -89,5 +155,5 @@ function useReopens(): number {
   return useSyncExternalStore(subscribe, currentReopens);
 }
 
-export type { Page };
-export { reopenCountry, useCloseCountry, usePage, useReopens };
+export type { Opener, Page, SheetPage };
+export { reopenCountry, useCloseCountry, useCloseRegion, usePage, useReopens };
