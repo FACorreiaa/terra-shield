@@ -61,6 +61,11 @@ const RESOLVED = event("a", { status: "resolved", endedAt: "2026-11-26T11:30:00Z
 const MOVED = event("a", { centroid: SYDNEY });
 const FAR = event("c", { centroid: SYDNEY });
 const OLD = event("c", { updatedAt: "2026-11-23T12:00:00Z" });
+const ENDED_LONG_AGO = event("c", {
+  status: "resolved",
+  updatedAt: "2026-11-23T12:00:00Z",
+  endedAt: "2026-11-23T12:00:00Z",
+});
 const MINOR = event("c", { severity: "minor" });
 const FORECAST = event("c", { kind: "forecast" });
 const LOW: Partial<PatchContext> = { view: { zoom: 5, bbox: EUROPE } };
@@ -96,11 +101,16 @@ describe(patchEvents, () => {
 
   it("leaves the map alone for a change out of view, and adds nothing filtered out", () => {
     expect(afterUpsert(shown, FAR)).toBe("none");
-    expect(afterUpsert(shown, OLD)).toStrictEqual(["a", "b"]);
+    const withResolved = { query: { ...DEFAULT_QUERY, includeResolved: true } };
+    expect(afterUpsert(shown, ENDED_LONG_AGO, withResolved)).toStrictEqual(["a", "b"]);
     expect(afterUpsert(shown, MINOR, { query: { ...DEFAULT_QUERY, minimumSeverity: "severe" } })).toStrictEqual([
       "a",
       "b",
     ]);
+  });
+
+  it("adds an active event however long ago it last changed (ADR 36)", () => {
+    expect(afterUpsert(shown, OLD)).toContain("c");
   });
 
   it("reloads below zoom 6, or when the server cut the list", () => {

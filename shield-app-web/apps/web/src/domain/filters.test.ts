@@ -115,14 +115,20 @@ const windowed = (updatedHours: number, endedHours?: number): ReturnType<typeof 
 describe(matches, () => {
   const withResolved = query({ includeResolved: true });
 
-  it("windows a resolved event by its end (PR #23)", () => {
+  it("windows a resolved event by its end (PR #23, ADR 36)", () => {
     expect(matches(withResolved, windowed(-48, -1), AT)).toBe(true);
     expect(matches(withResolved, windowed(-1, -48), AT)).toBe(false);
   });
 
-  it("windows an active event by its update", () => {
+  it("never windows out an active event, however old its last update (ADR 36)", () => {
     expect(matches(withResolved, windowed(-1), AT)).toBe(true);
-    expect(matches(withResolved, windowed(-48), AT)).toBe(false);
+    expect(matches(withResolved, windowed(-48), AT)).toBe(true);
+    expect(matches(query({}), windowed(-24 * 365 * 20), AT)).toBe(true);
+  });
+
+  it("windows a resolved event with no end by its last update", () => {
+    const { endedAt: _ended, ...noEnd } = windowed(-48, -1);
+    expect(matches(withResolved, noEnd, AT)).toBe(false);
   });
 
   it("hides resolved events and conflicts by default", () => {
