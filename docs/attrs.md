@@ -125,6 +125,32 @@ latest forecast cone. Winds are knots, sustained over one minute.
 | `peakWindKt` | number, **always** | Strongest wind in the forecast (rates severity) |
 | `forecast` | object[], **always** | The track: `tau` (hours after the forecast's synoptic time), `at`, `lon`, `lat`, `windKt`, `gustKt`, `pressureMb` (initial point only), `stormType` (`TD`, `TS`, `HU`, `MH` major hurricane, `LO` remnant low, …); unknown values are left out |
 
+## JMA typhoon forecasts (ADR 37)
+
+One event is one storm, keyed by JMA's `EventID`, from "depression expected to become a typhoon" to its end. The pin
+(`centroid`) is the analysed centre; the geometry is the cone drawn from JMA's 70% forecast circles (a point when the
+report has no forecast). Winds are knots, **10-minute means** (NHC's are 1-minute). Every value is JMA's, verbatim;
+`forecast` has NHC's shape, so clients draw both tracks the same way.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `eventId` | string, **always** | JMA's storm key (`TC1725`); not the typhoon number |
+| `name`, `number` | string | English name (`TALIM`) and typhoon number (`1718`); absent for a depression |
+| `serial` | number, **always** | The report's number for this storm |
+| `issuedAt` | date-time, **always** | When the report was issued |
+| `analysisAt` | date-time, **always** | The analysis time (`forecast[0].at`) |
+| `position` | [lon, lat], **always** | The analysed centre, as `centroid` |
+| `class` | string, **always** | JMA class: `TY` typhoon, `STS` severe tropical storm, `TS`, `TD`, `LOW` extratropical |
+| `intensityClass`, `sizeClass` | string | JMA's words, Japanese: 強い / 非常に強い / 猛烈な; 大型 / 超大型 |
+| `windAveraging` | string, **always** | `10-minute` |
+| `windKt`, `gustKt`, `pressureMb` | number | Now: maximum sustained wind, gust, central pressure (hPa = mb) |
+| `peakWindKt` | number | Strongest wind in the report (rates severity, converted to 1-minute) |
+| `movementDir`, `movementKt` | string, number | 16-point compass (`NNW`) and speed |
+| `stormRadiusKm`, `galeRadiusKm` | number or {direction, km}[] | Winds of 50 kt and over, and of 30 kt and over, now |
+| `location` | string | JMA's place text, Japanese |
+| `remark` | string | JMA's remark, Japanese (台風発生, 台風消滅（温帯低気圧化）, …) |
+| `forecast` | object[], **always** | `tau`, `at`, `lon`, `lat`, `windKt`, `gustKt`, `pressureMb`, `stormType` (the class), `radiusKm` (the 70% circle), `stormWarningKm` (50 kt and over may reach it), `estimate` (true for the hourly 推定 position, which has no circle); a radius given by direction is `{direction, km}[]` |
+
 ## USGS volcano alert levels (ADR 35)
 
 One event is one US volcano while it is above normal, keyed by USGS's volcano code. `started_at` is when the current

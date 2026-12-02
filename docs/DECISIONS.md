@@ -121,3 +121,63 @@
     - **Measured** on the local database (2026-12-02). A first sweep on an earlier draft of this rule (ended at the poll) took GDACS wildfires from 317 to 107 active, floods from 23 to 13, and ended 3 stale cyclones; one poll under this rule ended 10 more wildfires last observed from 2026-11-28. EONET answered HTTP 500 all afternoon, so its sweep is checked by tests only. The web's default request (status active, since 24 h): world at zoom 2, 13 events and 48 clusters holding 1,220, 7.1 KB gzipped, 62 ms p50; Guatemala at zoom 7 returns Fuego. The filter is a seq scan of 4.5 ms over 4,600 rows.
     - **Clients** window live stream patches and, on Apple, every answer themselves, and must match: an active event always matches (web `filters.ts`, Apple `HazardEventProvider`, which `APIEventProvider` applies to each `/v1/events` answer). Until Apple's matches, iOS and macOS still drop long-running events the server returns; Apple sends the same default request as the web, so the server's answer is the one measured above.
     - **Known limits.** An EONET wildfire stays on the map up to 32 days after its last observation, since EONET does not close it. Europe at zoom 6 already matched more than the 500 default limit before this change (792 MeteoAlarm warnings, 874 now), and comes back `truncated`, most severe first.
+37. **Official typhoon forecasts for the western North Pacific from JMA; JTWC parked** (owner, 2026-12-02: backend queue item 1, the remainder). Built 2026-12-02 on JMA's official samples; confirm on the first live typhoon.
+    - **Why not JTWC (checked 2026-12-02).** Two gates were closed. First, no JTWC warning was active in any basin (`metoc.navy.mil/jtwc/rss/jtwc.rss`), so there was nothing to record. Second, `jtwc.html` and `robots.txt` answer 403 to an honest automated client. JTWC's own wording, seen only in a search snippet, says its products are "intended for use by U.S. government agencies" and sends other users to their national service or the WMO regional centre. The question is not copyright, since US federal works carry none; it is access and the intended audience. The owner chose to use the WMO regional centres instead, one per basin, starting with RSMC Tokyo (JMA). We did not get around the 403 with a browser user agent or a bucket listing, and must not.
+    - **Source.** JMA's disaster-information XML (気象庁防災情報XML), the documented open feed (`xml.kishou.go.jp/xmlpull.html`, read 2026-12-02). The product is "台風解析・予報情報（５日予報）（Ｈ３０）", codes `VPTW60` to `VPTW65`: six slots, one storm each, in the irregular (随時) feeds. The older `VPTW40`–`55` are abolished in FY2026 (format table 1.1, 2026-11-18).
+      - **The high-frequency feed** `…/developer/xml/feed/extra.xml` is updated every minute and guarantees only the last 10 minutes of entries (about 200 entries, ETag, `max-age=60`). It is polled every minute.
+      - **The long feed** `…/extra_l.xml` (about 3.7 MB) is updated hourly and holds every entry for several days. It is read at start and then hourly with its validators, so a missed minute or a restart never loses a report.
+      - Each entry links one data file (`…_VPTW6n_….xml`). Files are matched by that code, not by the title. A file is never fetched twice: JMA blocks an IP that downloads more than 10 GB a day.
+    - **Licence and terms.**
+      - **Licence:** Public Data License 1.0, compatible with CC BY 4.0 (`jma.go.jp/jma/en/copyright.html`, read 2026-12-02).
+      - **JMA's notes for the published XML** (`xml.kishou.go.jp/considerationforxml.pdf`, 2020-09-01):
+        - redistribution is unrestricted in principle, provided the purpose is consistent with the Meteorological Service Act;
+        - forecast values must not be changed, and no value differing from the XML may be shown, since that would be a forecasting service needing a licence (art. 17);
+        - converting units, extracting parts and adding explanation are allowed;
+        - edited content must say that it was edited and who is responsible for the edit.
+      - **Shield's reading:**
+        - positions, radii, winds and pressure are relayed exactly as JMA states them, with each value in the unit JMA gives (knots, km, hPa) and no recomputation;
+        - the cone (below) is a drawing of JMA's circles, as on JMA's own chart;
+        - the severity level is an explanation, not a forecast;
+        - the attribution reads "Based on Japan Meteorological Agency typhoon information (cone drawn by Shield from JMA's forecast circles)", with a link to JMA.
+    - **One event per storm, keyed by `EventID`** (`TC1725`). The ID stays the same from "tropical depression expected to become a typhoon" through the typhoon to its end. It is a different number from the typhoon's own: the sample for 2017 Typhoon No. 18 (Talim) has EventID `TC1725` and `Number` `1718`. The key comes only from `EventID`, and the title only from `Name` and `Number` ("Typhoon TALIM (1718)"); neither is derived from the other. A depression has no name. The event has `kind=forecast` and `type=tropical_cyclone`, beside GDACS's impact event for the same storm; they merge in Phase 5 (ADR 5), as with NHC.
+    - **Geometry: the forecast cone from JMA's 70% forecast circles** (予報円).
+      - Each circle is drawn as a geodesic polygon.
+      - Each pair of consecutive circles becomes the convex hull of the two, with the analysis position counted as a circle of radius 0. Hulls are built in unwrapped longitude, then cut at the antimeridian as NHC's cones are.
+      - The cone is the MultiPolygon of those hulls, and the store's structure repair unions them into one area. A DB test proves the union, and proves that a second identical upsert writes nothing, so the stream cursor does not move every minute.
+      - This is the shape JMA's own chart draws: the circles joined by their tangents.
+      - The pin is the analysed centre (`Position`). The storm-warning area (暴風警戒域) is not drawn; its radius goes in the track.
+    - **Track in `attrs.forecast`, in NHC's shape** (`tau`, `at`, `lon`, `lat`, `windKt`, `gustKt`, `pressureMb`, `stormType`), plus JMA's own values verbatim: `radiusKm` (the 70% circle), `stormWarningKm` (the storm-warning area) and `estimate`. Hourly reports near Japan add an estimated position (推定) one hour on: a point, kept in the track and left out of the cone. A radius given by direction is kept as every direction, never reduced to one number. Clients that draw NHC's track draw this one too.
+    - **Winds are JMA's 10-minute means in knots, not NHC's 1-minute.** The owner chose on 2026-12-02 that one storm should get one level across sources.
+      - The strongest wind in the report, the analysis included, is converted to 1-minute with the at-sea factor of the WMO-supported review of wind-averaging conversions (1-minute × 0.93 = 10-minute; Harper, Kepert and Ginger, WMO/TD-No. 1555; read through secondary copies, not WMO's own text; `tenToOneMinute`). It is then rated on NHC's Saffir-Simpson bands (`severity.CycloneWindKt`).
+      - The conversion is used only for the level: JMA's figure is the one shown, so no JMA value is changed.
+      - Table in `docs/severity.md`: 60, 90 and 128 kt (10-minute) are the moderate, severe and extreme edges.
+      - The owner was offered the conversion as "about ×1.14", the traditional 0.88 factor; the review's at-sea value is 0.93, about ×1.075. At JMA's 5 kt steps the two differ only at 85 kt (moderate at 0.93, severe at 0.88) and 125 kt (severe, extreme). The owner confirmed 0.93 on 2026-12-02.
+      - JMA's own scale (strong 64–84, very strong 85–104, violent 105+ kt) was the alternative, and the owner can switch to it.
+      - `source_severity` is JMA's class in English: "Strong typhoon now, very strong typhoon forecast".
+    - **Ending.**
+      - A product whose remark says the storm dissipated (台風消滅, to a depression or to an extratropical low), or that formation is no longer likely (台風発生の可能性が小さくなった), ends the event at that report's time.
+      - A storm with no product for 24 hours ends at the poll, but only on a reading that is complete and recent:
+        - the long feed has been read within the last 2 hours, and it was an Atom feed with entries (an HTML page or an empty feed is a failure, so it can never end every storm at once);
+        - no data file is outstanding;
+        - no file was unreadable.
+        JMA reports every 3 hours, hourly near Japan, so 24 hours is eight missed reports.
+      - A storm ended, by JMA or by silence, is never written again from an older report still in memory. Only a newer report that does not end it brings it back.
+      - A correction (訂正) replaces the report with the same serial, and a later-sent correction replaces an earlier one (`Control/DateTime`).
+      - A cancellation (取消) withdraws its report, and the storm falls back to its previous one.
+      - An unreadable product is skipped and counted, and nothing ends because of it.
+    - **Fetching.**
+      - A data file that fails is kept and asked for again on every poll, even once no feed lists it any more.
+      - On a 429, every file not yet read is kept for the next poll.
+      - Entries posted more than 24 hours ago are not fetched, so a restart reads at most a day of files.
+      - A failed long feed waits 10 minutes before the next try, instead of being fetched every minute.
+    - **JMA's manual** for the product (`jmaxml_20261118_Manual(pdf).zip`, 台風解析・予報情報(延長予報)電文（新形式）_解説資料) was read on 2026-12-02. From it:
+      - the full list of remarks, including 台風消滅（域外へ出る）, a storm leaving JMA's area, which also ends the event;
+      - a dissipation report may leave out the class, the centre and the winds, so it is read as an ending with no position;
+      - the classes include Hurricane and Tropical Storm, for storms entering from the central Pacific, and the brackets may be full-width.
+      A search on the same day showed real 2026 file names (`20260703154222_0_VPTW60_010000.xml`, EventID `TC2610`, status 通常, InfoKindVersion as in the samples). The files themselves were already gone (404), so data files must be read while their storm is live.
+    - **Fixtures.** No typhoon was active on 2026-12-02, so no feed could be recorded with one. The tests use JMA's official sample set (`xml.kishou.go.jp`, `jmaxml_20261118_Samples.zip`, the same licence; the files are 2017 Typhoons No. 18 and 21, and the 2020 depression examples) and a recorded `extra.xml` with no typhoon. Record a live storm and confirm on the first real typhoon, as ADR 32 left CPHC.
+    - **Not here.**
+      - The Indian Ocean and Southern Hemisphere centres (IMD, Météo-France La Réunion, BoM, RSMC Nadi), each with its own licence check.
+      - JMA's warnings for Japan.
+      - Polygons for the storm area (暴風域) and the gale area (強風域).
+      - Storm-surge products.
