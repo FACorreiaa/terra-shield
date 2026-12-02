@@ -25,7 +25,7 @@ func worker(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	go func() { opsErr <- listen(opsCtx, logger, newHTTPServer(cfg.MetricsPort, opsMux())) }()
 
 	runErr := ingest.NewRunner(c.pool, c.repos.Sources, c.sources(), logger).
-		WithTasks(retention.New(c.repos.Events, logger)).
+		WithTasks(retention.New(c.repos.Events, logger), retention.NewAgent(c.repos.Agent, logger)).
 		Run(ctx)
 	stopOps()
 	if err := <-opsErr; err != nil && runErr == nil {

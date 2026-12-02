@@ -8,7 +8,33 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type AgentConversation struct {
+	ID            uuid.UUID
+	Provider      string
+	Model         string
+	Native        []byte
+	SummaryText   string
+	Turns         int32
+	ContextTokens int64
+	LeasedUntil   *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type AgentUsage struct {
+	Day              pgtype.Date
+	Provider         string
+	Model            string
+	Attempts         int32
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+	CostMicros       int64
+}
 
 type Country struct {
 	Iso2 string

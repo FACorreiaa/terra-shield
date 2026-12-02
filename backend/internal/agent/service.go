@@ -22,33 +22,14 @@ import (
 
 // Errors Start returns before anything streams; the HTTP layer maps them.
 var (
-	ErrBusy            = errors.New("agent: a turn is already running on this conversation")
+	ErrBusy            = domain.ErrConversationBusy
 	ErrResting         = errors.New("agent: daily budget spent")
 	ErrNoProvider      = errors.New("agent: no provider enabled")
 	ErrUnknownProvider = errors.New("agent: provider not enabled")
 )
 
-// Conversation is one stored conversation. It holds no IP and no identity.
-type Conversation struct {
-	ID       uuid.UUID
-	Provider string
-	Model    string
-	Native   json.RawMessage // the provider's own transcript; nil before the first turn
-	Summary  string          // plain history: user messages and answers, newest kept
-	Turns    int
-	// ContextTokens is the input size of the last step sent: how large the
-	// conversation has grown.
-	ContextTokens int64
-}
-
-// UsageRecord is what one provider attempt cost.
-type UsageRecord struct {
-	Day        time.Time // UTC date
-	Provider   string
-	Model      string
-	Usage      llm.Usage
-	CostMicros int64 // micro-USD
-}
+// Conversation is one stored conversation.
+type Conversation = domain.AgentConversation
 
 // Store keeps conversations and spend.
 type Store interface {
@@ -63,7 +44,7 @@ type Store interface {
 	// Delete removes a conversation; a missing one is not an error.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// AddUsage records spend.
-	AddUsage(ctx context.Context, u UsageRecord) error
+	AddUsage(ctx context.Context, u domain.AgentUsage) error
 	// SpentMicros is the spend recorded for a UTC day.
 	SpentMicros(ctx context.Context, day time.Time) (int64, error)
 }
@@ -393,8 +374,12 @@ func (r *Run) recordUsage(ctx context.Context, u llm.Usage) {
 		return
 	}
 	s := r.s
-	rec := UsageRecord{Day: day(s.now()), Provider: r.provider.ID(), Model: r.provider.Model(), Usage: u}
-	rec.CostMicros = s.cfg.Prices[r.provider.ID()].cost(u)
+	rec := domain.AgentUsage{
+		Day: day(s.now()), Provider: r.provider.ID(), Model: r.provider.Model(),
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens,
+		CostMicros: s.cfg.Prices[r.provider.ID()].cost(u),
+	}
 	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
 	defer cancel()
 	if err := s.store.AddUsage(bctx, rec); err != nil {

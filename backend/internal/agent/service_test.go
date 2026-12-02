@@ -22,7 +22,7 @@ type memStore struct {
 	mu     sync.Mutex
 	convs  map[uuid.UUID]Conversation
 	leased map[uuid.UUID]bool
-	usage  []UsageRecord
+	usage  []domain.AgentUsage
 	saves  int
 }
 
@@ -67,7 +67,7 @@ func (m *memStore) Delete(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (m *memStore) AddUsage(_ context.Context, u UsageRecord) error {
+func (m *memStore) AddUsage(_ context.Context, u domain.AgentUsage) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.usage = append(m.usage, u)
@@ -259,7 +259,7 @@ func TestStepLimit(t *testing.T) {
 	if store.saves != 0 {
 		t.Error("an unfinished turn was saved")
 	}
-	if len(store.usage) != 1 || store.usage[0].Usage.InputTokens != 30 {
+	if len(store.usage) != 1 || store.usage[0].InputTokens != 30 {
 		t.Errorf("usage = %+v", store.usage)
 	}
 }

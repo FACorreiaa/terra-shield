@@ -68,3 +68,23 @@ func TestRun(t *testing.T) {
 		t.Errorf("purge error: err %v, pruned anyway %v", err, s.pruned)
 	}
 }
+
+type agentStore struct{ before time.Time }
+
+func (a *agentStore) PurgeConversations(_ context.Context, before time.Time) (int, error) {
+	a.before = before
+	return 2, nil
+}
+
+func TestAgentTaskPurgesPastRetention(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	s := &agentStore{}
+	task := NewAgent(s, slog.New(slog.DiscardHandler))
+	task.now = func() time.Time { return now }
+	if err := task.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !s.before.Equal(now.Add(-24 * time.Hour)) {
+		t.Errorf("before = %v", s.before)
+	}
+}
