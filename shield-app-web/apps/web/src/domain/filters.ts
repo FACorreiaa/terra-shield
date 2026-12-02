@@ -74,8 +74,9 @@ function sameSet<Item>(left: ReadonlySet<Item>, right: ReadonlySet<Item>): boole
 }
 
 /**
- * Whether `event` passes the query. A resolved event is windowed by when it ended (else its last
- * update), an active one by its last update: the server's rule (PR #23).
+ * Whether `event` passes the query. An active event always passes the window, however long ago it
+ * last changed (an eruption ongoing since 2002); a resolved one is windowed by when it ended, else
+ * its last update. The server's rule since ADR 36 (PR #81).
  */
 function matches(query: EventQuery, event: HazardEvent, now: Date = new Date()): boolean {
   if (!query.types.has(eventType(event.type)) || !query.kinds.has(event.kind)) {
@@ -88,8 +89,8 @@ function matches(query: EventQuery, event: HazardEvent, now: Date = new Date()):
   if (resolved && !query.includeResolved) {
     return false;
   }
-  const windowed = Date.parse(resolved ? (event.endedAt ?? event.updatedAt) : event.updatedAt);
-  if (query.windowSeconds !== undefined && (now.getTime() - windowed) / MS_PER_SECOND > query.windowSeconds) {
+  const ended = Date.parse(event.endedAt ?? event.updatedAt);
+  if (resolved && query.windowSeconds !== undefined && (now.getTime() - ended) / MS_PER_SECOND > query.windowSeconds) {
     return false;
   }
   return query.country === undefined || event.countries.some((country) => country.iso2 === query.country);
