@@ -19,11 +19,12 @@
 //     affected-country list is kept in attrs either way.
 //
 // Ending: an event the feed marks iscurrent=false ends at its last date.
-// The file keeps only recent episodes (wildfires for about three days), so
-// an event can also drop out without that mark; once a full read of the
-// file no longer lists it, it ends at that poll (ADR 36). A file that is
-// empty, or under half the size of the last full read, ends nothing that
-// poll: a lasting shrink is trusted on the next one.
+// The file keeps only recent episodes (about four and a half days deep on
+// 2026-12-02), so an event can also drop out without that mark. One the
+// file no longer lists ends at its last observation once that is older
+// than the file would keep it (Horizon: 5 days, droughts 21, since GDACS
+// revises a drought about weekly): a short or broken file cannot end a
+// recent event, and an empty one ends nothing (ADR 36).
 //
 // License: CC BY 4.0 (European Union), credit to GDACS required.
 package gdacs
@@ -37,7 +38,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"shield/internal/domain"
@@ -60,8 +60,17 @@ const (
 // Store is what the adapter needs.
 type Store interface {
 	ingest.EventStore
-	ActiveIDs(ctx context.Context, sourceID string) ([]string, error)
-	Resolve(ctx context.Context, sourceID string, sourceEventIDs []string, at time.Time) (int, error)
+	ActiveObserved(ctx context.Context, sourceID string) (map[string]time.Time, error)
+	ResolveEach(ctx context.Context, sourceID string, ends map[string]time.Time) (int, error)
+}
+
+// Horizon is how long after its last observation an event the file no
+// longer lists is still taken as possibly current, by GDACS event code.
+func Horizon(sourceEventID string) time.Duration {
+	if strings.HasPrefix(sourceEventID, "DR") {
+		return 21 * 24 * time.Hour
+	}
+	return 5 * 24 * time.Hour
 }
 
 // Source is the GDACS adapter.
@@ -73,8 +82,6 @@ type Source struct {
 	footprints  *footprintCache
 	logger      *slog.Logger
 	now         func() time.Time
-	// lastListed is how many events the last full read listed.
-	lastListed atomic.Int64
 }
 
 // New builds the adapter on the production feed.
@@ -140,25 +147,25 @@ func (s *Source) Poll(ctx context.Context, v domain.Validators) (ingest.Result, 
 	return ingest.Result{Validators: resp.Validators, Upserted: n + r}, nil
 }
 
-// resolveUnlisted ends the stored active events a full read of the file no
-// longer lists, unless the file looks cut short.
+// resolveUnlisted ends, each at its last observation, the stored active
+// events the file no longer lists and would no longer keep for their age.
 func (s *Source) resolveUnlisted(ctx context.Context, listed map[string]bool) (int, error) {
-	last := s.lastListed.Swap(int64(len(listed)))
-	if len(listed) == 0 || int64(len(listed))*2 < last {
-		s.logger.Warn("gdacs feed shrank; ending nothing this poll", "listed", len(listed), "last", last)
+	if len(listed) == 0 {
+		s.logger.Warn("gdacs feed lists nothing; ending nothing this poll")
 		return 0, nil
 	}
-	active, err := s.store.ActiveIDs(ctx, ID)
+	observed, err := s.store.ActiveObserved(ctx, ID)
 	if err != nil {
 		return 0, err
 	}
-	var gone []string
-	for _, id := range active {
-		if !listed[id] {
-			gone = append(gone, id)
+	now := s.now()
+	ends := map[string]time.Time{}
+	for id, at := range observed {
+		if !listed[id] && now.Sub(at) > Horizon(id) {
+			ends[id] = at
 		}
 	}
-	return s.store.Resolve(ctx, ID, gone, s.now())
+	return s.store.ResolveEach(ctx, ID, ends)
 }
 
 const (

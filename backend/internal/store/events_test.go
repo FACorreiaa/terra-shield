@@ -219,6 +219,50 @@ func TestEventActiveIDs(t *testing.T) {
 	}
 }
 
+// ResolveEach ends each event at its own time; ActiveObserved reports the
+// rest; listing an ended event again as active reopens it (ADR 36's sweeps
+// rely on that to heal).
+func TestEventResolveEachAndReopen(t *testing.T) {
+	pool := testutil.DB(t)
+	seedWorld(t, pool)
+	repo := store.NewEventRepository(pool)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	a, b, c := quake("a", -8, 39, 5, now.Add(-3*time.Hour)), quake("b", -8, 39, 5, now.Add(-2*time.Hour)), quake("c", -8, 39, 5, now)
+	if _, err := repo.Upsert(ctx, "test", []domain.Event{a, b, c}); err != nil {
+		t.Fatal(err)
+	}
+	obs, err := repo.ActiveObserved(ctx, "test")
+	if err != nil || len(obs) != 3 || !obs["a"].Equal(a.ObservedAt) {
+		t.Fatalf("observed %v %v", obs, err)
+	}
+	n, err := repo.ResolveEach(ctx, "test", map[string]time.Time{"a": a.ObservedAt, "b": b.ObservedAt, "gone": now})
+	if err != nil || n != 2 {
+		t.Fatalf("resolved %d %v", n, err)
+	}
+	state := func(id string) (string, *time.Time) {
+		t.Helper()
+		var status string
+		var ended *time.Time
+		if err := pool.QueryRow(ctx, `SELECT status, ended_at FROM events WHERE source_id = 'test' AND source_event_id = $1`, id).Scan(&status, &ended); err != nil {
+			t.Fatal(err)
+		}
+		return status, ended
+	}
+	if st, ended := state("b"); st != "resolved" || ended == nil || !ended.Equal(b.ObservedAt) {
+		t.Fatalf("b %s %v", st, ended)
+	}
+	if obs, err := repo.ActiveObserved(ctx, "test"); err != nil || len(obs) != 1 {
+		t.Fatalf("still active %v %v", obs, err)
+	}
+	if _, err := repo.Upsert(ctx, "test", []domain.Event{a}); err != nil {
+		t.Fatal(err)
+	}
+	if st, ended := state("a"); st != "active" || ended != nil {
+		t.Fatalf("a listed again: %s %v", st, ended)
+	}
+}
+
 // An event's position, when given, is its pin; without one the pin is a
 // point on its geometry, as before.
 func TestEventPosition(t *testing.T) {

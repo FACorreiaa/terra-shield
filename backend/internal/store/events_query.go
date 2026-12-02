@@ -214,17 +214,18 @@ func listFilters(b *sqlBuilder, q *domain.EventQuery) string {
 		where = append(where, "ST_DWithin(e.geom, "+nearPoint(b, q.Near)+", "+b.arg(q.Near.RadiusKm*1000)+")")
 	}
 	// The window holds what was going on during it (owner, 2026-11-26;
-	// ADR 36). An active event is still going on, so it matches any since:
-	// a 2002 eruption or a two-week fire belongs on a map of "now". A
-	// resolved one matches by the time it ended, so a GDACS fire re-sent
-	// today that ended four days ago is not "resolved in the last 24 h".
-	// Until bounds an active event by its start.
-	const endedAt = "coalesce(e.ended_at, e.updated_at)"
+	// ADR 36): an event matches when its span overlaps the window. An
+	// active event is still going on, so it matches any since: a 2002
+	// eruption or a two-week fire belongs on a map of "now". A resolved one
+	// matches since by the time it ended, so a GDACS fire re-sent today that
+	// ended four days ago is not "resolved in the last 24 h". Until matches
+	// either by its start (its observation when it has none), so a warning
+	// issued for tomorrow is not yet going on.
 	if q.Since != nil {
-		where = append(where, "(e.status = 'active' OR "+endedAt+" >= "+b.arg(*q.Since)+")")
+		where = append(where, "(e.status = 'active' OR coalesce(e.ended_at, e.updated_at) >= "+b.arg(*q.Since)+")")
 	}
 	if q.Until != nil {
-		where = append(where, "(CASE WHEN e.status = 'active' THEN coalesce(e.started_at, e.observed_at) ELSE "+endedAt+" END) < "+b.arg(*q.Until))
+		where = append(where, "coalesce(e.started_at, e.observed_at) < "+b.arg(*q.Until))
 	}
 	if len(where) == 0 {
 		return ""

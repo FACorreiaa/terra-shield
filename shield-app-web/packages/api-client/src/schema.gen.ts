@@ -1050,7 +1050,7 @@ export interface operations {
                 radiusKm?: number;
                 /** @description Only events going on at or after this time: every active event matches; a resolved one matches by its end (`endedAt`, else the last update). ADR 36. */
                 since?: string;
-                /** @description Only events going on before this time: an active event by its start (`startedAt`, else `observedAt`), a resolved one by its end, as for `since`. */
+                /** @description Only events going on before this time: any event by its start (`startedAt`, else `observedAt`), so a warning issued for later is excluded. ADR 36. */
                 until?: string;
                 limit?: number;
             };
