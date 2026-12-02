@@ -9,6 +9,7 @@ func TestCategories(t *testing.T) {
 	all := []EventType{
 		TypeEarthquake, TypeWildfire, TypeFlood, TypeStorm, TypeTropicalCyclone, TypeVolcano, TypeDrought,
 		TypeHeat, TypeCold, TypeHeavyRain, TypeWind, TypeSnowIce, TypeTsunami, TypeOther, TypeConflict,
+		TypeVolcanicAsh,
 	}
 	seen := map[EventType]Category{}
 	for _, c := range Categories() {
@@ -40,7 +41,8 @@ func TestCategories(t *testing.T) {
 		t.Error("unknown values")
 	}
 	h := HazardTypes()
-	if slices.Contains(h, TypeConflict) || len(h) != len(all)-1 || TypeConflict.Hazard() || !TypeFlood.Hazard() {
+	if slices.Contains(h, TypeConflict) || slices.Contains(h, TypeVolcanicAsh) || len(h) != len(all)-2 ||
+		TypeConflict.Hazard() || TypeVolcanicAsh.Hazard() || !TypeFlood.Hazard() {
 		t.Errorf("hazards %v", h)
 	}
 	// Types returns a copy.

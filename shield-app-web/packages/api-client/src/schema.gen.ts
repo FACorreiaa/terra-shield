@@ -342,17 +342,17 @@ export interface components {
         /** @description An EventType, or a type added after this client was built: treat unknown values as "other". New types are added without a new API version (ADR 18). */
         OpenEventType: components["schemas"]["EventType"] | string;
         /**
-         * @description What happened. `conflict` is an armed-conflict event (UCDP, ADR 27), not a hazard: list, stream and country endpoints leave conflicts out unless `type` or `category` names them.
+         * @description What happened. `conflict` is an armed-conflict event (UCDP, ADR 27) and `volcanic_ash` an ash cloud from a volcanic ash advisory (an aviation product, ADR 38); neither is a hazard on the ground: list, changes, stream and country endpoints leave them out unless `type` or `category` names them.
          * @enum {string}
          */
-        EventType: "earthquake" | "wildfire" | "flood" | "storm" | "tropical_cyclone" | "volcano" | "drought" | "heat" | "cold" | "heavy_rain" | "wind" | "snow_ice" | "tsunami" | "other" | "conflict";
+        EventType: "earthquake" | "wildfire" | "flood" | "storm" | "tropical_cyclone" | "volcano" | "drought" | "heat" | "cold" | "heavy_rain" | "wind" | "snow_ice" | "tsunami" | "other" | "conflict" | "volcanic_ash";
         /** @description A Category, or one added after this client was built; treat unknown values as "other". */
         OpenCategory: components["schemas"]["Category"] | string;
         /**
-         * @description The map's menus, in menu order. quakes: earthquake, tsunami. weather: storm, tropical_cyclone, heavy_rain, wind, snow_ice, heat, cold, drought. floods: flood. fires: wildfire. volcanoes: volcano. conflicts: conflict. other: other.
+         * @description The map's menus, in menu order. quakes: earthquake, tsunami. weather: storm, tropical_cyclone, heavy_rain, wind, snow_ice, heat, cold, drought. floods: flood. fires: wildfire. volcanoes: volcano. conflicts: conflict. ash: volcanic_ash. other: other.
          * @enum {string}
          */
-        Category: "quakes" | "weather" | "floods" | "fires" | "volcanoes" | "conflicts" | "other";
+        Category: "quakes" | "weather" | "floods" | "fires" | "volcanoes" | "conflicts" | "ash" | "other";
         /**
          * @description What kind of statement the record is (ADR 3). A detection is never a confirmed event.
          * @enum {string}
@@ -889,7 +889,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for. */
+        /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories. */
         Category: string;
         /** @description minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian. */
         BBox: string;
@@ -1030,7 +1030,7 @@ export interface operations {
                 bbox?: components["parameters"]["BBox"];
                 /** @description Map zoom level; drives clustering and geometry simplification. */
                 zoom?: components["parameters"]["Zoom"];
-                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for. */
+                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories. */
                 category?: components["parameters"]["Category"];
                 /** @description Comma-separated event types. With neither type nor category, every hazard type: conflicts only when named (ADR 27). With both, the types in both. */
                 type?: string;
@@ -1172,7 +1172,7 @@ export interface operations {
             query?: {
                 /** @description Window start, RFC 3339, within the last 7 days; up to a minute past either bound is clamped to it. Default: 24 hours ago. */
                 since?: string;
-                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for. */
+                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories. */
                 category?: components["parameters"]["Category"];
                 /** @description Comma-separated event types. With neither type nor category, every hazard type: conflicts only when named (ADR 27). With both, the types in both. */
                 type?: string;
@@ -1342,7 +1342,7 @@ export interface operations {
             query?: {
                 /** @description minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian. */
                 bbox?: components["parameters"]["BBox"];
-                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for. */
+                /** @description Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories. */
                 category?: components["parameters"]["Category"];
                 /** @description Comma-separated event types; as on /v1/events, hazards only unless conflict is named. */
                 type?: string;

@@ -13,6 +13,7 @@ const (
 	CategoryFires     Category = "fires"
 	CategoryVolcanoes Category = "volcanoes"
 	CategoryConflicts Category = "conflicts"
+	CategoryAsh       Category = "ash"
 	CategoryOther     Category = "other"
 )
 
@@ -27,6 +28,7 @@ var categoryTypes = []struct {
 	{CategoryFires, []EventType{TypeWildfire}},
 	{CategoryVolcanoes, []EventType{TypeVolcano}},
 	{CategoryConflicts, []EventType{TypeConflict}},
+	{CategoryAsh, []EventType{TypeVolcanicAsh}},
 	{CategoryOther, []EventType{TypeOther}},
 }
 
@@ -71,9 +73,10 @@ func (t EventType) Category() Category {
 	return CategoryOther
 }
 
-// Hazard reports whether t is a natural hazard. Conflicts are not: they
-// appear only where a request names them (ADR 27).
-func (t EventType) Hazard() bool { return t != TypeConflict }
+// Hazard reports whether t is a hazard on the ground. Conflicts (ADR 27)
+// and volcanic ash advisories (aviation, ADR 38) are not: they appear only
+// where a request names them, and never in hazard counts.
+func (t EventType) Hazard() bool { return t != TypeConflict && t != TypeVolcanicAsh }
 
 // HazardTypes is every hazard type: what a request naming no type or
 // category gets.

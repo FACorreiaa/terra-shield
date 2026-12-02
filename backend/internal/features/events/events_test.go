@@ -364,7 +364,8 @@ func TestListNear(t *testing.T) {
 func TestListDefaultsToHazards(t *testing.T) {
 	l := &fakeLister{recs: []domain.EventRecord{rec("q", "minor", 0, 0)}}
 	w := get(t, l, "/v1/events", nil)
-	if w.Code != http.StatusOK || slices.Contains(l.got.Types, domain.TypeConflict) || len(l.got.Types) != len(domain.HazardTypes()) {
+	if w.Code != http.StatusOK || slices.Contains(l.got.Types, domain.TypeConflict) || slices.Contains(l.got.Types, domain.TypeVolcanicAsh) ||
+		len(l.got.Types) != len(domain.HazardTypes()) {
 		t.Fatalf("%d types %v", w.Code, l.got.Types)
 	}
 	if !strings.Contains(w.Body.String(), `"category":"quakes"`) {
@@ -372,5 +373,8 @@ func TestListDefaultsToHazards(t *testing.T) {
 	}
 	if w := get(t, l, "/v1/events?category=conflicts", nil); w.Code != http.StatusOK || !slices.Equal(l.got.Types, []domain.EventType{domain.TypeConflict}) {
 		t.Fatalf("conflicts %d %v", w.Code, l.got.Types)
+	}
+	if w := get(t, l, "/v1/events?category=ash", nil); w.Code != http.StatusOK || !slices.Equal(l.got.Types, []domain.EventType{domain.TypeVolcanicAsh}) {
+		t.Fatalf("ash %d %v", w.Code, l.got.Types)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"shield/internal/sources/ucdp"
 	"shield/internal/sources/usgs"
 	"shield/internal/sources/usgsvolcano"
+	"shield/internal/sources/vaac"
 	"shield/internal/sources/wikidata"
 )
 
@@ -52,6 +53,7 @@ func (c *container) sources() []ingest.Source {
 		nhc.New(feeds, c.repos.Events, c.logger),
 		jma.New(feeds, c.repos.Events, c.logger),
 		usgsvolcano.New(feeds, c.repos.Events, c.logger),
+		vaac.New(feeds, c.repos.Events, c.logger),
 		ucdp.New(feeds, c.repos.Events),
 		bases,
 		historic,

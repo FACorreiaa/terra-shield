@@ -317,8 +317,8 @@ func TestStreamDefaultsToHazards(t *testing.T) {
 			t.Fatalf("ready %+v", m)
 		}
 	}
-	src.add(change(1, "clash", domain.TypeConflict, 0, 0), change(2, "quake", domain.TypeEarthquake, 0, 0))
-	if m := hazards(); m.id != "2" {
+	src.add(change(1, "clash", domain.TypeConflict, 0, 0), change(2, "ash", domain.TypeVolcanicAsh, 0, 0), change(3, "quake", domain.TypeEarthquake, 0, 0))
+	if m := hazards(); m.id != "3" {
 		t.Fatalf("hazard stream got %+v, want the quake", m)
 	}
 	if m := conflicts(); m.id != "1" || !strings.Contains(m.data, `"category":"conflicts"`) {

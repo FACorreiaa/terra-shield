@@ -29,9 +29,11 @@ describe(eventType, () => {
 });
 
 describe("hazard types", () => {
-  it("are every token type, in the apps' order, and never conflict", () => {
-    expect(HAZARD_TYPES).toStrictEqual(Object.keys(hazardTypeTokens).filter((type) => type !== "conflict"));
+  it("are every token type, in the apps' order, and never conflict or ash", () => {
+    const nonHazards = new Set(["conflict", "volcanic_ash"]);
+    expect(HAZARD_TYPES).toStrictEqual(Object.keys(hazardTypeTokens).filter((type) => !nonHazards.has(type)));
     expect(HAZARD_TYPES).not.toContain("conflict");
+    expect(HAZARD_TYPES).not.toContain("volcanic_ash");
   });
 });
 
@@ -64,9 +66,10 @@ describe(categoryOf, () => {
   });
 
   it("covers every hazard type in exactly one menu, in menu order", () => {
-    expect(CATEGORIES).toStrictEqual(Object.keys(CATEGORY_TYPES));
+    // Ash (ADR 38) has its category but no menu until the web layer lands.
+    expect(CATEGORIES).toStrictEqual(Object.keys(CATEGORY_TYPES).filter((category) => category !== "ash"));
     const listed = Object.values(CATEGORY_TYPES).flat();
-    expect(listed.toSorted()).toStrictEqual([...HAZARD_TYPES, "conflict"].toSorted());
+    expect(listed.toSorted()).toStrictEqual([...HAZARD_TYPES, "conflict", "volcanic_ash"].toSorted());
   });
 });
 

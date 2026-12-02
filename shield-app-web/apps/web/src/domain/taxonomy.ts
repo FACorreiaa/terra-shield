@@ -39,6 +39,8 @@ const CATEGORY_TYPES: Readonly<Record<Category, readonly EventType[]>> = {
   fires: ["wildfire"],
   volcanoes: ["volcano"],
   conflicts: ["conflict"],
+  // Volcanic ash advisories (ADR 38): an opt-in layer, not in the menus yet.
+  ash: ["volcanic_ash"],
   other: ["other"],
 };
 

@@ -53,7 +53,15 @@ enum ConflictFixture {
         #expect(decoded == .conflict)
         #expect(HazardType.conflict.label == "Armed conflict")
         #expect(!HazardType.hazards.contains(.conflict))
-        #expect(HazardType.hazards.count == HazardType.allCases.count - 1)
+        #expect(HazardType.hazards.count == HazardType.allCases.count - 2) // conflict and volcanic ash
+    }
+
+    @Test func volcanicAshIsAType_butNotAHazard() throws {
+        let decoded = try JSONDecoder().decode(HazardType.self, from: Data(#""volcanic_ash""#.utf8))
+        #expect(decoded == .volcanicAsh)
+        #expect(HazardType.volcanicAsh.label == "Volcanic ash")
+        #expect(!HazardType.hazards.contains(.volcanicAsh))
+        #expect(!EventQuery().types.contains(.volcanicAsh))
     }
 
     @Test func theHazardFiltersNeverPickUpConflicts() {

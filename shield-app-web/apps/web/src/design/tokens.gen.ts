@@ -28,6 +28,7 @@ export const hazardTypeTokens = {
   tsunami: { label: "Tsunami", icon: "waves-arrow-up" },
   other: { label: "Other hazard", icon: "triangle-alert" },
   conflict: { label: "Armed conflict", icon: "crosshair" },
+  volcanic_ash: { label: "Volcanic ash", icon: "cloud-fog" },
 } as const;
 export type HazardTypeKey = keyof typeof hazardTypeTokens;
 

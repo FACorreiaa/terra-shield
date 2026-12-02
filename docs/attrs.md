@@ -169,6 +169,29 @@ level began (so it moves when the level changes); `updated_at` the latest notice
 | `noticeId` | string | The latest notice; the event's `url` opens it |
 | `threat` | string | USGS national threat ranking (`Very High Threat` … `Very Low Threat`), a standing assessment, not today's activity |
 
+## Volcanic ash (Washington VAAC; ADR 38)
+
+One event is one volcano's ash, keyed by its GVP number, with the latest advisory's observed clouds as its geometry
+(the volcano when none is identifiable). Type `volcanic_ash`, category `ash`: shown only when asked for.
+`updated_at` is the latest advisory's issue time; `observed_at` its observation time.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `vnum` | string, **always** | GVP volcano number, the event's id (the join key with EONET's and USGS's volcanoes) |
+| `volcano` | string, **always** | Volcano name (`Santa Maria`) |
+| `vaac` | string, **always** | `Washington` |
+| `advisoryNumber` | string, **always** | The latest advisory (`2026/730`); a correction keeps the number |
+| `identifiable` | bool, **always** | Whether ash was identifiable in the latest observation |
+| `severityProvisional` | bool, **always** | `true`: VAACs grade nothing, so severity is a fixed `moderate` |
+| `region` | string | State or region (`Guatemala`) |
+| `summitFt` | number | Summit elevation, feet |
+| `topFL`, `baseFL` | number | Highest top and lowest base of the observed clouds, flight levels (hundreds of feet; `baseFL` 0 = surface) |
+| `motionDeg`, `motionKt` | number | Direction (degrees true) and speed (knots) the ash moves |
+| `nextAdvisoryAt` | string (RFC 3339) | When the next advisory is due; absent on a final one |
+| `forecasts` | array | `{at, ash, topFL?, geometry?}` at +6, +12 and +18 h; `ash` false when none is expected |
+| `informationSource`, `eruptionDetails` | string | As issued (`GOES-19. WEBCAM.`, `VA EMS OBS`) |
+| `correction` | bool | The latest advisory corrects an earlier one |
+
 ## Tsunami (NOAA warning centers; ADR 25)
 
 Two kinds of event: US alerts (`kind=warning`, id `<center>-<incident>-<product>-warning|advisory|watch`, one event
