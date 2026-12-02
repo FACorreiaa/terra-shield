@@ -68,6 +68,15 @@ function writeRawStored(key: string, value: string): void {
   }
 }
 
+/** Forgets `key`; does nothing when storage refuses. */
+function removeStored(key: string): void {
+  try {
+    storage()?.removeItem(key);
+  } catch {
+    // Blocked: there was nothing kept to forget.
+  }
+}
+
 /** Calls `onChange` when another tab writes or clears `key` (the `storage` event never fires in the writer). */
 function subscribeStored(key: string, onChange: () => void): Unsubscribe {
   const listener = (event: StorageEvent): void => {
@@ -89,4 +98,4 @@ function subscribeStored(key: string, onChange: () => void): Unsubscribe {
 }
 
 export type { Unsubscribe };
-export { readRawStored, readStored, subscribeStored, writeRawStored, writeStored };
+export { readRawStored, readStored, removeStored, subscribeStored, writeRawStored, writeStored };

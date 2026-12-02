@@ -6,7 +6,7 @@ import { CompactStatStrip } from "@/features/monitor/StatStrip.tsx";
 import { MapSearchBox } from "./MapSearchBox.tsx";
 import { useMapSearch } from "./mapSearchContext.ts";
 import { RestingDetent } from "./sheetDetents.ts";
-import { SourcesButton, SourcesTitle } from "./SourcesSheetParts.tsx";
+import { SheetPageTitle, SourcesButton } from "./SourcesSheetParts.tsx";
 import { useCells } from "./useCells.ts";
 import type { Page } from "./usePage.ts";
 import { usePage } from "./usePage.ts";
@@ -32,8 +32,12 @@ function SheetHeader(): ReactElement {
   const page = usePage();
   return (
     <div className="flex flex-col gap-2 px-4 pb-3">
-      {/* Sources shows its own title, with Done, where the field would be. */}
-      {page.sources ? <SourcesTitle /> : <h1 className="sr-only">{title(page)}</h1>}
+      {/* Sources and Settings show their own title, with Done, where the field would be. */}
+      {page.sheetTitle === undefined ? (
+        <h1 className="sr-only">{title(page)}</h1>
+      ) : (
+        <SheetPageTitle title={page.sheetTitle} />
+      )}
       {page.fieldless ? undefined : (
         <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1">
@@ -43,11 +47,11 @@ function SheetHeader(): ReactElement {
           {active ? undefined : <SourcesButton />}
         </div>
       )}
-      {page.sources ? undefined : (
+      {page.sheetTitle === undefined ? (
         <div className={detent === "peek" && !active ? undefined : "invisible"} data-testid="sheet-strip-line">
           <CompactStatStrip cells={cells} />
         </div>
-      )}
+      ) : undefined}
     </div>
   );
 }

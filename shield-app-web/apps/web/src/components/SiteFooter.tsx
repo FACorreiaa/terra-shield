@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { Brand } from "@/app/shell/Brand.tsx";
 
 import { DisclaimerBanner } from "./DisclaimerBanner.tsx";
-import { SITE_LINK, SITE_LINKS } from "./SiteHeader.tsx";
+import { FOOTER_LINKS, SITE_LINK } from "./SiteHeader.tsx";
 
 /** The web footer (DESIGN.md §2): the mark and promise, the site's pages, and the disclaimer last. */
 function SiteFooter(): ReactElement {
@@ -17,7 +17,7 @@ function SiteFooter(): ReactElement {
         </div>
         <nav aria-label="Footer">
           <ul className="-mx-3 flex flex-col sm:mx-0 sm:flex-row">
-            {SITE_LINKS.map(({ to, label }) => (
+            {FOOTER_LINKS.map(({ to, label }) => (
               <li key={to}>
                 <Link to={to} className={SITE_LINK}>
                   {label}

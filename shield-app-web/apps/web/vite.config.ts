@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -6,6 +7,29 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
 const apiTarget = process.env["SHIELD_API_URL"] ?? "http://localhost:8080";
+/** A short commit, as `git rev-parse --short` gives it. */
+const SHORT_SHA = 7;
+
+/** The commit being built, for Settings' "Build …": CI's, else the checkout's, else none. */
+function buildId(): string | undefined {
+  const sha = process.env["GITHUB_SHA"];
+  if (sha !== undefined && sha !== "") {
+    return sha.slice(0, SHORT_SHA);
+  }
+  try {
+    return execSync(`git rev-parse --short=${String(SHORT_SHA)} HEAD`, { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return undefined;
+  }
+}
+
+// Only a real id: assigning undefined to `process.env` would store the word "undefined".
+const built = process.env["VITE_BUILD"] ?? buildId();
+if (built !== undefined) {
+  process.env["VITE_BUILD"] = built;
+}
 
 export default defineConfig({
   // The router plugin must run before React's so generated routes are transformed too.

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppMapRouteImport } from './routes/_app.map'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppSourcesRouteImport } from './routes/_app.sources'
 import { Route as CIso2RouteImport } from './routes/c.$iso2'
 import { Route as EIdRouteImport } from './routes/e.$id'
@@ -30,6 +31,11 @@ const AppRoute = AppRouteImport.update({
 const AppMapRoute = AppMapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSourcesRoute = AppSourcesRouteImport.update({
@@ -61,6 +67,7 @@ const AppCountriesIso2Route = AppCountriesIso2RouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/map': typeof AppMapRoute
+  '/settings': typeof AppSettingsRoute
   '/sources': typeof AppSourcesRoute
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/map': typeof AppMapRoute
+  '/settings': typeof AppSettingsRoute
   '/sources': typeof AppSourcesRoute
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
@@ -81,6 +89,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/_app/map': typeof AppMapRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/sources': typeof AppSourcesRoute
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
@@ -92,6 +101,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/map'
+    | '/settings'
     | '/sources'
     | '/c/$iso2'
     | '/e/$id'
@@ -101,6 +111,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/map'
+    | '/settings'
     | '/sources'
     | '/c/$iso2'
     | '/e/$id'
@@ -111,6 +122,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/_app/map'
+    | '/_app/settings'
     | '/_app/sources'
     | '/c/$iso2'
     | '/e/$id'
@@ -146,6 +158,13 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/sources': {
@@ -188,6 +207,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppMapRoute: typeof AppMapRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppCountriesIso2Route: typeof AppCountriesIso2Route
   AppCountriesIndexRoute: typeof AppCountriesIndexRoute
@@ -195,6 +215,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppMapRoute: AppMapRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppCountriesIso2Route: AppCountriesIso2Route,
   AppCountriesIndexRoute: AppCountriesIndexRoute,
