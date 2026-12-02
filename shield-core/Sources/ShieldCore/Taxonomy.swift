@@ -19,6 +19,9 @@ public enum HazardType: String, Codable, Sendable, CaseIterable, Hashable {
     /// An armed-conflict event (UCDP, ADR 27): its own layer, never a hazard. The hazard filters
     /// use `hazards`; only the conflicts layer asks for this type.
     case conflict
+    /// An ash cloud from a volcanic ash advisory (VAAC, ADR 38): aviation information, its own
+    /// opt-in layer, never a hazard. Only the ash layer asks for this type.
+    case volcanicAsh = "volcanic_ash"
 
     /// An unknown future value decodes as `.other` instead of failing the whole payload.
     public init(from decoder: any Decoder) throws {
@@ -96,9 +99,11 @@ extension HazardType {
         case .tsunami: "Tsunami"
         case .other: "Other hazard"
         case .conflict: "Armed conflict"
+        case .volcanicAsh: "Volcanic ash"
         }
     }
 
-    /// Every type but `conflict`: what the hazard filters offer and "all types" means.
-    public static let hazards: [HazardType] = allCases.filter { $0 != .conflict }
+    /// Every type but `conflict` and `volcanicAsh`: what the hazard filters offer and "all types"
+    /// means.
+    public static let hazards: [HazardType] = allCases.filter { $0 != .conflict && $0 != .volcanicAsh }
 }

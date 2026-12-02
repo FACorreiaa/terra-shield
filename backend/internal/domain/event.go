@@ -26,6 +26,9 @@ const (
 	TypeTsunami         EventType = "tsunami"
 	TypeOther           EventType = "other"
 	TypeConflict        EventType = "conflict"
+	// TypeVolcanicAsh is an ash cloud from a volcanic ash advisory: an
+	// aviation product, shown only where asked for, like conflicts (ADR 38).
+	TypeVolcanicAsh EventType = "volcanic_ash"
 )
 
 // Kind says what sort of statement a record is (ADR 3).
@@ -103,7 +106,8 @@ func PointGeometry(lon, lat float64) json.RawMessage {
 func (t EventType) Valid() bool {
 	switch t {
 	case TypeEarthquake, TypeWildfire, TypeFlood, TypeStorm, TypeTropicalCyclone, TypeVolcano, TypeDrought,
-		TypeHeat, TypeCold, TypeHeavyRain, TypeWind, TypeSnowIce, TypeTsunami, TypeOther, TypeConflict:
+		TypeHeat, TypeCold, TypeHeavyRain, TypeWind, TypeSnowIce, TypeTsunami, TypeOther, TypeConflict,
+		TypeVolcanicAsh:
 		return true
 	}
 	return false

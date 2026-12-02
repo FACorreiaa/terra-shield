@@ -455,11 +455,13 @@ components:
       in: query
       description: >
         Comma-separated categories (menus), each standing for its types (see
-        Category). `category=conflicts` is how conflicts are asked for.
+        Category). `category=conflicts` is how conflicts are asked for,
+        `category=ash` volcanic ash advisories.
       schema: { type: string }
       examples:
         weather: { value: "weather" }
         conflicts: { value: "conflicts" }
+        ash: { value: "ash" }
     BBox:
       name: bbox
       in: query
@@ -584,10 +586,12 @@ components:
     EventType:
       type: string
       description: >
-        What happened. `conflict` is an armed-conflict event (UCDP, ADR 27),
-        not a hazard: list, stream and country endpoints leave conflicts out
-        unless `type` or `category` names them.
-      enum: [earthquake, wildfire, flood, storm, tropical_cyclone, volcano, drought, heat, cold, heavy_rain, wind, snow_ice, tsunami, other, conflict]
+        What happened. `conflict` is an armed-conflict event (UCDP, ADR 27)
+        and `volcanic_ash` an ash cloud from a volcanic ash advisory (an
+        aviation product, ADR 38); neither is a hazard on the ground: list,
+        changes, stream and country endpoints leave them out unless `type`
+        or `category` names them.
+      enum: [earthquake, wildfire, flood, storm, tropical_cyclone, volcano, drought, heat, cold, heavy_rain, wind, snow_ice, tsunami, other, conflict, volcanic_ash]
     OpenCategory:
       description: A Category, or one added after this client was built; treat unknown values as "other".
       anyOf:
@@ -599,8 +603,8 @@ components:
         The map's menus, in menu order. quakes: earthquake, tsunami.
         weather: storm, tropical_cyclone, heavy_rain, wind, snow_ice, heat,
         cold, drought. floods: flood. fires: wildfire. volcanoes: volcano.
-        conflicts: conflict. other: other.
-      enum: [quakes, weather, floods, fires, volcanoes, conflicts, other]
+        conflicts: conflict. ash: volcanic_ash. other: other.
+      enum: [quakes, weather, floods, fires, volcanoes, conflicts, ash, other]
     EventKind:
       type: string
       description: What kind of statement the record is (ADR 3). A detection is never a confirmed event.

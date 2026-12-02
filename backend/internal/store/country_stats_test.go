@@ -103,7 +103,9 @@ func TestCountryStatsLeaveOutConflicts(t *testing.T) {
 
 	clash := quake("clash-pt", -8.5, 39.5, 0, listNow)
 	clash.Type, clash.Severity = domain.TypeConflict, "extreme"
-	if _, err := events.Upsert(ctx, "test", []domain.Event{clash}); err != nil {
+	ash := quake("ash-pt", -8.4, 39.4, 0, listNow) // ash is aviation, not counted either (ADR 38)
+	ash.Type, ash.Severity = domain.TypeVolcanicAsh, "extreme"
+	if _, err := events.Upsert(ctx, "test", []domain.Event{clash, ash}); err != nil {
 		t.Fatal(err)
 	}
 	clash.Title = "clash, revised"

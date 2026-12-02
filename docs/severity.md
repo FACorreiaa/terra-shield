@@ -195,3 +195,9 @@ PTWC's threat messages for the Pacific and Caribbean are forecasts for national 
 
 `attrs.forecast` keeps every band with its places and countries. Countries come from the names PTWC lists
 (Hawaii → US, Chuuk → FM, Kermadec Islands → NZ), not from the marker, which sits at the epicenter.
+
+## Volcanic ash (Washington VAAC; ADR 38)
+
+VAAC advisories grade nothing: every ash event is **moderate**, provisional (`attrs.severityProvisional`), until the
+owner sets a rule. `source_severity` is the vertical extent as issued (`SFC/FL130`), or "No ash identifiable". Ash is
+not a hazard on the ground, so its severity never enters country counts or the hazard filters.

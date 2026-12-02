@@ -593,7 +593,7 @@ public enum Components {
                 ])
             }
         }
-        /// What happened. `conflict` is an armed-conflict event (UCDP, ADR 27), not a hazard: list, stream and country endpoints leave conflicts out unless `type` or `category` names them.
+        /// What happened. `conflict` is an armed-conflict event (UCDP, ADR 27) and `volcanic_ash` an ash cloud from a volcanic ash advisory (an aviation product, ADR 38); neither is a hazard on the ground: list, changes, stream and country endpoints leave them out unless `type` or `category` names them.
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/EventType`.
@@ -613,6 +613,7 @@ public enum Components {
             case tsunami = "tsunami"
             case other = "other"
             case conflict = "conflict"
+            case volcanicAsh = "volcanic_ash"
         }
         /// A Category, or one added after this client was built; treat unknown values as "other".
         ///
@@ -663,7 +664,7 @@ public enum Components {
                 ])
             }
         }
-        /// The map's menus, in menu order. quakes: earthquake, tsunami. weather: storm, tropical_cyclone, heavy_rain, wind, snow_ice, heat, cold, drought. floods: flood. fires: wildfire. volcanoes: volcano. conflicts: conflict. other: other.
+        /// The map's menus, in menu order. quakes: earthquake, tsunami. weather: storm, tropical_cyclone, heavy_rain, wind, snow_ice, heat, cold, drought. floods: flood. fires: wildfire. volcanoes: volcano. conflicts: conflict. ash: volcanic_ash. other: other.
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/Category`.
@@ -674,6 +675,7 @@ public enum Components {
             case fires = "fires"
             case volcanoes = "volcanoes"
             case conflicts = "conflicts"
+            case ash = "ash"
             case other = "other"
         }
         /// What kind of statement the record is (ADR 3). A detection is never a confirmed event.
@@ -2732,7 +2734,7 @@ public enum Components {
     }
     /// Types generated from the `#/components/parameters` section of the OpenAPI document.
     public enum Parameters {
-        /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+        /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
         ///
         ///
         /// - Remark: Generated from `#/components/parameters/Category`.
@@ -3649,7 +3651,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/events/GET/query/zoom`.
                 public var zoom: Components.Parameters.Zoom?
-                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///
                 ///
                 /// - Remark: Generated from `#/paths/v1/events/GET/query/category`.
@@ -3701,7 +3703,7 @@ public enum Operations {
                 /// - Parameters:
                 ///   - bbox: minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian.
                 ///   - zoom: Map zoom level; drives clustering and geometry simplification.
-                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///   - _type: Comma-separated event types. With neither type nor category, every hazard type: conflicts only when named (ADR 27). With both, the types in both.
                 ///   - severity: Comma-separated severities.
                 ///   - kind: Comma-separated kinds.
@@ -4902,7 +4904,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/changes/GET/query/since`.
                 public var since: Foundation.Date?
-                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///
                 ///
                 /// - Remark: Generated from `#/paths/v1/changes/GET/query/category`.
@@ -4927,7 +4929,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - since: Window start, RFC 3339, within the last 7 days; up to a minute past either bound is clamped to it. Default: 24 hours ago.
-                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///   - _type: Comma-separated event types. With neither type nor category, every hazard type: conflicts only when named (ADR 27). With both, the types in both.
                 ///   - severity: Comma-separated severities, matched against the severity now.
                 ///   - country: ISO 3166-1 alpha-2; events within the country or nearby offshore.
@@ -6415,7 +6417,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/stream/GET/query/bbox`.
                 public var bbox: Components.Parameters.BBox?
-                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///
                 ///
                 /// - Remark: Generated from `#/paths/v1/stream/GET/query/category`.
@@ -6438,7 +6440,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - bbox: minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian.
-                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for.
+                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
                 ///   - _type: Comma-separated event types; as on /v1/events, hazards only unless conflict is named.
                 ///   - severity: Comma-separated severities.
                 ///   - country:

@@ -13,7 +13,7 @@ SELECT * FROM country_stats WHERE iso2 = @iso2::text;
 SELECT e.type, e.severity, count(*)::integer AS events
 FROM events e
 JOIN event_countries ec ON ec.event_id = e.id
-WHERE ec.iso2 = @iso2::text AND e.status = 'active' AND e.type <> 'conflict'
+WHERE ec.iso2 = @iso2::text AND e.status = 'active' AND e.type NOT IN ('conflict', 'volcanic_ash')
 GROUP BY e.type, e.severity
 ORDER BY array_position(ARRAY['minor', 'moderate', 'severe', 'extreme'], e.severity) DESC, events DESC, e.type;
 
@@ -32,7 +32,7 @@ ORDER BY s.id;
 SELECT r.event_id, e.title, r.at, r.changes
 FROM event_revisions r
 JOIN events e ON e.id = r.event_id
-WHERE r.at >= @since AND e.type <> 'conflict'
+WHERE r.at >= @since AND e.type NOT IN ('conflict', 'volcanic_ash')
   AND EXISTS (SELECT 1 FROM event_countries ec WHERE ec.event_id = r.event_id AND ec.iso2 = @iso2::text)
 ORDER BY r.at DESC, r.id DESC
 LIMIT @max_rows;

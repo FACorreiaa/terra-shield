@@ -138,6 +138,7 @@ extension HazardType {
         case .tsunami: "water.waves.and.arrow.trianglehead.up"
         case .other: "exclamationmark.triangle.fill"
         case .conflict: "scope"
+        case .volcanicAsh: "smoke.fill"
         }
     }
 }

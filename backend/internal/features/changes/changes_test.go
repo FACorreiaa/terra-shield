@@ -75,7 +75,8 @@ func TestParams(t *testing.T) {
 	if w := get(t, repo, "/v1/changes"); w.Code != http.StatusOK {
 		t.Fatalf("default: %d %s", w.Code, w.Body)
 	}
-	if !repo.q.Since.Equal(now.Add(-24*time.Hour)) || len(repo.q.Types) == 0 || slices.Contains(repo.q.Types, domain.TypeConflict) {
+	if !repo.q.Since.Equal(now.Add(-24*time.Hour)) || len(repo.q.Types) == 0 || slices.Contains(repo.q.Types, domain.TypeConflict) ||
+		slices.Contains(repo.q.Types, domain.TypeVolcanicAsh) {
 		t.Fatalf("default query %+v", repo.q)
 	}
 	if w := get(t, repo, "/v1/changes?since=2026-11-20T12:00:00Z&country=pt&severity=severe,extreme&type=flood"); w.Code != http.StatusOK {
