@@ -72,6 +72,40 @@ func (q *Queries) ActiveEventIDsWithAttr(ctx context.Context, arg ActiveEventIDs
 	return items, nil
 }
 
+const activeEventObserved = `-- name: ActiveEventObserved :many
+SELECT source_event_id, observed_at FROM events
+WHERE source_id = $1 AND status = 'active'
+ORDER BY source_event_id
+`
+
+type ActiveEventObservedRow struct {
+	SourceEventID string
+	ObservedAt    time.Time
+}
+
+// A source's active events and when each was last observed, for a source
+// that ends an event its feed no longer lists only once the feed would
+// have dropped it for age (ADR 36).
+func (q *Queries) ActiveEventObserved(ctx context.Context, sourceID string) ([]ActiveEventObservedRow, error) {
+	rows, err := q.db.Query(ctx, activeEventObserved, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveEventObservedRow
+	for rows.Next() {
+		var i ActiveEventObservedRow
+		if err := rows.Scan(&i.SourceEventID, &i.ObservedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeEventStarts = `-- name: ActiveEventStarts :many
 SELECT source_event_id, started_at FROM events
 WHERE source_id = $1 AND status = 'active'

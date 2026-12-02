@@ -1,6 +1,7 @@
 package gdacs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -15,7 +16,6 @@ import (
 
 	"shield/internal/domain"
 	"shield/internal/fetch"
-	"shield/internal/ingest"
 )
 
 func read(t *testing.T, name string) []byte {
@@ -158,7 +158,11 @@ func TestTitle(t *testing.T) {
 	}
 }
 
-type fakeStore struct{ got []domain.Event }
+type fakeStore struct {
+	got      []domain.Event
+	observed map[string]time.Time
+	resolved map[string]time.Time
+}
 
 func (f *fakeStore) Upsert(_ context.Context, sourceID string, events []domain.Event) (int, error) {
 	if sourceID != ID {
@@ -170,7 +174,94 @@ func (f *fakeStore) Upsert(_ context.Context, sourceID string, events []domain.E
 
 func (*fakeStore) Delete(context.Context, string, []string) (int, error) { return 0, nil }
 
-var _ ingest.EventStore = (*fakeStore)(nil)
+func (f *fakeStore) ActiveObserved(context.Context, string) (map[string]time.Time, error) {
+	return f.observed, nil
+}
+
+func (f *fakeStore) ResolveEach(_ context.Context, _ string, ends map[string]time.Time) (int, error) {
+	for id, at := range ends {
+		if f.resolved == nil {
+			f.resolved = map[string]time.Time{}
+		}
+		f.resolved[id] = at
+	}
+	return len(ends), nil
+}
+
+var _ Store = (*fakeStore)(nil)
+
+var sweepNow = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+
+// An active event the file no longer lists ends at its last observation
+// once that is past its Horizon; a recent one, or one the file still
+// names (even unreadably), is kept, so a short file on a fresh process
+// ends nothing recent and an empty one ends nothing.
+func TestPollResolvesUnlisted(t *testing.T) {
+	full := read(t, "rss.xml")
+	items := strings.Split(string(full), "<item>")
+	short := []byte(strings.Join(items[:3], "<item>") + "</channel></rss>") // two items
+	// The first item is an earthquake (never stored); make the first
+	// wildfire unreadable.
+	wf := bytes.Index(full, []byte("<gdacs:eventtype>WF</gdacs:eventtype>"))
+	unreadable := string(full[:wf]) + strings.Replace(string(full[wf:]), "<gdacs:alertlevel>", "<gdacs:alertlevel>Purple", 1)
+	body := atomic.Value{}
+	body.Store([]byte(unreadable))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/geometry" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(body.Load().([]byte))
+	}))
+	defer srv.Close()
+	f, err := decode(full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days := func(n int) time.Time { return sweepNow.Add(-time.Duration(n) * 24 * time.Hour) }
+	observed := map[string]time.Time{
+		"WF1": days(6),  // unlisted, past 5 days: ends
+		"TC2": days(2),  // unlisted, recent: kept
+		"DR3": days(10), // unlisted drought, inside 21 days: kept
+		"DR4": days(30), // unlisted drought, past 21 days: ends
+	}
+	for id := range f.listed() {
+		observed[id] = days(40) // listed, however old: kept
+	}
+	if len(observed) != 4+13 {
+		t.Fatalf("listed %d", len(observed)-4)
+	}
+	store := &fakeStore{observed: observed}
+	s := newTestSource(srv.URL, srv.URL+"/geometry", store)
+	s.now = func() time.Time { return sweepNow }
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]time.Time{"WF1": days(6), "DR4": days(30)}
+	if len(store.got) != 11 || !reflect.DeepEqual(store.resolved, want) {
+		t.Fatalf("stored %d, resolved %v", len(store.got), store.resolved)
+	}
+
+	// A fresh process given a file cut to two items: only the old end.
+	store = &fakeStore{observed: map[string]time.Time{"WF5": days(1), "WF6": days(9)}}
+	s = newTestSource(srv.URL, srv.URL+"/geometry", store)
+	s.now = func() time.Time { return sweepNow }
+	body.Store(short)
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || !reflect.DeepEqual(store.resolved, map[string]time.Time{"WF6": days(9)}) {
+		t.Fatalf("short file resolved %v, %v", store.resolved, err)
+	}
+	store.resolved = nil
+	body.Store([]byte(`<rss><channel></channel></rss>`))
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.resolved != nil {
+		t.Fatalf("empty file resolved %v, %v", store.resolved, err)
+	}
+}
+
+func TestHorizon(t *testing.T) {
+	if Horizon("DR1023877") != 21*24*time.Hour || Horizon("WF1") != 5*24*time.Hour || Horizon("TC1") != 5*24*time.Hour {
+		t.Fatal(Horizon("DR1"), Horizon("WF1"))
+	}
+}
 
 func TestPollConditional(t *testing.T) {
 	body := read(t, "rss.xml")
@@ -196,8 +287,9 @@ func TestPollConditional(t *testing.T) {
 		t.Fatalf("first %+v %v", res, err)
 	}
 	store.got = nil
+	store.observed = map[string]time.Time{"WF1": time.Unix(0, 0)}
 	res, err = s.Poll(t.Context(), res.Validators)
-	if err != nil || !res.NotModified || store.got != nil {
+	if err != nil || !res.NotModified || store.got != nil || store.resolved != nil {
 		t.Fatalf("second %+v %v", res, err)
 	}
 }
@@ -209,7 +301,7 @@ func TestInfo(t *testing.T) {
 	}
 }
 
-func newTestSource(feedURL, geometryURL string, store ingest.EventStore) *Source {
+func newTestSource(feedURL, geometryURL string, store Store) *Source {
 	s := New(fetch.New(fetch.Options{HostGap: time.Millisecond}), store, slog.New(slog.DiscardHandler))
 	s.feedURL, s.geometryURL = feedURL, geometryURL
 	return s

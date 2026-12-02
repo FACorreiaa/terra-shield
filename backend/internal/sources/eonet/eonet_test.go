@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -122,8 +124,10 @@ func TestFormatNumber(t *testing.T) {
 
 type fakeStore struct {
 	got      []domain.Event
-	active   []string // stored active volcanoes
-	asked    string   // the attr ActiveIDsWithAttr was asked for
+	active   []string             // stored active volcanoes
+	observed map[string]time.Time // every stored active event, last observed
+	ended    map[string]time.Time
+	asked    string // the attr ActiveIDsWithAttr was asked for
 	resolved []string
 }
 
@@ -133,6 +137,20 @@ func (f *fakeStore) Upsert(_ context.Context, _ string, events []domain.Event) (
 }
 
 func (*fakeStore) Delete(context.Context, string, []string) (int, error) { return 0, nil }
+
+func (f *fakeStore) ActiveObserved(context.Context, string) (map[string]time.Time, error) {
+	return f.observed, nil
+}
+
+func (f *fakeStore) ResolveEach(_ context.Context, _ string, ends map[string]time.Time) (int, error) {
+	for id, at := range ends {
+		if f.ended == nil {
+			f.ended = map[string]time.Time{}
+		}
+		f.ended[id] = at
+	}
+	return len(ends), nil
+}
 
 func (f *fakeStore) ActiveIDsWithAttr(_ context.Context, _, key, value string) ([]string, error) {
 	f.asked = key + "=" + value
@@ -290,5 +308,69 @@ func TestMerge(t *testing.T) {
 	}
 	if !slices.Equal(ids, []string{"x", "y", "z"}) || got[1].Title != "window" {
 		t.Fatalf("%v, y from %q", ids, got[1].Title)
+	}
+}
+
+// A stored event the 30-day window no longer lists ends at its last
+// observation once that is past WindowHorizon. Volcanoes are left to the
+// open list; a recent unlisted event (a short window), an id the window
+// lists but Shield drops, or anything when the window is empty, is kept;
+// an unchanged window, or a failed volcano list, ends nothing.
+func TestPollResolvesOutOfWindow(t *testing.T) {
+	window := read(t, "cases.json")
+	inWindow, err := listed(window)
+	if err != nil || len(inWindow) < 3 {
+		t.Fatal(len(inWindow), err)
+	}
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	days := func(n int) time.Time { return now.Add(-time.Duration(n) * 24 * time.Hour) }
+	store := &fakeStore{active: []string{"EONET_980"}, observed: map[string]time.Time{
+		"EONET_OLD":    days(40), // ends
+		"EONET_RECENT": days(3),  // unlisted but recent: kept
+		"EONET_980":    days(9000),
+		inWindow[1]:    days(40), // listed: kept
+	}}
+	body := atomic.Value{}
+	body.Store(window)
+	volcanoes := atomic.Bool{}
+	var notModified atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/volcanoes") && volcanoes.Load():
+			w.WriteHeader(http.StatusInternalServerError)
+		case strings.HasSuffix(r.URL.Path, "/volcanoes"):
+			_, _ = w.Write(read(t, "volcanoes-open.json"))
+		case r.Header.Get("If-None-Match") == `"same"`:
+			notModified.Add(1)
+			w.WriteHeader(http.StatusNotModified)
+		default:
+			w.Header().Set("ETag", `"same"`)
+			_, _ = w.Write(body.Load().([]byte))
+		}
+	}))
+	defer srv.Close()
+	s := New(fetch.New(fetch.Options{HostGap: time.Millisecond}), store, nil)
+	s.url, s.volcanoURL = srv.URL+"/all", srv.URL+"/volcanoes"
+	s.now = func() time.Time { return now }
+	res, err := s.Poll(t.Context(), domain.Validators{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(store.ended, map[string]time.Time{"EONET_OLD": days(40)}) {
+		t.Fatalf("ended %v", store.ended)
+	}
+	store.ended = nil
+	if _, err = s.Poll(t.Context(), res.Validators); err != nil || notModified.Load() != 1 || store.ended != nil {
+		t.Fatalf("unchanged window ended %v (304s %d), %v", store.ended, notModified.Load(), err)
+	}
+	store.observed["EONET_OLD2"] = days(50)
+	volcanoes.Store(true)
+	if _, err = s.Poll(t.Context(), domain.Validators{}); err == nil || store.ended != nil {
+		t.Fatalf("failed volcano list ended %v, %v", store.ended, err)
+	}
+	volcanoes.Store(false)
+	body.Store([]byte(`{"events": []}`))
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil || store.ended != nil {
+		t.Fatalf("empty window ended %v, %v", store.ended, err)
 	}
 }

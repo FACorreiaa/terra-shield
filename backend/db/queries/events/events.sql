@@ -147,6 +147,14 @@ SELECT source_event_id, started_at FROM events
 WHERE source_id = @source_id AND status = 'active'
 ORDER BY source_event_id;
 
+-- name: ActiveEventObserved :many
+-- A source's active events and when each was last observed, for a source
+-- that ends an event its feed no longer lists only once the feed would
+-- have dropped it for age (ADR 36).
+SELECT source_event_id, observed_at FROM events
+WHERE source_id = @source_id AND status = 'active'
+ORDER BY source_event_id;
+
 -- name: ExpiredActiveEventIDs :many
 -- A source's active events whose attrs.expiresAt (RFC 3339) has passed.
 SELECT source_event_id FROM events

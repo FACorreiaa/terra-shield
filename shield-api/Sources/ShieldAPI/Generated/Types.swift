@@ -3686,11 +3686,11 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/v1/events/GET/query/radiusKm`.
                 public var radiusKm: Swift.Double?
-                /// Only events that last mattered at or after this time: the last update for an active event, the end (`endedAt`, else the last update) for a resolved one.
+                /// Only events going on at or after this time: every active event matches; a resolved one matches by its end (`endedAt`, else the last update). ADR 36.
                 ///
                 /// - Remark: Generated from `#/paths/v1/events/GET/query/since`.
                 public var since: Foundation.Date?
-                /// Only events that last mattered before this time, by the same rule as `since`.
+                /// Only events going on before this time: any event by its start (`startedAt`, else `observedAt`), so a warning issued for later is excluded. ADR 36.
                 ///
                 /// - Remark: Generated from `#/paths/v1/events/GET/query/until`.
                 public var until: Foundation.Date?
@@ -3710,8 +3710,8 @@ public enum Operations {
                 ///   - country: ISO 3166-1 alpha-2; matches events within the country or nearby offshore.
                 ///   - near: lon,lat in WGS 84 (the order of bbox): only events within radiusKm of this point, nearest first, each with distanceKm. Round to two decimals.
                 ///   - radiusKm: Radius for near, in km. Requires near.
-                ///   - since: Only events that last mattered at or after this time: the last update for an active event, the end (`endedAt`, else the last update) for a resolved one.
-                ///   - until: Only events that last mattered before this time, by the same rule as `since`.
+                ///   - since: Only events going on at or after this time: every active event matches; a resolved one matches by its end (`endedAt`, else the last update). ADR 36.
+                ///   - until: Only events going on before this time: any event by its start (`startedAt`, else `observedAt`), so a warning issued for later is excluded. ADR 36.
                 ///   - limit:
                 public init(
                     bbox: Components.Parameters.BBox? = nil,

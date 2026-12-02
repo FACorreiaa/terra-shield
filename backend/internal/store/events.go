@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"shield/internal/domain"
@@ -229,6 +230,20 @@ func (r *EventRepository) ActiveStarts(ctx context.Context, sourceID string) (ma
 	return out, nil
 }
 
+// ActiveObserved maps each of a source's active events to when it was
+// last observed.
+func (r *EventRepository) ActiveObserved(ctx context.Context, sourceID string) (map[string]time.Time, error) {
+	rows, err := eventsdb.New(r.pool).ActiveEventObserved(ctx, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]time.Time, len(rows))
+	for _, row := range rows {
+		out[row.SourceEventID] = row.ObservedAt.UTC()
+	}
+	return out, nil
+}
+
 // ActiveIDsWithAttr lists the source event ids of a source's active events
 // whose attrs[key] equals value.
 func (r *EventRepository) ActiveIDsWithAttr(ctx context.Context, sourceID, key, value string) ([]string, error) {
@@ -242,9 +257,36 @@ func (r *EventRepository) ActiveIDsWithAttr(ctx context.Context, sourceID, key, 
 // would; events already resolved or unknown are skipped. It returns how
 // many changed.
 func (r *EventRepository) Resolve(ctx context.Context, sourceID string, sourceEventIDs []string, at time.Time) (int, error) {
-	if len(sourceEventIDs) == 0 {
-		return 0, nil
+	return r.resolve(ctx, sourceID, sourceEventIDs, func(string) time.Time { return at })
+}
+
+// resolveBatch is how many events one transaction ends, as retention
+// deletes (ADR 26): a large sweep reaches stream subscribers in parts.
+const resolveBatch = 200
+
+// ResolveEach ends active events as Resolve does, each at its own time.
+func (r *EventRepository) ResolveEach(ctx context.Context, sourceID string, ends map[string]time.Time) (int, error) {
+	ids := make([]string, 0, len(ends))
+	for id := range ends {
+		ids = append(ids, id)
 	}
+	slices.Sort(ids)
+	return r.resolve(ctx, sourceID, ids, func(id string) time.Time { return ends[id] })
+}
+
+func (r *EventRepository) resolve(ctx context.Context, sourceID string, ids []string, at func(string) time.Time) (int, error) {
+	changed := 0
+	for batch := range slices.Chunk(ids, resolveBatch) {
+		n, err := r.resolveTx(ctx, sourceID, batch, at)
+		changed += n
+		if err != nil {
+			return changed, err
+		}
+	}
+	return changed, nil
+}
+
+func (r *EventRepository) resolveTx(ctx context.Context, sourceID string, sourceEventIDs []string, endAt func(string) time.Time) (int, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -264,6 +306,7 @@ func (r *EventRepository) Resolve(ctx context.Context, sourceID string, sourceEv
 		if err != nil {
 			return 0, fmt.Errorf("snapshot event %s/%s: %w", sourceID, id, err)
 		}
+		at := endAt(id)
 		n, err := q.ResolveEvent(ctx, eventsdb.ResolveEventParams{SourceID: sourceID, SourceEventID: id, EndedAt: &at})
 		if err != nil {
 			return 0, fmt.Errorf("resolve event %s/%s: %w", sourceID, id, err)

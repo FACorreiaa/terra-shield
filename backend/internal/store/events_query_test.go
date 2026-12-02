@@ -64,6 +64,7 @@ func TestEventListFiltersAndOrder(t *testing.T) {
 	ctx := context.Background()
 	since := listNow.Add(-150 * time.Minute)
 	endedWindow, afterEnd := listNow.Add(-45*time.Minute), listNow.Add(-20*time.Minute)
+	beforeMost, beforeStart := listNow.Add(-270*time.Minute), listNow.Add(-90*time.Minute)
 	resolved := []domain.Status{domain.StatusResolved}
 
 	cases := []struct {
@@ -105,9 +106,18 @@ func TestEventListFiltersAndOrder(t *testing.T) {
 			[]string{"quake-pt", "quake-off-pt"},
 		},
 		{
-			"since/until on updatedAt",
+			// Active events are still going on: any since matches them,
+			// however long ago their source last updated them (ADR 36).
+			"since: every active event, resolved by its end",
 			domain.EventQuery{Since: &since, Until: &listNow},
-			[]string{"resolved-pt", "drought-es", "quake-pt"},
+			[]string{"resolved-pt", "fiji-east", "drought-es", "quake-pt", "quake-off-pt", "fiji-west"},
+		},
+		{
+			// Until bounds an active event by its start (here its
+			// observation): only fiji-east began 4.5 h or more ago.
+			"until: active by start",
+			domain.EventQuery{Until: &beforeMost},
+			[]string{"fiji-east"},
 		},
 		{
 			// resolved-pt was last updated 1 h ago and ended 30 min ago: a
@@ -117,7 +127,15 @@ func TestEventListFiltersAndOrder(t *testing.T) {
 			[]string{"resolved-pt"},
 		},
 		{"resolved: ended before the window", domain.EventQuery{Statuses: resolved, Since: &afterEnd}, nil},
-		{"resolved: until before the end", domain.EventQuery{Statuses: resolved, Until: &endedWindow}, nil},
+		{
+			// resolved-pt ran from 1 h ago to 30 min ago: a window ending
+			// 45 min ago overlaps it; one ending 90 min ago does not.
+			"resolved: until by start",
+			domain.EventQuery{Statuses: resolved, Until: &endedWindow},
+			[]string{"resolved-pt"},
+		},
+		{"resolved: until before the start", domain.EventQuery{Statuses: resolved, Until: &beforeStart}, nil},
+		{"resolved: since only", domain.EventQuery{Statuses: resolved, Since: &since}, []string{"resolved-pt"}},
 		{
 			"bbox",
 			domain.EventQuery{BBox: &domain.BBox{MinLon: -9, MinLat: 38, MaxLon: -3.5, MaxLat: 42}},

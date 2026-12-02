@@ -213,16 +213,19 @@ func listFilters(b *sqlBuilder, q *domain.EventQuery) string {
 		// GiST index on geom serves it.
 		where = append(where, "ST_DWithin(e.geom, "+nearPoint(b, q.Near)+", "+b.arg(q.Near.RadiusKm*1000)+")")
 	}
-	// The window is about when an event last mattered: its source's last
-	// update while active, the time it ended once resolved. A GDACS fire
-	// re-sent today that ended four days ago is not "resolved in the last
-	// 24 h".
-	const windowAt = "(CASE WHEN e.status = 'resolved' THEN coalesce(e.ended_at, e.updated_at) ELSE e.updated_at END)"
+	// The window holds what was going on during it (owner, 2026-11-26;
+	// ADR 36): an event matches when its span overlaps the window. An
+	// active event is still going on, so it matches any since: a 2002
+	// eruption or a two-week fire belongs on a map of "now". A resolved one
+	// matches since by the time it ended, so a GDACS fire re-sent today that
+	// ended four days ago is not "resolved in the last 24 h". Until matches
+	// either by its start (its observation when it has none), so a warning
+	// issued for tomorrow is not yet going on.
 	if q.Since != nil {
-		where = append(where, windowAt+" >= "+b.arg(*q.Since))
+		where = append(where, "(e.status = 'active' OR coalesce(e.ended_at, e.updated_at) >= "+b.arg(*q.Since)+")")
 	}
 	if q.Until != nil {
-		where = append(where, windowAt+" < "+b.arg(*q.Until))
+		where = append(where, "coalesce(e.started_at, e.observed_at) < "+b.arg(*q.Until))
 	}
 	if len(where) == 0 {
 		return ""
