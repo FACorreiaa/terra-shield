@@ -1,5 +1,5 @@
 import type { EventList } from "@shield/api-client";
-import type { UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
+import type { QueryClient, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -26,6 +26,16 @@ function regionEventsQuery(region: RegionShape): UseQueryOptions<EventList, Erro
     staleTime: STALE_MS,
     refetchInterval: REFETCH_MS,
   };
+}
+
+/** The same answer for a one-off fetch (the alerts' baseline); `fresh` skips a cached one. */
+function fetchRegionEvents(client: QueryClient, region: RegionShape, fresh: boolean): Promise<EventList> {
+  const request = regionRequest(region);
+  return client.query({
+    queryKey: ["region-events", request],
+    queryFn: ({ signal }) => requestEvents(request, signal),
+    staleTime: fresh ? 0 : STALE_MS,
+  });
 }
 
 function regionView(region: RegionShape, data: EventList | undefined): RegionView | undefined {
@@ -56,4 +66,4 @@ function useRegionsEvents(regions: readonly Region[]): (RegionView | undefined)[
 }
 
 export type { RegionView };
-export { useRegionEvents, useRegionsEvents };
+export { fetchRegionEvents, regionView, useRegionEvents, useRegionsEvents };

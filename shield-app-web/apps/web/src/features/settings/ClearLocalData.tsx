@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useCallback, useRef, useState } from "react";
 
 import type { SavedFilters } from "@/domain/filterStore.ts";
+import { useAlertState } from "@/features/alerts/alertStore.ts";
 import { savedFilters, useSavedFilters } from "@/features/filters/filterPrefs.ts";
 import type { MapPrefs } from "@/features/map/mapPrefs.ts";
 import { mapPrefs, useMapPrefs } from "@/features/map/mapPrefs.ts";
@@ -23,9 +24,11 @@ function useClearedLine(cleared: Cleared | undefined): string {
   const filters = useSavedFilters();
   const map = useMapPrefs();
   const regions = useRegions();
-  const still = cleared !== undefined && cleared.filters === filters && cleared.map === map && regions.length === 0;
+  const { alerts } = useAlertState();
+  const empty = regions.length === 0 && alerts.length === 0;
+  const still = cleared !== undefined && cleared.filters === filters && cleared.map === map && empty;
   return still
-    ? "Cleared. Saved regions are gone; filters, the heat and conflict layers and the map projection are back to their defaults."
+    ? "Cleared. Saved regions and alerts are gone; filters, the heat and conflict layers and the map projection are back to their defaults."
     : "";
 }
 
@@ -58,8 +61,8 @@ function ClearLocalData(): ReactElement {
       {asking ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 text-body text-ink">
-            Clear your saved regions, filters, the heat and conflict layers and the map projection in this browser? This
-            can’t be undone.
+            Clear your saved regions and their alerts, filters, the heat and conflict layers and the map projection in
+            this browser? This can’t be undone.
           </legend>
           <div className="flex gap-2">
             <button type="button" onClick={clear} className={`${BUTTON} bg-danger text-on-accent`}>

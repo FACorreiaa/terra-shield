@@ -593,18 +593,22 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        a desktop it is the sidebar's section; the site header has a gear and the footer a
        "Settings" link.
      - **Map:** Projection, Globe or Flat: the layers panel's control, writing the same choice.
-     - **On this device:** "Your saved regions, filters, the heat and conflict layers and the map
-       projection are kept in this browser only, and nowhere else." and "Clear saved settings",
-       which asks in place first ("Clear your saved regions, filters, the heat and conflict layers
-       and the map projection in this browser? This can’t be undone.", Clear / Cancel, focus on
-       Cancel) and then says "Cleared. Saved regions are gone; filters, the heat and conflict layers
-       and the map projection are back to their defaults." until a choice changes again (saved
-       regions since W9 part 2). Flights are never saved (ADR 28), so Clear leaves them as they
-       are; the live stream's place is the app's own and stays.
+     - **On this device:** "Your saved regions and their alerts, filters, the heat and conflict
+       layers and the map projection are kept in this browser only, and nowhere else." and "Clear
+       saved settings", which asks in place first ("Clear your saved regions and their alerts,
+       filters, the heat and conflict layers and the map projection in this browser? This can’t be
+       undone.", Clear / Cancel, focus on Cancel) and then says "Cleared. Saved regions and alerts
+       are gone; filters, the heat and conflict layers and the map projection are back to their
+       defaults." until a choice changes again (saved regions since W9 part 2, alerts since part
+       3). Flights are never saved (ADR 28), so Clear leaves them as they are; the live stream's
+       place is the app's own and stays.
+     - **Notifications** (W9 part 3): one line for this browser's permission. "Not asked yet.
+       Switch them on for a saved region, on its page, and this browser will ask." / "Allowed in
+       this browser. Each saved region chooses whether to notify, on its own page." / "Blocked in
+       this browser’s site settings for Aegis Terra." / "This browser can’t show notifications."
      - **About:** the lockup, "Build" and the commit, and the credits: OpenFreeMap © OpenMapTiles
        Data from OpenStreetMap, Natural Earth when the map can't load, and each source's credit on
        Sources.
-     - **Not here yet:** notifications join with alerts (W9 part 3), and alerts join Clear then.
      - **Layer defaults stay on the map's controls.** The heat and conflicts switches are already
        saved where they're used; flights are never saved (ADR 28).
      - **No disclaimer inside About.** The phone sheet's footer and the desktop strip already show
@@ -657,6 +661,48 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Framing on the globe:** every "fit this box" (countries, clusters, Show on map, regions)
        now centres the box in the room the sheet leaves; MapLibre's globe fit landed it far south.
        The camera also keeps clear of the map's controls, on a phone and on a desktop.
+   - **W9 part 3: Alerts** (`/alerts`; key `4`), kept in this browser (`shield.alerts`, at most
+     500, and `shield.alertBaseline`; owner 2026-11-19; DESIGN.md §10.5). Deviations and new
+     words, for the owner's verdict:
+     - **Only while a tab is open.** The tab holding the live stream judges each change against
+       the saved regions; there is no push. The center says so in its header ("Alerts are checked
+       while Aegis Terra is open in a browser tab."), and so does each region's Alerts section.
+     - **What alerts:** a new event in a region, one seen for the first time after the region was
+       seeded, one raised above the severity last seen for it, or one that becomes an official
+       warning, each through the region's filters and its alert preferences (default: severe and
+       up, official warnings and observed). A region is seeded silently from a load when it is
+       saved, and again after the stream resets, so its first alert is a real change.
+     - **Missed changes:** changes replayed on reconnect are labelled "While you were away"; after
+       a reset, within a day, one notice: "Some changes may have been missed while no tab was
+       open." A replayed row shows when the source last updated the event, not when the tab heard
+       it.
+     - **A region edited** (its area or filters) is seeded again silently, as a new one. A seed
+       the server cut short (over 2,000 events) alerts only events created after it.
+     - **Where:** on a phone the sheet header's bell (beside the bookmark), with an accent dot and
+       "Alerts, N unread" for screen readers; on a desktop the sidebar's fourth section with an
+       unread count. A row opens the event (on a desktop beside the list) and marks it read.
+     - **Row:** severity badge, kind chip, "Urgency" and "Certainty" as labelled fields from the
+       source's own values, "Not given by source" when it has none; then "{region} · {source} ·
+       {time}". An unread row has the accent dot and "Unread." for screen readers.
+     - **No swipe to mark read.** Opening marks one read; "Mark all read" leaves extreme alerts
+       unread (DESIGN.md §10.5: no dismiss-all for extreme). With only extreme ones unread it is
+       off, and says "Extreme alerts are marked read when you open them." Over 500, read and lesser
+       alerts go before an unread extreme one.
+     - **Screen readers** hear a new alert on any page, politely: "New alert: {title}, {region}".
+     - **Preferences** on each region's page, under "Alerts" ("Which changes here become alerts.
+       Alerts are checked while Aegis Terra is open in a browser tab."): minimum severity and
+       kinds, "Browser notifications", "Quiet hours" (22:00–07:00 when first switched on, From /
+       To), and "Extreme alerts come through quiet hours". The browser asks for permission only
+       when notifications are switched on; blocked or unsupported, the switch says why ("This
+       browser blocks notifications from Aegis Terra. Allow them in its site settings to get
+       them." / "This browser can’t show notifications."). Quiet hours hold back the browser's
+       notification only; the alert is still in the center.
+     - **Notification:** the event's title, then "{severity} · {kind} · {region}"; clicking it
+       opens the event in the tab that showed it, so only while that tab is open (no service
+       worker). A browser that has the API but refuses a page's notification (Chrome on Android
+       wants a service worker) is remembered and then reads "This browser can’t show
+       notifications."
+     - **Empty:** DESIGN.md §10.5's line.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

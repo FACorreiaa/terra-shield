@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Bookmark, Globe, Radar, RadioTower } from "lucide-react";
+import { Bell, Bookmark, Globe, Radar, RadioTower } from "lucide-react";
 
 /**
  * The app's sections, in the order DESIGN.md §10 gives them (Map · Countries · Saved · Alerts ·
@@ -11,7 +11,7 @@ interface Section {
   id: string;
   label: string;
   /** The route that opens it. */
-  to: "/map" | "/countries" | "/saved" | "/sources";
+  to: "/map" | "/countries" | "/saved" | "/alerts" | "/sources";
   icon: LucideIcon;
   /** Its number key, `1`–`5`, fixed by its place in DESIGN's order. */
   key: string;
@@ -24,6 +24,7 @@ const SECTIONS: readonly Section[] = [
   { id: "monitor", label: "Monitor", to: "/map", icon: Radar, key: "1" },
   { id: "countries", label: "Countries", to: "/countries", icon: Globe, key: "2" },
   { id: "saved", label: "Saved regions", to: "/saved", icon: Bookmark, key: "3" },
+  { id: "alerts", label: "Alerts", to: "/alerts", icon: Bell, key: "4" },
   SOURCES_SECTION,
 ];
 

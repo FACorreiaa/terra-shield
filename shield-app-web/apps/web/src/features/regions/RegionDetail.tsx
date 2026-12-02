@@ -5,10 +5,10 @@ import { useLiveMap } from "@/app/shell/liveMapContext.ts";
 import { useCloseRegion } from "@/app/shell/usePage.ts";
 import type { Region } from "@/domain/regions.ts";
 
-import { DeleteRegion } from "./DeleteRegion.tsx";
 import { EditRegion } from "./EditRegion.tsx";
 import { RegionBody } from "./RegionBody.tsx";
 import { RegionHeader } from "./RegionHeader.tsx";
+import { RegionSettings } from "./RegionSettings.tsx";
 import { useRegionArrival } from "./useRegionArrival.ts";
 import { useRegionEvents } from "./useRegionEvents.ts";
 
@@ -46,17 +46,7 @@ function RegionDetail({ region }: { region: Region }): ReactElement {
       ) : (
         <>
           <RegionBody query={query} view={view} />
-          <div className="flex flex-col items-start gap-2 border-t border-hairline pt-4">
-            <button
-              type="button"
-              data-region-edit
-              onClick={edit}
-              className="-ml-2 min-h-11 rounded-sm px-2 text-body font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Edit name and filters
-            </button>
-            <DeleteRegion region={region} />
-          </div>
+          <RegionSettings region={region} onEdit={edit} />
         </>
       )}
     </article>

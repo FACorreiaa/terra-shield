@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 import { useLayoutEffect } from "react";
 
+import { unreadCount, useAlertState } from "@/features/alerts/alertStore.ts";
 import { keepSelection } from "@/lib/keepSelection.ts";
 
 import type { Insets } from "./insets.ts";
@@ -19,6 +20,20 @@ interface DesktopChromeProps {
   onInsets: (insets: Insets) => void;
 }
 
+/** The alerts' unread count beside their nav item (DESIGN.md §10 shells); none when all are read. */
+function UnreadBadge(): ReactElement | undefined {
+  const unread = unreadCount(useAlertState().alerts);
+  if (unread === 0) {
+    return undefined;
+  }
+  return (
+    <span className="ml-auto min-w-5 rounded-pill bg-accent px-1.5 text-center font-mono text-micro text-on-accent">
+      {unread}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
+
 function SectionNav(): ReactElement {
   return (
     <nav aria-label="Sections" className="px-2">
@@ -33,6 +48,7 @@ function SectionNav(): ReactElement {
             >
               <section.icon className="size-4" aria-hidden />
               {section.label}
+              {section.id === "alerts" ? <UnreadBadge /> : undefined}
             </Link>
           </li>
         ))}

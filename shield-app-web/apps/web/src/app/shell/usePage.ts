@@ -2,7 +2,7 @@ import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useCallback, useSyncExternalStore } from "react";
 
 /** The buttons that open a sheet page, given focus back when it closes. */
-type Opener = "Sources" | "Settings" | "Saved";
+type Opener = "Sources" | "Settings" | "Saved" | "Alerts";
 
 interface SheetPage {
   /** The page's title, beside Done. */
@@ -29,13 +29,15 @@ interface Page {
   newRegion: boolean;
   /** The open saved region's id, on its page. */
   regionId: string | undefined;
+  /** The alert center. */
+  alerts: boolean;
   /** A page that takes the phone's sheet with its title and Done, and the button that opened it. */
   sheetPage: SheetPage | undefined;
   /** A page with no use for the map's search field: the Countries list (its own filter) and the sheet pages. */
   fieldless: boolean;
 }
 
-type SheetFlags = Pick<Page, "sources" | "settings" | "savedList" | "newRegion">;
+type SheetFlags = Pick<Page, "sources" | "settings" | "savedList" | "newRegion" | "alerts">;
 
 /**
  * Sources, Settings and the regions' list take the sheet at full height; a new region keeps the map
@@ -50,6 +52,9 @@ function sheetPageOf(flags: SheetFlags): SheetPage | undefined {
   }
   if (flags.savedList) {
     return { title: "Saved regions", opener: "Saved", detent: "large" };
+  }
+  if (flags.alerts) {
+    return { title: "Alerts", opener: "Alerts", detent: "large" };
   }
   return flags.newRegion ? { title: "New region", opener: "Saved", detent: "medium" } : undefined;
 }
@@ -72,7 +77,8 @@ function usePage(): Page {
     shouldThrow: false,
     select: (match) => match.params.regionId,
   });
-  const sheetPage = sheetPageOf({ sources, settings, savedList, newRegion });
+  const alerts = useMatch({ from: "/_app/alerts", shouldThrow: false }) !== undefined;
+  const sheetPage = sheetPageOf({ sources, settings, savedList, newRegion, alerts });
   return {
     onMap,
     listing,
@@ -82,6 +88,7 @@ function usePage(): Page {
     savedList,
     newRegion,
     regionId,
+    alerts,
     sheetPage,
     fieldless: listing || sheetPage !== undefined,
   };

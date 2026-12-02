@@ -1,7 +1,9 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { Bookmark, RadioTower, Settings } from "lucide-react";
+import { Bell, Bookmark, RadioTower, Settings } from "lucide-react";
 import type { ReactElement, RefObject } from "react";
 import { use, useCallback, useEffect, useRef } from "react";
+
+import { unreadCount, useAlertState } from "@/features/alerts/alertStore.ts";
 
 import { RestingDetent, SheetDetentSetter } from "./sheetDetents.ts";
 import { focusLost } from "./useDetailFocus.ts";
@@ -59,6 +61,28 @@ function SavedButton(): ReactElement {
       className={HEADER_BUTTON}
     >
       <Bookmark aria-hidden className="size-5" />
+    </Link>
+  );
+}
+
+/** Opens the alert center at full height; a dot when something is unread. */
+function AlertsButton(): ReactElement {
+  const button = useReturnedTo("Alerts");
+  const unread = unreadCount(useAlertState().alerts);
+  return (
+    <Link
+      ref={button}
+      data-opens-sheet="Alerts"
+      to="/alerts"
+      search={NO_EVENT}
+      aria-label={unread === 0 ? "Alerts" : `Alerts, ${unread} unread`}
+      title="Alerts (4)"
+      className={`${HEADER_BUTTON} relative`}
+    >
+      <Bell aria-hidden className="size-5" />
+      {unread === 0 ? undefined : (
+        <span aria-hidden className="absolute top-2.5 right-2.5 size-2 rounded-full bg-accent" />
+      )}
     </Link>
   );
 }
@@ -163,4 +187,4 @@ function SheetPageTitle({ page }: { page: SheetPage }): ReactElement {
   );
 }
 
-export { SavedButton, SettingsButton, SheetPageTitle, SourcesButton };
+export { AlertsButton, SavedButton, SettingsButton, SheetPageTitle, SourcesButton };

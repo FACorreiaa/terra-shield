@@ -346,6 +346,9 @@ or API; its deviations are listed in VIEWS.md (W9 part 2).
 
 ### 10.5 Alert center (Phase 3 build)
 Build after the gate, with APNs push. The spec is complete now.
+**Web exception (owner, 2026-11-19):** the web builds it now, kept in the browser with no account
+or API. Alerts come from the live stream only while a tab is open, and browser notifications stand
+in for push; its deviations are listed in VIEWS.md (W9 part 3).
 
 - **Data (Phase 3 API):** the alerts generated for the user's saved regions.
 - Each `AlertRow` distinguishes the three CAP axes as separate, labelled fields. Never fold them into
