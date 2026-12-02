@@ -315,10 +315,9 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
 - [ ] **`AlertPreferences`** (in region detail).
   - Minimum severity, kinds, quiet hours, extreme bypass (opt-in).
   - Browser notifications: permission is asked only when the user enables it. Defaults are conservative: no alerts below severe.
-- [ ] **`SettingsPage`** (`/settings`).
-  - Projection, layer defaults, notifications status.
-  - "Clear local data": filters, regions, alerts.
-  - About: lockup, version, disclaimer, attributions (OpenFreeMap/OSM, Natural Earth, each source).
+- [x] **`SettingsPage`** (`/settings`; part 1, 2026-12-02). Projection, Clear (filters and layers, map projection), About (lockup, build, credits; the disclaimer is the shell's). Layer defaults stay on the map's controls (VIEWS W9 part 1).
+  - [ ] Notifications status: with alerts (part 3).
+  - [ ] Clear gains regions and alerts as they land (parts 2, 3).
 - [ ] **Docs:**
   - DESIGN §10.4/§10.5/§17: web-local override, owner 2026-11-19.
   - VIEWS deviations: no place search, drawn regions without recent changes, alerts only while a tab is open.

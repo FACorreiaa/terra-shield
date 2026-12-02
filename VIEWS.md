@@ -586,6 +586,29 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        no basemap credit to give).
      - **`og:image` is root-relative** until the public host exists; Open Graph wants an absolute
        URL.
+   - **W9 part 1: Settings** (`/settings`, key `,` for the Mac's ⌘,). The apps have no Settings
+     screen yet, so its words are new; listed here for the owner's verdict.
+     - **Where:** the gear in the phone's capsule (DESIGN.md §10 shells) opens it in the sheet at
+       full height, with its title and Done (as Sources), and Done gives focus back to the gear. On
+       a desktop it is the sidebar's section; the site header has a gear and the footer a
+       "Settings" link.
+     - **Map:** Projection, Globe or Flat: the layers panel's control, writing the same choice.
+     - **On this device:** "Your filters, the heat and conflict layers and the map projection are
+       kept in this browser only, and nowhere else." and "Clear saved settings", which asks in place
+       first ("Clear your filters, the heat and conflict layers and the map projection in this
+       browser? This can’t be undone.", Clear / Cancel, focus on Cancel) and then says "Cleared.
+       Filters, the heat and conflict layers and the map projection are back to their defaults."
+       until a choice changes again. Flights are never saved (ADR 28), so Clear leaves them as they
+       are; the live stream's place is the app's own and stays.
+     - **About:** the lockup, "Build" and the commit, and the credits: OpenFreeMap © OpenMapTiles
+       Data from OpenStreetMap, Natural Earth when the map can't load, and each source's credit on
+       Sources.
+     - **Not here yet:** notifications join with alerts (W9 part 3), saved regions and alerts join
+       Clear when they exist.
+     - **Layer defaults stay on the map's controls.** The heat and conflicts switches are already
+       saved where they're used; flights are never saved (ADR 28).
+     - **No disclaimer inside About.** The phone sheet's footer and the desktop strip already show
+       it on this page.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

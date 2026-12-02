@@ -26,7 +26,7 @@ interface ShortcutTargets {
 interface Context extends ShortcutTargets {
   live: LiveMap;
   search: MapSearch;
-  goTo: (to: Section["to"]) => void;
+  goTo: (to: Section["to"] | "/settings") => void;
   /** ↑/↓ walk the map's list only where it shows. */
   onMap: boolean;
   /** Closes an open country's overview, up to the Countries list; false with none open. */
@@ -122,6 +122,10 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
     return true;
   },
   search: ({ search }) => search.focus(),
+  settings: ({ goTo }) => {
+    goTo("/settings");
+    return true;
+  },
   help: ({ help }) => {
     help.current?.showModal();
     return true;
@@ -143,7 +147,7 @@ function useShortcuts(targets: ShortcutTargets): void {
       close(country.toUpperCase());
       return true;
     };
-    const goTo = (to: Section["to"]): void => {
+    const goTo = (to: Section["to"] | "/settings"): void => {
       // As the sidebar's links: the selected event stays open beside the section.
       void navigate({ to, search: (previous) => ({ event: previous.event }) });
     };

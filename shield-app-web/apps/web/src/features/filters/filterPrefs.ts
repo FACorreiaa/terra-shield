@@ -4,7 +4,7 @@ import type { EventQuery } from "@/domain/filters.ts";
 import type { SavedFilters } from "@/domain/filterStore.ts";
 import { decodeFilters, DEFAULT_SAVED, encodeFilters } from "@/domain/filterStore.ts";
 import type { Unsubscribe } from "@/lib/storage.ts";
-import { readRawStored, subscribeStored, writeRawStored } from "@/lib/storage.ts";
+import { readRawStored, removeStored, subscribeStored, writeRawStored } from "@/lib/storage.ts";
 
 /**
  * The filters a person chose (DESIGN.md §10.6, persisted locally), shared between tabs. Stored under
@@ -70,6 +70,13 @@ function resetFilters(query: EventQuery): void {
   save({ ...savedFilters(), query, showsDetections: false });
 }
 
+/** Settings' Clear: forgets the saved filters and layers, here and, through storage, in other tabs. */
+function clearFilters(): void {
+  removeStored(KEY);
+  cache.saved = DEFAULT_SAVED;
+  notify();
+}
+
 /** Calls `listener` when the filters change here or in another tab. */
 function subscribeFilters(listener: () => void): Unsubscribe {
   listeners.add(listener);
@@ -93,6 +100,7 @@ function resetFilterPrefsForTests(): void {
 }
 
 export {
+  clearFilters,
   resetFilterPrefsForTests,
   resetFilters,
   savedFilters,
