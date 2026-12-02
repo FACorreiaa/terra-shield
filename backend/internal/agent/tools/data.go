@@ -1,0 +1,926 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"shield/internal/agent/llm"
+	"shield/internal/aircraft"
+	"shield/internal/domain"
+	aircraftfeature "shield/internal/features/aircraft"
+	"shield/internal/features/bases"
+	"shield/internal/features/changes"
+	"shield/internal/features/countries"
+	"shield/internal/features/events"
+	"shield/internal/features/fires"
+	"shield/internal/features/historic"
+	"shield/internal/features/params"
+	"shield/internal/features/sources"
+	"shield/internal/sources/adsblol"
+)
+
+// Deps are the repositories the data tools read, the same ones the HTTP
+// API is built with (internal/features). A nil one makes its tools answer
+// "not available".
+type Deps struct {
+	Events    events.Repository
+	Countries countries.Repository
+	Changes   changes.Repository
+	Fires     fires.Repository
+	Sources   sources.Lister
+	Aircraft  aircraftfeature.Finder
+	Bases     bases.Repository
+	Historic  historic.Repository
+	Now       func() time.Time
+}
+
+const (
+	defaultEvents   = 20
+	maxEvents       = 50
+	defaultChanges  = 30
+	maxDetections   = 200
+	maxPlaces       = 100
+	maxAircraft     = 100
+	summaryChars    = 280
+	sourcesCacheTTL = 5 * time.Minute
+)
+
+var errUnavailable = errors.New("not available")
+
+// data holds the data tools' dependencies and a short cache of the
+// sources list, which every result's credits come from.
+type data struct {
+	d Deps
+
+	mu       sync.Mutex
+	srcAt    time.Time
+	srcByID  map[string]domain.SourceStatus
+	srcOrder []domain.SourceStatus
+}
+
+// DataTools returns the read-only tools, in their fixed order.
+func DataTools(d Deps) []Tool {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	x := &data{d: d}
+	return []Tool{
+		x.searchEvents(), x.getEvent(), x.listCountries(), x.countrySummary(), x.whatChanged(),
+		x.heatDetections(), x.aircraftInView(), x.militaryBases(), x.historicSites(), x.dataSources(),
+	}
+}
+
+// --- shared inputs and outputs ---
+
+func allTypes() []string {
+	var out []string
+	for _, c := range domain.Categories() {
+		for _, t := range c.Types() {
+			out = append(out, string(t))
+		}
+	}
+	return out
+}
+
+func categoryNames() []string {
+	var out []string
+	for _, c := range domain.Categories() {
+		out = append(out, string(c))
+	}
+	return out
+}
+
+var (
+	severityNames = []string{"minor", "moderate", "severe", "extreme", "unknown"}
+	bboxSchema    = llm.Array("Bounding box [west, south, east, north] in degrees (WGS 84). west > east crosses the antimeridian.", llm.Number(""))
+)
+
+func bboxValue(b []float64) (string, error) {
+	if len(b) != 4 {
+		return "", inputErr("bbox must be [west, south, east, north]")
+	}
+	parts := make([]string, 4)
+	for i, f := range b {
+		parts[i] = strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return strings.Join(parts, ","), nil
+}
+
+// event is one event as the model reads it: no geometry, a short summary.
+type event struct {
+	ID             string     `json:"id"`
+	Type           string     `json:"type"`
+	Kind           string     `json:"kind"`
+	Status         string     `json:"status"`
+	Severity       string     `json:"severity"`
+	SourceSeverity string     `json:"sourceSeverity,omitempty"`
+	Title          string     `json:"title"`
+	Summary        string     `json:"summary,omitempty"`
+	Source         string     `json:"source"`
+	Countries      []string   `json:"countries,omitempty"`
+	Position       [2]float64 `json:"position"` // lon, lat
+	DistanceKm     *float64   `json:"distanceKm,omitempty"`
+	StartedAt      *time.Time `json:"startedAt,omitempty"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	EndedAt        *time.Time `json:"endedAt,omitempty"`
+	URL            string     `json:"url,omitempty"`
+}
+
+func fromRecord(r *domain.EventRecord) event {
+	pos := [2]float64{r.Longitude, r.Latitude}
+	if r.Position != nil {
+		pos = *r.Position
+	}
+	e := event{
+		ID: r.ID, Type: string(r.Type), Kind: string(r.Kind), Status: string(r.Status),
+		Severity: r.Severity, SourceSeverity: r.SourceSeverity, Title: r.Title,
+		Summary: clip(r.Summary, summaryChars), Source: r.SourceID, Position: pos,
+		DistanceKm: r.DistanceKm, StartedAt: r.StartedAt, UpdatedAt: r.UpdatedAt, EndedAt: r.EndedAt, URL: r.URL,
+	}
+	for _, c := range r.Countries {
+		e.Countries = append(e.Countries, c.ISO2)
+	}
+	return e
+}
+
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
+}
+
+// credit is a source's required attribution.
+type credit struct {
+	Source      string `json:"source"`
+	Name        string `json:"name"`
+	Attribution string `json:"attribution,omitempty"`
+	License     string `json:"license,omitempty"`
+}
+
+func (x *data) sources(ctx context.Context) ([]domain.SourceStatus, map[string]domain.SourceStatus) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.d.Sources == nil {
+		return nil, nil
+	}
+	if x.srcByID != nil && x.d.Now().Sub(x.srcAt) < sourcesCacheTTL {
+		return x.srcOrder, x.srcByID
+	}
+	list, err := x.d.Sources.List(ctx)
+	if err != nil {
+		return x.srcOrder, x.srcByID // stale beats none; nil if never read
+	}
+	x.srcOrder, x.srcByID, x.srcAt = list, make(map[string]domain.SourceStatus, len(list)), x.d.Now()
+	for i := range list {
+		x.srcByID[list[i].ID] = list[i]
+	}
+	return x.srcOrder, x.srcByID
+}
+
+func (x *data) credits(ctx context.Context, ids ...string) []credit {
+	_, byID := x.sources(ctx)
+	var out []credit
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		c := credit{Source: id, Name: id}
+		if s, ok := byID[id]; ok {
+			c.Name, c.Attribution, c.License = s.Name, s.Attribution, s.License
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// --- search_events ---
+
+type searchInput struct {
+	Types      []string  `json:"types"`
+	Categories []string  `json:"categories"`
+	Severities []string  `json:"severities"`
+	Kinds      []string  `json:"kinds"`
+	Statuses   []string  `json:"statuses"`
+	Sources    []string  `json:"sources"`
+	Country    *string   `json:"country"`
+	Near       []float64 `json:"near"`
+	RadiusKm   *float64  `json:"radiusKm"`
+	BBox       []float64 `json:"bbox"`
+	Since      *string   `json:"since"`
+	Until      *string   `json:"until"`
+	Limit      *int      `json:"limit"`
+}
+
+func (x *data) searchEvents() Tool {
+	return Tool{
+		Name: "search_events",
+		Description: "Find hazard events (earthquakes, storms, floods, warnings, forecasts, ...) by type, severity, kind, place and time. " +
+			"With no types or categories it returns every hazard type, but never armed conflicts or volcanic ash: those are opt-in and must be named in types or categories. " +
+			"Results are most severe first (or nearest first with near), active only unless statuses says otherwise. Each event has an id to cite and to open.",
+		Kind: KindData,
+		Input: llm.Object(
+			llm.Field("types", llm.Optional(llm.Array("Event types.", llm.String("", allTypes()...)))),
+			llm.Field("categories", llm.Optional(llm.Array("Categories, each standing for its types.", llm.String("", categoryNames()...)))),
+			llm.Field("severities", llm.Optional(llm.Array("Shield severity levels.", llm.String("", severityNames...)))),
+			llm.Field("kinds", llm.Optional(llm.Array("observed, warning, forecast or detection.", llm.String("", "observed", "warning", "forecast", "detection")))),
+			llm.Field("statuses", llm.Optional(llm.Array("Default active only.", llm.String("", "active", "resolved")))),
+			llm.Field("sources", llm.Optional(llm.Array("Source ids (see data_sources).", llm.String("")))),
+			llm.Field("country", llm.Optional(llm.String("ISO 3166-1 alpha-2; events in the country or just offshore."))),
+			llm.Field("near", llm.Optional(llm.Array("A point [lon, lat]; events within radiusKm, nearest first.", llm.Number("")))),
+			llm.Field("radiusKm", llm.Optional(llm.Number("Radius for near, 1 to 1000 km; default 100."))),
+			llm.Field("bbox", llm.Optional(bboxSchema)),
+			llm.Field("since", llm.Optional(llm.String("RFC 3339; events going on at or after this time."))),
+			llm.Field("until", llm.Optional(llm.String("RFC 3339; events that started before this time."))),
+			llm.Field("limit", llm.Optional(llm.Integer("1 to 50; default 20."))),
+		),
+		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
+			if x.d.Events == nil {
+				return nil, errUnavailable
+			}
+			var in searchInput
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			v := url.Values{}
+			setList(v, "type", in.Types)
+			setList(v, "category", in.Categories)
+			setList(v, "severity", in.Severities)
+			setList(v, "kind", in.Kinds)
+			setList(v, "status", in.Statuses)
+			setList(v, "source", in.Sources)
+			setStr(v, "country", in.Country)
+			setStr(v, "since", in.Since)
+			setStr(v, "until", in.Until)
+			if in.Near != nil {
+				if len(in.Near) != 2 {
+					return nil, inputErr("near must be [lon, lat]")
+				}
+				v.Set("near", fmt.Sprintf("%g,%g", in.Near[0], in.Near[1]))
+				if in.RadiusKm != nil {
+					v.Set("radiusKm", strconv.FormatFloat(*in.RadiusKm, 'f', -1, 64))
+				}
+			} else if in.RadiusKm != nil {
+				return nil, inputErr("radiusKm needs near")
+			}
+			if in.BBox != nil {
+				s, err := bboxValue(in.BBox)
+				if err != nil {
+					return nil, err
+				}
+				v.Set("bbox", s)
+			}
+			limit := defaultEvents
+			if in.Limit != nil {
+				if *in.Limit < 1 || *in.Limit > maxEvents {
+					return nil, inputErr("limit must be from 1 to %d", maxEvents)
+				}
+				limit = *in.Limit
+			}
+			v.Set("limit", strconv.Itoa(limit))
+			q, err := events.ParseQuery(v)
+			if err != nil {
+				return nil, err
+			}
+			recs, more, err := x.d.Events.List(ctx, q)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]event, 0, len(recs))
+			var srcIDs []string
+			for i := range recs {
+				out = append(out, fromRecord(&recs[i]))
+				srcIDs = append(srcIDs, recs[i].SourceID)
+			}
+			res := fit(out, func(items []event, cut bool) any {
+				return struct {
+					Events    []event  `json:"events"`
+					More      bool     `json:"more"`
+					Truncated bool     `json:"truncated,omitempty"`
+					Credits   []credit `json:"credits,omitempty"`
+				}{items, more || cut, cut, x.credits(ctx, srcIDs...)}
+			})
+			for i := range out {
+				t.cite(out[i].ID)
+			}
+			return res, nil
+		},
+	}
+}
+
+func setList(v url.Values, key string, vals []string) {
+	if len(vals) > 0 {
+		v.Set(key, strings.Join(vals, ","))
+	}
+}
+
+func setStr(v url.Values, key string, s *string) {
+	if s != nil && strings.TrimSpace(*s) != "" {
+		v.Set(key, strings.TrimSpace(*s))
+	}
+}
+
+// --- get_event ---
+
+const maxAttrsBytes = 6 * 1024
+
+func (x *data) getEvent() Tool {
+	return Tool{
+		Name: "get_event",
+		Description: "Read one event in full: its source's own values (attrs, e.g. magnitude, wind, forecast track), " +
+			"recent severity changes, and the source. Use the id from search_events or the user's selection.",
+		Kind:  KindData,
+		Input: llm.Object(llm.Field("id", llm.String("The event id."))),
+		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
+			if x.d.Events == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				ID string `json:"id"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			id, err := uuid.Parse(strings.TrimSpace(in.ID))
+			if err != nil {
+				return nil, inputErr("id must be an event id from search_events")
+			}
+			d, err := x.d.Events.Detail(ctx, id)
+			if errors.Is(err, domain.ErrNotFound) {
+				return nil, inputErr("no event with that id (it may have been removed)")
+			}
+			if err != nil {
+				return nil, err
+			}
+			e := fromRecord(&d.EventRecord)
+			e.Summary = clip(d.Summary, 1200)
+			attrs, omitted := trimAttrs(d.Attrs, maxAttrsBytes)
+			type revision struct {
+				At      time.Time      `json:"at"`
+				Changes map[string]any `json:"changes"`
+			}
+			var revs []revision
+			for i := len(d.Revisions) - 1; i >= 0 && len(revs) < 5; i-- {
+				revs = append(revs, revision{At: d.Revisions[i].At, Changes: d.Revisions[i].Changes})
+			}
+			t.cite(e.ID)
+			t.point(e.ID)
+			return struct {
+				Event         event      `json:"event"`
+				Attrs         any        `json:"attrs,omitempty"`
+				AttrsOmitted  []string   `json:"attrsOmitted,omitempty"`
+				RecentChanges []revision `json:"recentChanges,omitempty"`
+				Credits       []credit   `json:"credits"`
+			}{e, attrs, omitted, revs, x.credits(ctx, d.SourceID)}, nil
+		},
+	}
+}
+
+// trimAttrs drops the largest attributes until the rest encode within
+// limit, and names the ones it dropped. A forecast track usually fits; a
+// long list of affected areas may not.
+func trimAttrs(attrs map[string]any, limit int) (map[string]any, []string) {
+	type sized struct {
+		key  string
+		size int
+	}
+	total, all := 2, make([]sized, 0, len(attrs))
+	for k, v := range attrs {
+		b, _ := json.Marshal(v)
+		n := len(k) + len(b) + 4
+		all = append(all, sized{k, n})
+		total += n
+	}
+	if total <= limit {
+		return attrs, nil
+	}
+	sort.Slice(all, func(i, j int) bool {
+		return all[i].size > all[j].size || all[i].size == all[j].size && all[i].key < all[j].key
+	})
+	out := make(map[string]any, len(attrs))
+	for k, v := range attrs {
+		out[k] = v
+	}
+	var omitted []string
+	for _, s := range all {
+		if total <= limit {
+			break
+		}
+		delete(out, s.key)
+		omitted = append(omitted, s.key)
+		total -= s.size
+	}
+	sort.Strings(omitted)
+	return out, omitted
+}
+
+// --- countries ---
+
+func (x *data) listCountries() Tool {
+	return Tool{
+		Name:        "list_countries",
+		Description: "Countries with active events: how many, and the most severe level, busiest first.",
+		Kind:        KindData,
+		Input:       llm.Object(),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Countries == nil {
+				return nil, errUnavailable
+			}
+			if err := decode(input, &struct{}{}); err != nil {
+				return nil, err
+			}
+			list, err := x.d.Countries.List(ctx)
+			if err != nil {
+				return nil, err
+			}
+			type country struct {
+				ISO2        string     `json:"iso2"`
+				Name        string     `json:"name"`
+				Active      int        `json:"activeEvents"`
+				MaxSeverity string     `json:"maxSeverity"`
+				BBox        [4]float64 `json:"bbox"`
+			}
+			var out []country
+			for _, c := range list {
+				if c.ActiveEvents > 0 {
+					out = append(out, country{c.ISO2, c.Name, c.ActiveEvents, c.MaxSeverity, c.BBox})
+				}
+			}
+			sort.SliceStable(out, func(i, j int) bool { return out[i].Active > out[j].Active })
+			return fit(out, func(items []country, cut bool) any {
+				return struct {
+					Countries []country `json:"countries"`
+					Truncated bool      `json:"truncated,omitempty"`
+				}{items, cut}
+			}), nil
+		},
+	}
+}
+
+func (x *data) countrySummary() Tool {
+	return Tool{
+		Name: "country_summary",
+		Description: "One country: counts by severity, whether official warnings cover it, its most severe active events " +
+			"and what changed in the last 24 hours.",
+		Kind:  KindData,
+		Input: llm.Object(llm.Field("iso2", llm.String("ISO 3166-1 alpha-2 code."))),
+		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
+			if x.d.Countries == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				ISO2 string `json:"iso2"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			iso2, err := params.Country(url.Values{"country": {in.ISO2}})
+			if err != nil {
+				return nil, err
+			}
+			if iso2 == "" {
+				return nil, inputErr("iso2 is required")
+			}
+			s, err := x.d.Countries.Summary(ctx, iso2, x.d.Now().Add(-24*time.Hour))
+			if errors.Is(err, domain.ErrNotFound) {
+				return nil, inputErr("unknown country %s", iso2)
+			}
+			if err != nil {
+				return nil, err
+			}
+			evs := make([]event, 0, len(s.Events))
+			var srcIDs []string
+			for i := range s.Events {
+				evs = append(evs, fromRecord(&s.Events[i]))
+				srcIDs = append(srcIDs, s.Events[i].SourceID)
+			}
+			type count struct {
+				Type     string `json:"type"`
+				Severity string `json:"severity"`
+				Count    int    `json:"count"`
+			}
+			counts := make([]count, 0, len(s.Counts))
+			for _, c := range s.Counts {
+				counts = append(counts, count{string(c.Type), c.Severity, c.Count})
+			}
+			type coverage struct {
+				OfficialWarnings bool     `json:"officialWarnings"`
+				Sources          []string `json:"sources"`
+			}
+			cov := coverage{s.Coverage.OfficialWarnings, s.Coverage.Sources}
+			res := fit(evs, func(items []event, cut bool) any {
+				return struct {
+					Country       string   `json:"country"`
+					Name          string   `json:"name"`
+					Counts        []count  `json:"activeCounts"`
+					Coverage      coverage `json:"coverage"`
+					Events        []event  `json:"events"`
+					RecentChanges int      `json:"changesLast24h"`
+					Truncated     bool     `json:"truncated,omitempty"`
+					Credits       []credit `json:"credits,omitempty"`
+				}{s.Country.ISO2, s.Country.Name, counts, cov, items, len(s.RecentChanges), cut, x.credits(ctx, srcIDs...)}
+			})
+			for i := range evs {
+				t.cite(evs[i].ID)
+			}
+			return res, nil
+		},
+	}
+}
+
+// --- what_changed ---
+
+type changesInput struct {
+	Since      *string  `json:"since"`
+	Types      []string `json:"types"`
+	Categories []string `json:"categories"`
+	Severities []string `json:"severities"`
+	Country    *string  `json:"country"`
+	Limit      *int     `json:"limit"`
+}
+
+func (x *data) whatChanged() Tool {
+	return Tool{
+		Name: "what_changed",
+		Description: "What changed recently: new, escalated, downgraded and ended events, counted and listed most severe first. " +
+			"Default window 24 hours, at most 7 days. Conflicts and volcanic ash only when named.",
+		Kind: KindData,
+		Input: llm.Object(
+			llm.Field("since", llm.Optional(llm.String("RFC 3339, within the last 7 days; default 24 hours ago."))),
+			llm.Field("types", llm.Optional(llm.Array("Event types.", llm.String("", allTypes()...)))),
+			llm.Field("categories", llm.Optional(llm.Array("Categories.", llm.String("", categoryNames()...)))),
+			llm.Field("severities", llm.Optional(llm.Array("Severity now.", llm.String("", severityNames...)))),
+			llm.Field("country", llm.Optional(llm.String("ISO 3166-1 alpha-2."))),
+			llm.Field("limit", llm.Optional(llm.Integer("Changes listed, 1 to 50; default 30. Counts are never cut."))),
+		),
+		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
+			if x.d.Changes == nil {
+				return nil, errUnavailable
+			}
+			var in changesInput
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			v := url.Values{}
+			setStr(v, "since", in.Since)
+			setList(v, "type", in.Types)
+			setList(v, "category", in.Categories)
+			setList(v, "severity", in.Severities)
+			setStr(v, "country", in.Country)
+			limit := defaultChanges
+			if in.Limit != nil {
+				if *in.Limit < 1 || *in.Limit > maxEvents {
+					return nil, inputErr("limit must be from 1 to %d", maxEvents)
+				}
+				limit = *in.Limit
+			}
+			now := x.d.Now().UTC()
+			q, _, err := changes.ParseQuery(v, now)
+			if err != nil {
+				return nil, err
+			}
+			rows, err := x.d.Changes.List(ctx, q)
+			if err != nil {
+				return nil, err
+			}
+			for {
+				a := changes.Summarize(rows, q.Since, now, limit)
+				b, err := json.Marshal(a)
+				if err != nil {
+					return nil, err
+				}
+				if len(b) <= MaxResultBytes || limit <= 1 {
+					for i := range a.Changes {
+						t.cite(a.Changes[i].EventID)
+					}
+					return a, nil
+				}
+				limit /= 2
+			}
+		},
+	}
+}
+
+// --- heat_detections ---
+
+func (x *data) heatDetections() Tool {
+	return Tool{
+		Name: "heat_detections",
+		Description: "Satellite heat detections (NASA FIRMS, VIIRS) in an area: hot spots seen from orbit. " +
+			"Always call them satellite heat detections, never fires: many are not fires. Default the last 24 hours, at most 48. " +
+			"Returns up to 200 of the newest, strongest first; more means there were others.",
+		Kind: KindData,
+		Input: llm.Object(
+			llm.Field("bbox", bboxSchema),
+			llm.Field("hours", llm.Optional(llm.Integer("1 to 48; default 24."))),
+		),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Fires == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				BBox  []float64 `json:"bbox"`
+				Hours *int      `json:"hours"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			bb, err := parseBBox(in.BBox)
+			if err != nil {
+				return nil, err
+			}
+			hours := 24
+			if in.Hours != nil {
+				if *in.Hours < 1 || *in.Hours > 48 {
+					return nil, inputErr("hours must be from 1 to 48")
+				}
+				hours = *in.Hours
+			}
+			q := domain.FireQuery{BBox: bb, Since: x.d.Now().Add(-time.Duration(hours) * time.Hour)}
+			pts, more, err := x.d.Fires.Points(ctx, q, maxDetections)
+			if err != nil {
+				return nil, err
+			}
+			type detection struct {
+				Lon        float64   `json:"lon"`
+				Lat        float64   `json:"lat"`
+				At         time.Time `json:"at"`
+				FRP        *float32  `json:"frpMW,omitempty"`
+				Confidence string    `json:"confidence,omitempty"`
+				ISO2       string    `json:"country,omitempty"`
+			}
+			// The strongest first: fire radiative power, when known.
+			sort.SliceStable(pts, func(i, j int) bool { return frp(pts[i].FRP) > frp(pts[j].FRP) })
+			out := make([]detection, 0, len(pts))
+			for _, p := range pts {
+				out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
+			}
+			return fit(out, func(items []detection, cut bool) any {
+				return struct {
+					Count      int         `json:"count"`
+					More       bool        `json:"more"`
+					Detections []detection `json:"detections"`
+					Truncated  bool        `json:"truncated,omitempty"`
+					Credits    []credit    `json:"credits,omitempty"`
+				}{len(pts), more, items, cut, x.credits(ctx, "firms")}
+			}), nil
+		},
+	}
+}
+
+func frp(f *float32) float32 {
+	if f == nil {
+		return -1
+	}
+	return *f
+}
+
+func parseBBox(b []float64) (*domain.BBox, error) {
+	s, err := bboxValue(b)
+	if err != nil {
+		return nil, err
+	}
+	return params.BBox(url.Values{"bbox": {s}})
+}
+
+// --- aircraft_in_view ---
+
+func (x *data) aircraftInView() Tool {
+	return Tool{
+		Name: "aircraft_in_view",
+		Description: "Live aircraft positions (ADS-B, adsb.lol) in a small area, for questions about flights near a place or hazard. " +
+			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history.",
+		Kind:  KindData,
+		Input: llm.Object(llm.Field("bbox", bboxSchema)),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Aircraft == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				BBox []float64 `json:"bbox"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			bb, err := parseBBox(in.BBox)
+			if err != nil {
+				return nil, err
+			}
+			res, err := x.d.Aircraft.InBox(ctx, *bb)
+			if errors.Is(err, aircraft.ErrTooLarge) {
+				return nil, inputErr("the area is too large for live flights; use a box of a few degrees")
+			}
+			if err != nil {
+				return nil, err
+			}
+			type plane struct {
+				Hex       string   `json:"hex"`
+				Callsign  string   `json:"callsign,omitempty"`
+				Type      string   `json:"type,omitempty"`
+				Lon       float64  `json:"lon"`
+				Lat       float64  `json:"lat"`
+				AltFt     *int     `json:"altitudeFt,omitempty"`
+				OnGround  bool     `json:"onGround,omitempty"`
+				SpeedKt   *float64 `json:"groundSpeedKt,omitempty"`
+				Emergency string   `json:"emergency,omitempty"`
+				Military  bool     `json:"military,omitempty"`
+			}
+			out := make([]plane, 0, min(len(res.Aircraft), maxAircraft))
+			for i := range res.Aircraft {
+				if len(out) == maxAircraft {
+					break
+				}
+				a := &res.Aircraft[i]
+				out = append(out, plane{a.Hex, a.Callsign, a.TypeCode, a.Lon, a.Lat, a.AltitudeFt, a.OnGround, a.GroundSpeedKt, a.Emergency, a.Military})
+			}
+			return fit(out, func(items []plane, cut bool) any {
+				return struct {
+					Count       int       `json:"count"`
+					Aircraft    []plane   `json:"aircraft"`
+					DataAt      time.Time `json:"dataAt"`
+					Complete    bool      `json:"complete"`
+					Truncated   bool      `json:"truncated,omitempty"`
+					Attribution string    `json:"attribution"`
+				}{len(res.Aircraft), items, res.DataAt, res.Complete, cut || len(res.Aircraft) > len(items), adsblol.Attribution}
+			}), nil
+		},
+	}
+}
+
+// --- military_bases, historic_sites ---
+
+type place struct {
+	ID          string  `json:"wikidata"`
+	Name        string  `json:"name"`
+	Kind        string  `json:"kind"`
+	Class       string  `json:"class,omitempty"`
+	Description string  `json:"description,omitempty"`
+	Operator    string  `json:"operator,omitempty"`
+	Lon         float64 `json:"lon"`
+	Lat         float64 `json:"lat"`
+	Country     string  `json:"country,omitempty"`
+	Heritage    bool    `json:"worldHeritage,omitempty"`
+}
+
+func (x *data) militaryBases() Tool {
+	return Tool{
+		Name:        "military_bases",
+		Description: "Military installations listed on Wikidata in an area (listed, not necessarily active).",
+		Kind:        KindData,
+		Input:       llm.Object(llm.Field("bbox", bboxSchema)),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Bases == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				BBox []float64 `json:"bbox"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			bb, err := parseBBox(in.BBox)
+			if err != nil {
+				return nil, err
+			}
+			rows, err := x.d.Bases.InBox(ctx, bb)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]place, 0, min(len(rows), maxPlaces))
+			for i := range rows {
+				if len(out) == maxPlaces {
+					break
+				}
+				b := &rows[i]
+				out = append(out, place{ID: b.QID, Name: b.Name, Kind: string(b.Kind), Class: b.Class, Description: clip(b.Description, 120), Operator: b.Operator, Lon: b.Lon, Lat: b.Lat, Country: b.ISO2})
+			}
+			return placesResult(out, len(rows), "Wikidata (CC0)"), nil
+		},
+	}
+}
+
+func (x *data) historicSites() Tool {
+	return Tool{
+		Name:        "historic_sites",
+		Description: "Historic sites listed on Wikidata in an area: military heritage, castles, memorials and landmarks, most notable first.",
+		Kind:        KindData,
+		Input: llm.Object(
+			llm.Field("bbox", bboxSchema),
+			llm.Field("kinds", llm.Optional(llm.Array("Kinds to include.", llm.String("", "military", "castle", "memorial", "general")))),
+			llm.Field("worldHeritage", llm.Optional(llm.Boolean("Only UNESCO World Heritage Sites."))),
+		),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Historic == nil {
+				return nil, errUnavailable
+			}
+			var in struct {
+				BBox          []float64 `json:"bbox"`
+				Kinds         []string  `json:"kinds"`
+				WorldHeritage *bool     `json:"worldHeritage"`
+			}
+			if err := decode(input, &in); err != nil {
+				return nil, err
+			}
+			bb, err := parseBBox(in.BBox)
+			if err != nil {
+				return nil, err
+			}
+			q := domain.HistoricQuery{BBox: bb, WorldHeritage: in.WorldHeritage != nil && *in.WorldHeritage}
+			for _, k := range in.Kinds {
+				hk, ok := domain.ParseHistoricKind(k)
+				if !ok {
+					return nil, inputErr("unknown kind %q", k)
+				}
+				q.Kinds = append(q.Kinds, hk)
+			}
+			rows, more, err := x.d.Historic.Points(ctx, q, maxPlaces)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]place, 0, len(rows))
+			for i := range rows {
+				h := &rows[i]
+				out = append(out, place{ID: h.QID, Name: h.Name, Kind: string(h.Kind), Class: h.Class, Description: clip(h.Description, 120), Lon: h.Lon, Lat: h.Lat, Country: h.ISO2, Heritage: h.WorldHeritage})
+			}
+			n := len(rows)
+			if more {
+				n++ // "at least"
+			}
+			return placesResult(out, n, "Wikidata (CC0)"), nil
+		},
+	}
+}
+
+func placesResult(items []place, total int, attribution string) any {
+	return fit(items, func(items []place, cut bool) any {
+		return struct {
+			Places      []place `json:"places"`
+			More        bool    `json:"more"`
+			Truncated   bool    `json:"truncated,omitempty"`
+			Attribution string  `json:"attribution"`
+		}{items, total > len(items), cut, attribution}
+	})
+}
+
+// --- data_sources ---
+
+func (x *data) dataSources() Tool {
+	return Tool{
+		Name: "data_sources",
+		Description: "Shield's data sources: what each covers, whether it issues official warnings, how often it updates, " +
+			"when it was last read successfully, and its license and required credit.",
+		Kind:  KindData,
+		Input: llm.Object(),
+		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
+			if x.d.Sources == nil {
+				return nil, errUnavailable
+			}
+			if err := decode(input, &struct{}{}); err != nil {
+				return nil, err
+			}
+			list, _ := x.sources(ctx)
+			if list == nil {
+				return nil, errUnavailable
+			}
+			type src struct {
+				ID          string     `json:"id"`
+				Name        string     `json:"name"`
+				Coverage    []string   `json:"coverage,omitempty"`
+				Official    bool       `json:"officialWarnings,omitempty"`
+				Cadence     string     `json:"cadence,omitempty"`
+				LastSuccess *time.Time `json:"lastSuccessAt,omitempty"`
+				Failing     bool       `json:"failing,omitempty"`
+				License     string     `json:"license,omitempty"`
+				Attribution string     `json:"attribution,omitempty"`
+			}
+			out := make([]src, 0, len(list))
+			for i := range list {
+				s := &list[i]
+				if !s.Enabled {
+					continue
+				}
+				failing := s.LastErrorAt != nil && (s.LastSuccessAt == nil || s.LastErrorAt.After(*s.LastSuccessAt))
+				out = append(out, src{s.ID, s.Name, s.Coverage, s.OfficialWarnings, s.Cadence, s.LastSuccessAt, failing, s.License, s.Attribution})
+			}
+			return fit(out, func(items []src, cut bool) any {
+				return struct {
+					Sources   []src `json:"sources"`
+					Truncated bool  `json:"truncated,omitempty"`
+				}{items, cut}
+			}), nil
+		},
+	}
+}
