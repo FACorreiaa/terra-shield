@@ -5,6 +5,7 @@ package features
 import (
 	"log/slog"
 
+	"shield/internal/features/agent"
 	"shield/internal/features/aircraft"
 	"shield/internal/features/bases"
 	"shield/internal/features/changes"
@@ -31,7 +32,10 @@ type Deps struct {
 	Aircraft  aircraft.Finder
 	Bases     bases.Repository
 	Historic  historic.Repository
-	Logger    *slog.Logger
+	// Agent is Ask (ADR 39); nil answers 503.
+	Agent       agent.Service
+	AgentLimits agent.Limits
+	Logger      *slog.Logger
 }
 
 // All returns every feature.
@@ -47,5 +51,6 @@ func All(d Deps) []server.Feature {
 		aircraft.New(d.Aircraft),
 		bases.New(d.Bases),
 		historic.New(d.Historic),
+		agent.New(d.Agent, d.AgentLimits, d.Logger),
 	}
 }

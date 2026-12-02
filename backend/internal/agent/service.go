@@ -118,7 +118,9 @@ func New(providers []llm.Provider, reg *tools.Registry, store Store, cfg Config,
 		s.def = s.order[0]
 	}
 	if _, ok := s.providers[s.def]; !ok && len(s.order) > 0 {
-		return nil, fmt.Errorf("agent: default provider %q is not enabled", s.def)
+		// The default has no key: the first enabled one answers instead.
+		s.log.Warn("agent: default provider not enabled", "default", s.def, "using", s.order[0])
+		s.def = s.order[0]
 	}
 	if s.cfg.MaxSteps <= 0 {
 		s.cfg.MaxSteps = defaultMaxSteps

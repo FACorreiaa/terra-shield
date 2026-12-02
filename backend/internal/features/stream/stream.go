@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -135,14 +134,8 @@ func (f *Feature) stream(c *echo.Context) error {
 	}
 	defer sub.Close()
 
-	h := c.Response().Header()
-	h.Set("Content-Type", "text/event-stream")
-	h.Set("Cache-Control", "no-cache")
-	h.Set("X-Accel-Buffering", "no") // no proxy buffering
-	c.Response().WriteHeader(http.StatusOK)
-
 	ctx := c.Request().Context()
-	w := &writer{w: c.Response(), rc: http.NewResponseController(c.Response())}
+	w := &writer{httpx.StartSSE(c.Response(), writeTimeout)}
 	if err := f.open(ctx, w, sub, &filter, lastID); err != nil {
 		f.logEnd(ctx, err)
 		return nil // headers are sent; nothing left to report to the client
@@ -153,14 +146,14 @@ func (f *Feature) stream(c *echo.Context) error {
 
 // open sends the reconnect delay, the catch-up or a reset, then `ready`.
 func (f *Feature) open(ctx context.Context, w *writer, sub *realtime.Subscription, filter *realtime.Filter, lastID *int64) error {
-	if err := w.send(fmt.Sprintf("retry: %d\n\n", retryMillis)); err != nil {
+	if err := w.Send(fmt.Sprintf("retry: %d\n\n", retryMillis)); err != nil {
 		return err
 	}
 	if lastID != nil {
 		switch {
 		case *lastID > sub.Start:
 			// A cursor from the future: the database was reset.
-			if err := w.message("reset", sub.Start, []byte("{}")); err != nil {
+			if err := w.Message("reset", sub.Start, []byte("{}")); err != nil {
 				return err
 			}
 		case *lastID < sub.Start:
@@ -169,7 +162,7 @@ func (f *Feature) open(ctx context.Context, w *writer, sub *realtime.Subscriptio
 				return err
 			}
 			if !complete {
-				if err := w.message("reset", sub.Start, []byte("{}")); err != nil {
+				if err := w.Message("reset", sub.Start, []byte("{}")); err != nil {
 					return err
 				}
 				break
@@ -184,7 +177,7 @@ func (f *Feature) open(ctx context.Context, w *writer, sub *realtime.Subscriptio
 			}
 		}
 	}
-	return w.message("ready", sub.Start, []byte("{}"))
+	return w.Message("ready", sub.Start, []byte("{}"))
 }
 
 // live relays the subscription until the client leaves, the hub closes,
@@ -235,7 +228,7 @@ func (f *Feature) live(ctx context.Context, w *writer, sub *realtime.Subscriptio
 			if seq, idle := sub.Idle(); idle && seq > cursor {
 				cursor = seq
 			}
-			if err := w.send("id: " + strconv.FormatInt(cursor, 10) + "\n\n"); err != nil {
+			if err := w.Send("id: " + strconv.FormatInt(cursor, 10) + "\n\n"); err != nil {
 				return err
 			}
 		}
@@ -250,25 +243,8 @@ func (f *Feature) logEnd(ctx context.Context, err error) {
 	}
 }
 
-// writer frames SSE messages and flushes each, with a write deadline.
-type writer struct {
-	w  io.Writer
-	rc *http.ResponseController
-}
-
-func (w *writer) send(s string) error {
-	// Not every ResponseWriter supports deadlines (tests); a missing one
-	// only loses the slow-client guard.
-	_ = w.rc.SetWriteDeadline(time.Now().Add(writeTimeout))
-	if _, err := io.WriteString(w.w, s); err != nil {
-		return err
-	}
-	return w.rc.Flush()
-}
-
-func (w *writer) message(event string, id int64, data []byte) error {
-	return w.send("id: " + strconv.FormatInt(id, 10) + "\nevent: " + event + "\ndata: " + string(data) + "\n\n")
-}
+// writer adds the stream's own change event to the SSE writer.
+type writer struct{ *httpx.SSE }
 
 func (w *writer) change(c *domain.StreamChange) error {
 	var (
@@ -285,5 +261,5 @@ func (w *writer) change(c *domain.StreamChange) error {
 	if err != nil {
 		return err
 	}
-	return w.message("event."+string(c.Op), c.Seq, data)
+	return w.Message("event."+string(c.Op), c.Seq, data)
 }

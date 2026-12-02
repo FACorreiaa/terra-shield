@@ -10,9 +10,9 @@ info:
 
     Limits on every /v1 operation: 20 requests per second per client IP,
     with bursts of 40 (429 with `Retry-After` beyond that); 10 s per request,
-    except `/v1/stream` (503 when exceeded); at most 8 open streams per IP.
-    Responses over 1 KB are gzip-compressed when the client accepts it,
-    except the stream.
+    except `/v1/stream` and `/v1/agent/messages` (503 when exceeded); at
+    most 8 open streams per IP. Responses over 1 KB are gzip-compressed when
+    the client accepts it, except those two streams.
 servers:
   - url: http://localhost:8080
 # Public and read-only in the MVP: no accounts (auth is Phase 3).
@@ -497,6 +497,82 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
+  /v1/agent:
+    get:
+      operationId: getAgent
+      tags: [agent]
+      summary: Ask, the agent (ADR 39) - the providers that are on, the limits and the disclaimer.
+      description: >
+        A 503 means Ask is off: no provider is configured (code `agent_off`),
+        or the day's budget is spent (code `agent_resting`, until 00:00 UTC).
+        Clients hide or disable Ask then. docs/agent.md is the full contract.
+      responses:
+        "200":
+          description: Ask is on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentInfo" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503":
+          description: Ask is off (`agent_off`) or resting (`agent_resting`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/agent/messages:
+    post:
+      operationId: askAgent
+      tags: [agent]
+      summary: One Ask turn, answered as Server-Sent Events.
+      description: >
+        The answer streams as named events, each with one JSON `data` line:
+        `conversation` (AgentConversationEvent; again after a failover),
+        `text` (AgentTextEvent), `tool` (AgentToolEvent), `action`
+        (AgentAction: the client applies it), `notice` (AgentNoticeEvent),
+        `reset` (`{}`: discard the partial answer), then `done`
+        (AgentDoneEvent) or `error` (AgentErrorEvent), which end the turn. A
+        comment line every 15 s is the heartbeat. Closing the request stops
+        the turn; a turn that does not finish is not kept, so the next
+        message continues from the last answer. Each client IP runs one turn
+        at a time (429 `turn_running`) and about 20 an hour and 60 a day
+        (429 `turn_limit`). A turn lasts at most 90 s.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentMessage" }
+      responses:
+        "200":
+          description: The turn's events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: A turn is still running on this conversation (code `conversation_busy`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503":
+          description: Ask is off (`agent_off`) or resting (`agent_resting`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/agent/conversations/{id}:
+    delete:
+      operationId: deleteAgentConversation
+      tags: [agent]
+      summary: Clears a conversation now, instead of 24 hours after its last turn.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: "Gone, or never existed." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
 components:
   parameters:
     Category:
@@ -563,6 +639,98 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AgentProvider:
+      type: object
+      required: [id, model, label]
+      properties:
+        id: { type: string, description: "Stable key to send as `provider`: anthropic, gemini or openai." }
+        model: { type: string }
+        label: { type: string }
+    AgentLimits:
+      type: object
+      required: [messageChars, turnsPerHour, turnsPerDay, maxSteps, turnSeconds, retentionHours]
+      properties:
+        messageChars: { type: integer }
+        turnsPerHour: { type: integer }
+        turnsPerDay: { type: integer }
+        maxSteps: { type: integer }
+        turnSeconds: { type: integer }
+        retentionHours: { type: integer }
+    AgentInfo:
+      type: object
+      required: [providers, defaultProvider, limits, disclaimer]
+      properties:
+        providers: { type: array, items: { $ref: "#/components/schemas/AgentProvider" }, description: In failover order. }
+        defaultProvider: { type: string }
+        limits: { $ref: "#/components/schemas/AgentLimits" }
+        disclaimer: { type: string, description: Shown next to every answer. }
+    AgentMessage:
+      type: object
+      required: [message]
+      additionalProperties: false
+      properties:
+        conversationId: { type: [string, "null"], format: uuid, description: Omit to start a new conversation. A conversation keeps the provider of its first turn. }
+        provider: { type: [string, "null"], description: "Omit for the server's default." }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+        context:
+          type: [object, "null"]
+          description: >
+            The app's state, sent with every message (docs/agent.md): bbox,
+            zoom, projection, filters, layers, selection, page, saved regions
+            as name and bbox only, and location only after Locate. At most 16 KB.
+          additionalProperties: true
+        capabilities:
+          type: array
+          maxItems: 32
+          description: The actions this client applies, e.g. `map.fit` or `layer.set:flights`; unknown ones are ignored.
+          items: { type: string }
+    AgentConversationEvent:
+      type: object
+      required: [id, provider, model]
+      properties:
+        id: { type: string, format: uuid }
+        provider: { type: string }
+        model: { type: string }
+    AgentTextEvent:
+      type: object
+      required: [delta]
+      properties:
+        delta: { type: string }
+    AgentToolEvent:
+      type: object
+      required: [name, status]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [started, done, error] }
+    AgentAction:
+      type: object
+      required: [type]
+      additionalProperties: true
+      description: >
+        A client action (docs/agent.md "Client actions"): map.fit {bbox},
+        map.flyTo {lon, lat, zoom}, filters.set {types, minimumSeverity,
+        kinds, window, includeResolved}, layer.set {layer, on}, event.open
+        {id}, country.open {iso2}, events.highlight {ids}. Ignore unknown types.
+      properties:
+        type: { type: string }
+    AgentNoticeEvent:
+      type: object
+      required: [kind, provider]
+      properties:
+        kind: { type: string, enum: [failover] }
+        provider: { type: string, description: The provider answering now. }
+    AgentDoneEvent:
+      type: object
+      required: [citations, provider]
+      properties:
+        citations: { type: array, items: { type: string, format: uuid }, description: The events the answer is about; each opens the event. }
+        provider: { type: string }
+    AgentErrorEvent:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [unavailable, steps, timeout, internal] }
+        message: { type: string, description: Shown as the answer. }
     Error:
       type: object
       required: [error, code, reason]

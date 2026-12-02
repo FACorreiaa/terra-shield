@@ -38,13 +38,19 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 		return fmt.Errorf("register flights source: %w", err)
 	}
 
+	ask, askLimits, err := c.newAgent(flights, nil, nil, logger)
+	if err != nil {
+		return err
+	}
+
 	health := server.NewHealth()
 	server.AddDatabaseCheck(health, c.pool, logger)
 	srv, err := server.New(
 		&server.Deps{Config: cfg, Logger: logger, Health: health},
 		features.All(features.Deps{
 			Countries: c.repos.Countries, Changes: c.repos.Changes, Events: c.repos.Events, Fires: c.repos.Fires, Sources: c.repos.Sources,
-			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic, Logger: logger,
+			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
+			Agent: ask, AgentLimits: askLimits, Logger: logger,
 		}),
 	)
 	if err != nil {
