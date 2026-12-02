@@ -6,7 +6,7 @@ import { CompactStatStrip } from "@/features/monitor/StatStrip.tsx";
 import { MapSearchBox } from "./MapSearchBox.tsx";
 import { useMapSearch } from "./mapSearchContext.ts";
 import { RestingDetent } from "./sheetDetents.ts";
-import { SavedButton, SheetPageTitle, SourcesButton } from "./SourcesSheetParts.tsx";
+import { AlertsButton, SavedButton, SheetPageTitle, SourcesButton } from "./SourcesSheetParts.tsx";
 import { useCells } from "./useCells.ts";
 import type { Page } from "./usePage.ts";
 import { usePage } from "./usePage.ts";
@@ -42,10 +42,11 @@ function SheetHeader(): ReactElement {
           <div className="min-w-0 flex-1">
             <MapSearchBox cancel />
           </div>
-          {/* Saved and Sources open from the sheet's header (DESIGN.md §10 shells); the results need the room. */}
+          {/* Saved, Alerts and Sources open from the sheet's header (DESIGN.md §10 shells); the results need the room. */}
           {active ? undefined : (
             <>
               <SavedButton />
+              <AlertsButton />
               <SourcesButton />
             </>
           )}

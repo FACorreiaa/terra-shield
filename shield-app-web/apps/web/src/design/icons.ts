@@ -2,6 +2,7 @@ import type { LucideIcon, LucideProps } from "lucide-react";
 import {
   Activity,
   BadgeCheck,
+  Bell,
   Circle,
   CircleCheck,
   Clock,
@@ -12,6 +13,7 @@ import {
   Diamond,
   Eye,
   Flame,
+  Moon,
   Mountain,
   OctagonAlert,
   Snowflake,
@@ -33,6 +35,7 @@ import { createElement } from "react";
 const icons: Readonly<Record<string, LucideIcon>> = {
   activity: Activity,
   "badge-check": BadgeCheck,
+  bell: Bell,
   circle: Circle,
   "circle-check": CircleCheck,
   clock: Clock,
@@ -43,6 +46,7 @@ const icons: Readonly<Record<string, LucideIcon>> = {
   diamond: Diamond,
   eye: Eye,
   flame: Flame,
+  moon: Moon,
   mountain: Mountain,
   "octagon-alert": OctagonAlert,
   snowflake: Snowflake,

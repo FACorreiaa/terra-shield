@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
 
+import { NotificationStatus } from "@/features/alerts/NotificationStatus.tsx";
 import { ProjectionChoice } from "@/features/map/LayersMenu.tsx";
 import { setProjection, useMapPrefs } from "@/features/map/mapPrefs.ts";
 
@@ -56,7 +57,7 @@ function MapCredits(): ReactElement {
  * Settings (`/settings`, `,`; plan W9): the map's projection, what this browser keeps and how to
  * clear it, and the about block with the build and the credits. The disclaimer is the shell's: the
  * phone sheet's footer, the desktop strip under the map. The layer switches stay on the
- * map's controls. Notifications join with alerts.
+ * map's controls. Notifications say where the browser stands; each region switches its own.
  */
 function SettingsView(): ReactElement {
   const { projection } = useMapPrefs();
@@ -65,10 +66,13 @@ function SettingsView(): ReactElement {
       <Group title="Map">
         <ProjectionChoice projection={projection} onProjectionChange={setProjection} legend="Projection" />
       </Group>
+      <Group title="Notifications">
+        <NotificationStatus />
+      </Group>
       <Group title="On this device">
         <p className="text-meta text-muted">
-          Your saved regions, filters, the heat and conflict layers and the map projection are kept in this browser
-          only, and nowhere else.
+          Your saved regions and their alerts, filters, the heat and conflict layers and the map projection are kept in
+          this browser only, and nowhere else.
         </p>
         <ClearLocalData />
       </Group>
