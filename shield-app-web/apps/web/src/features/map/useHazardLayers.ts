@@ -58,7 +58,8 @@ function useMarkerInput(map: MapLibreMap | undefined, onSelect: (id: string) => 
     const canvas = map.getCanvas();
     const click = map.on("click", EVENTS_LAYER, (event) => {
       const id: unknown = event.features?.[0]?.properties["id"];
-      if (typeof id === "string") {
+      // A region being drawn takes the map's taps (`data-drawing`, RegionOnMap).
+      if (typeof id === "string" && !Object.hasOwn(map.getContainer().dataset, "drawing")) {
         selected(id);
       }
     });

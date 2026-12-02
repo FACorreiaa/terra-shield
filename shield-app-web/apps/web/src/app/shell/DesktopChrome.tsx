@@ -5,7 +5,7 @@ import { useLayoutEffect } from "react";
 import { keepSelection } from "@/lib/keepSelection.ts";
 
 import type { Insets } from "./insets.ts";
-import { INSPECTOR_WIDTH, MAP_GAP, SIDEBAR_WIDTH_CLASS } from "./insets.ts";
+import { MAP_CONTROLS, INSPECTOR_WIDTH, MAP_GAP, SIDEBAR_WIDTH_CLASS } from "./insets.ts";
 import { MonitorHud } from "./MonitorHud.tsx";
 import { LISTED_SECTIONS } from "./sections.ts";
 import { SelectedDetail } from "./SelectedDetail.tsx";
@@ -59,7 +59,13 @@ function Inspector(): ReactElement {
  */
 function DesktopChrome({ children, inspectorOpen, onInsets }: DesktopChromeProps): ReactElement {
   useLayoutEffect(() => {
-    onInsets({ top: 0, right: inspectorOpen ? INSPECTOR_WIDTH + 2 * MAP_GAP : 0, bottom: 0, left: 0 });
+    onInsets({
+      top: 0,
+      right: inspectorOpen ? INSPECTOR_WIDTH + 2 * MAP_GAP : 0,
+      bottom: 0,
+      left: 0,
+      controls: MAP_CONTROLS,
+    });
   }, [inspectorOpen, onInsets]);
 
   return (

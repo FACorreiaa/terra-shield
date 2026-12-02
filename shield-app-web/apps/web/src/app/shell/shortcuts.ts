@@ -37,6 +37,7 @@ interface KeyPress {
 const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "1", does: "Monitor" },
   { keys: "2", does: "Countries" },
+  { keys: "3", does: "Saved regions" },
   { keys: "5", does: "Sources" },
   { keys: "/", does: "Search countries and events in view" },
   { keys: "↑ ↓", does: "Previous or next event in the list" },

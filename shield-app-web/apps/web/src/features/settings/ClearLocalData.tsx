@@ -5,6 +5,7 @@ import type { SavedFilters } from "@/domain/filterStore.ts";
 import { savedFilters, useSavedFilters } from "@/features/filters/filterPrefs.ts";
 import type { MapPrefs } from "@/features/map/mapPrefs.ts";
 import { mapPrefs, useMapPrefs } from "@/features/map/mapPrefs.ts";
+import { useRegions } from "@/features/regions/regionStore.ts";
 
 import { clearLocalData } from "./localData.ts";
 
@@ -21,9 +22,10 @@ const BUTTON =
 function useClearedLine(cleared: Cleared | undefined): string {
   const filters = useSavedFilters();
   const map = useMapPrefs();
-  const still = cleared !== undefined && cleared.filters === filters && cleared.map === map;
+  const regions = useRegions();
+  const still = cleared !== undefined && cleared.filters === filters && cleared.map === map && regions.length === 0;
   return still
-    ? "Cleared. Filters, the heat and conflict layers and the map projection are back to their defaults."
+    ? "Cleared. Saved regions are gone; filters, the heat and conflict layers and the map projection are back to their defaults."
     : "";
 }
 
@@ -56,8 +58,8 @@ function ClearLocalData(): ReactElement {
       {asking ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 text-body text-ink">
-            Clear your filters, the heat and conflict layers and the map projection in this browser? This can’t be
-            undone.
+            Clear your saved regions, filters, the heat and conflict layers and the map projection in this browser? This
+            can’t be undone.
           </legend>
           <div className="flex gap-2">
             <button type="button" onClick={clear} className={`${BUTTON} bg-danger text-on-accent`}>

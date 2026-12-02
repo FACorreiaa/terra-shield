@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useState } from "react";
 
 import { BottomSheet } from "./BottomSheet.tsx";
 import type { Insets } from "./insets.ts";
-import { PHONE_TOP_INSET } from "./insets.ts";
+import { MAP_CONTROLS, PHONE_TOP_INSET } from "./insets.ts";
 import { useLiveMap } from "./liveMapContext.ts";
 import { PhoneTopStack } from "./PhoneParts.tsx";
 import { SheetBody } from "./SheetBody.tsx";
@@ -43,12 +43,18 @@ function MobileChrome({ children, onInsets }: MobileChromeProps): ReactElement {
 
   // The top inset holds from the start; the sheet's arrives once it has measured itself.
   useLayoutEffect(() => {
-    onInsets({ top: PHONE_TOP_INSET, right: 0, bottom: 0, left: 0 });
+    onInsets({ top: PHONE_TOP_INSET, right: 0, bottom: 0, left: 0, controls: MAP_CONTROLS });
   }, [onInsets]);
   const rest = useCallback(
     (height: number, heights: Heights) => {
       // Past medium the map is mostly covered; centring in the sliver left would fling it about.
-      onInsets({ top: PHONE_TOP_INSET, right: 0, bottom: Math.min(height, heights.medium), left: 0 });
+      onInsets({
+        top: PHONE_TOP_INSET,
+        right: 0,
+        bottom: Math.min(height, heights.medium),
+        left: 0,
+        controls: MAP_CONTROLS,
+      });
     },
     [onInsets],
   );

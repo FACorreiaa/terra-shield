@@ -18,6 +18,9 @@ import { Route as CIso2RouteImport } from './routes/c.$iso2'
 import { Route as EIdRouteImport } from './routes/e.$id'
 import { Route as AppCountriesIndexRouteImport } from './routes/_app.countries.index'
 import { Route as AppCountriesIso2RouteImport } from './routes/_app.countries.$iso2'
+import { Route as AppSavedIndexRouteImport } from './routes/_app.saved.index'
+import { Route as AppSavedRegionIdRouteImport } from './routes/_app.saved.$regionId'
+import { Route as AppSavedNewRouteImport } from './routes/_app.saved.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -63,6 +66,21 @@ const AppCountriesIso2Route = AppCountriesIso2RouteImport.update({
   path: '/countries/$iso2',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSavedIndexRoute = AppSavedIndexRouteImport.update({
+  id: '/saved/',
+  path: '/saved/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSavedRegionIdRoute = AppSavedRegionIdRouteImport.update({
+  id: '/saved/$regionId',
+  path: '/saved/$regionId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSavedNewRoute = AppSavedNewRouteImport.update({
+  id: '/saved/new',
+  path: '/saved/new',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -72,7 +90,10 @@ export interface FileRoutesByFullPath {
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
   '/countries/$iso2': typeof AppCountriesIso2Route
+  '/saved/$regionId': typeof AppSavedRegionIdRoute
+  '/saved/new': typeof AppSavedNewRoute
   '/countries/': typeof AppCountriesIndexRoute
+  '/saved/': typeof AppSavedIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -82,7 +103,10 @@ export interface FileRoutesByTo {
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
   '/countries/$iso2': typeof AppCountriesIso2Route
+  '/saved/$regionId': typeof AppSavedRegionIdRoute
+  '/saved/new': typeof AppSavedNewRoute
   '/countries': typeof AppCountriesIndexRoute
+  '/saved': typeof AppSavedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -94,7 +118,10 @@ export interface FileRoutesById {
   '/c/$iso2': typeof CIso2Route
   '/e/$id': typeof EIdRoute
   '/_app/countries/$iso2': typeof AppCountriesIso2Route
+  '/_app/saved/$regionId': typeof AppSavedRegionIdRoute
+  '/_app/saved/new': typeof AppSavedNewRoute
   '/_app/countries/': typeof AppCountriesIndexRoute
+  '/_app/saved/': typeof AppSavedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -106,7 +133,10 @@ export interface FileRouteTypes {
     | '/c/$iso2'
     | '/e/$id'
     | '/countries/$iso2'
+    | '/saved/$regionId'
+    | '/saved/new'
     | '/countries/'
+    | '/saved/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -116,7 +146,10 @@ export interface FileRouteTypes {
     | '/c/$iso2'
     | '/e/$id'
     | '/countries/$iso2'
+    | '/saved/$regionId'
+    | '/saved/new'
     | '/countries'
+    | '/saved'
   id:
     | '__root__'
     | '/'
@@ -127,7 +160,10 @@ export interface FileRouteTypes {
     | '/c/$iso2'
     | '/e/$id'
     | '/_app/countries/$iso2'
+    | '/_app/saved/$regionId'
+    | '/_app/saved/new'
     | '/_app/countries/'
+    | '/_app/saved/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -202,6 +238,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCountriesIso2RouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/saved/': {
+      id: '/_app/saved/'
+      path: '/saved'
+      fullPath: '/saved/'
+      preLoaderRoute: typeof AppSavedIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/saved/$regionId': {
+      id: '/_app/saved/$regionId'
+      path: '/saved/$regionId'
+      fullPath: '/saved/$regionId'
+      preLoaderRoute: typeof AppSavedRegionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/saved/new': {
+      id: '/_app/saved/new'
+      path: '/saved/new'
+      fullPath: '/saved/new'
+      preLoaderRoute: typeof AppSavedNewRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -210,7 +267,10 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppCountriesIso2Route: typeof AppCountriesIso2Route
+  AppSavedRegionIdRoute: typeof AppSavedRegionIdRoute
+  AppSavedNewRoute: typeof AppSavedNewRoute
   AppCountriesIndexRoute: typeof AppCountriesIndexRoute
+  AppSavedIndexRoute: typeof AppSavedIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -218,7 +278,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppCountriesIso2Route: AppCountriesIso2Route,
+  AppSavedRegionIdRoute: AppSavedRegionIdRoute,
+  AppSavedNewRoute: AppSavedNewRoute,
   AppCountriesIndexRoute: AppCountriesIndexRoute,
+  AppSavedIndexRoute: AppSavedIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -328,6 +328,8 @@ components, names and copy.
 
 ### 10.4 Saved regions (Phase 3 build)
 Build only after the 10-strangers gate and Phase 3 accounts. The spec is complete now.
+**Web exception (owner, 2026-11-19):** the web builds it now, kept in the browser with no account
+or API; its deviations are listed in VIEWS.md (W9 part 2).
 
 - **Data (Phase 3 API, not in v1):** saved regions (country or drawn bbox/polygon) with
   per-region filters, synced via Sign in with Apple.
@@ -502,7 +504,8 @@ tiles, imagery or trademarks pixel for pixel.
 - Put hex literals or `Color(red:)` in views. Add a token.
 - Copy third-party UI, map tiles, imagery or logos.
 - Show sample numbers without the Sample data badge.
-- Build Saved regions or the Alert center before the Phase 3 gate.
+- Build Saved regions or the Alert center before the Phase 3 gate. (The web's browser-local
+  versions are the owner's exception, 2026-11-19.)
 - Rename anything in code or infra from "shield". The product name is UI-only.
 
 ---

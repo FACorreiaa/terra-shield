@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DEFAULT_QUERY } from "@/domain/filters.ts";
+import { DEFAULT_FILTERS, DEFAULT_PREFS } from "@/domain/regions.ts";
 import {
   resetFilterPrefsForTests,
   savedFilters,
@@ -9,6 +10,7 @@ import {
   subscribeFilters,
 } from "@/features/filters/filterPrefs.ts";
 import { mapPrefs, resetMapPrefsForTests, setProjection } from "@/features/map/mapPrefs.ts";
+import { addRegion, regions, resetRegionsForTests } from "@/features/regions/regionStore.ts";
 
 import { clearLocalData } from "./localData.ts";
 
@@ -22,6 +24,7 @@ describe(clearLocalData, () => {
     localStorage.clear();
     resetFilterPrefsForTests();
     resetMapPrefsForTests();
+    resetRegionsForTests();
   });
 
   afterEach(() => {
@@ -56,6 +59,20 @@ describe(clearLocalData, () => {
     expect(savedFilters().showsDetections).toBe(false);
     setProjection("globe");
     expect(mapPrefs().projection).toBe("globe");
+  });
+
+  it("forgets the saved regions", () => {
+    addRegion({
+      id: "r1",
+      name: "Home",
+      area: { kind: "box", box: { west: -10, south: 37, east: -8, north: 40 } },
+      filters: DEFAULT_FILTERS,
+      prefs: DEFAULT_PREFS,
+      createdAt: "2026-12-02T10:00:00Z",
+    });
+    clearLocalData();
+    expect(regions()).toStrictEqual([]);
+    expect(localStorage.getItem("shield.regions")).toBeNull();
   });
 
   it("leaves the live stream's place alone", () => {

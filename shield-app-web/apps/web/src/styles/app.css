@@ -33,6 +33,11 @@ body {
   bottom: var(--map-inset-bottom, 0px);
 }
 
+/* A region being drawn takes the map's taps: clusters and pins step aside (RegionOnMap). */
+[data-drawing] .maplibregl-marker {
+  pointer-events: none;
+}
+
 /* A DOM marker on the far side of the globe: MapLibre fades it to `opacityWhenCovered` (0);
    hiding it also takes the cluster button out of clicks and the tab order. */
 .maplibregl-marker-covered {
