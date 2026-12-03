@@ -30,7 +30,7 @@ interface WatchEnv {
   now: () => Date;
 }
 
-/** A drop shorter than this is not an absence: what it replays is as good as live, and notifies. */
+/** A silence shorter than this is not an absence: what the stream replays after it is as good as live, and notifies. */
 const SHORT_DROP_MS = 300_000;
 
 interface Watcher {
@@ -146,12 +146,27 @@ function announceAll(env: WatchEnv, alerts: readonly Alert[]): void {
  */
 function alertWatcher(env: WatchEnv): Watcher {
   const seeds = seeder(env);
-  /** When this tab last heard a caught-up stream (its own or relayed; a heartbeat counts). */
-  let lastLive: number | undefined = undefined;
+  /** When this tab last heard the stream, its own or relayed; a heartbeat counts. */
+  let lastWord: number | undefined = undefined;
+  /** The stream has been out of touch for long (a page just opened, a sleep, a long drop) and hasn't caught up since. */
+  let away = true;
 
-  /** The stream is replaying after a real absence: a page just opened, a sleep, a long drop. */
-  function away(): boolean {
-    return !env.ready() && (lastLive === undefined || env.now().getTime() - lastLive > SHORT_DROP_MS);
+  /**
+   * A word after a long silence starts an absence, and only `ready` ends it: a socket that outlived
+   * a sleep may deliver one old word before it fails, and that is no sign of being back.
+   */
+  function keepTime(change: LiveUpdate["change"]): void {
+    const now = env.now().getTime();
+    if (change?.kind === "ready") {
+      away = false;
+    } else if (lastWord === undefined) {
+      // A tab opened beside one that is already live.
+      away = !env.ready();
+    } else if (Math.abs(now - lastWord) > SHORT_DROP_MS) {
+      // Either way: a clock set back says nothing of how long it was.
+      away = true;
+    }
+    lastWord = now;
   }
 
   function judge(event: HazardEvent, created: boolean): void {
@@ -161,7 +176,7 @@ function alertWatcher(env: WatchEnv): Watcher {
       update(env, (before) => forgetEvent(before, event.id));
       return;
     }
-    const heard = { created, event, replayed: away(), now: env.now() };
+    const heard = { created, event, replayed: away && !env.ready(), now: env.now() };
     let found: readonly Alert[] = [];
     update(env, (before) => {
       const { alerts, baseline } = deriveAlerts(env.regions(), before, heard);
@@ -172,11 +187,8 @@ function alertWatcher(env: WatchEnv): Watcher {
   }
 
   function hear({ change }: LiveUpdate): void {
-    // Followers too: the next one to take the stream knows how long it was gone. A quiet stream's
-    // heartbeats repeat a cursor and reach only the leader, so a follower can overstate the gap, never understate it.
-    if (env.ready()) {
-      lastLive = env.now().getTime();
-    }
+    // Followers too: the next one to take the stream knows how long it was gone.
+    keepTime(change);
     if (!env.leading() || env.regions().length === 0) {
       return;
     }

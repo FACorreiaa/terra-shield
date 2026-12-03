@@ -310,7 +310,7 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   - "Mark all read" skips extreme.
   - Row opens the detail.
   - Header copy: "Alerts are checked while Aegis Terra is open in a browser tab."
-  - After a resume, replayed alerts are labelled "While you were away". On `reset`, one notice: "Some changes may have been missed while no tab was open."
+  - Alerts replayed after more than 5 minutes out of touch are labelled "While you were away" (W10, part 2). On `reset`, one notice: "Some changes may have been missed while Aegis Terra wasn’t connected."
   - Empty copy per §10.5.
 - [ ] **`AlertPreferences`** (in region detail).
   - Minimum severity, kinds, quiet hours, extreme bypass (opt-in).

@@ -213,6 +213,10 @@ class FeedNode {
 
   /** Whether a relayed update is newer than any yet: a thawed ex-leader may send a few old ones. */
   #isCurrent({ change, cursor }: LiveUpdate): boolean {
+    // A quiet stream's heartbeat repeats the cursor: nothing new, but the stream is well.
+    if (change === undefined && cursor !== undefined && cursor === this.#highest) {
+      return true;
+    }
     // `ready` and `reset` start a connection's run of cursors, which may go back (a database reset).
     const fresh = change?.kind === "ready" || change?.kind === "reset" || isAfter(cursor, this.#highest);
     if (fresh) {

@@ -265,6 +265,17 @@ describe(FeedNode, () => {
     expect(second.heard.map((each) => each.cursor)).toStrictEqual(["50", "3"]);
   });
 
+  it("passes on a quiet stream's heartbeats, which repeat the cursor", async () => {
+    expect.hasAssertions();
+    const shared = { locks: fakeLocks(), bus: bus(), cursor: memoryCursor() };
+    const first = openTab(1, shared);
+    const second = openTab(2, shared);
+    await vi.advanceTimersByTimeAsync(0);
+    first.stream.say(HEARTBEAT);
+    first.stream.say(HEARTBEAT);
+    expect(second.heard).toStrictEqual([HEARTBEAT, HEARTBEAT]);
+  });
+
   it("tells the page of activity at most once a second, and of ready at once", async () => {
     expect.hasAssertions();
     const shared = { locks: fakeLocks(), bus: bus(), cursor: memoryCursor() };
