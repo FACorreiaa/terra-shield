@@ -287,9 +287,13 @@ private final class TestClock: @unchecked Sendable {
         let m = await loadedModel(p)
         let shown = try #require(m.snapshot?.events.first)
         m.selectedEventID = shown.id
+        #expect(m.drawnEvent == shown)
         m.apply(.removed(shown.id))
         #expect(m.selectedEventID == shown.id)
         #expect(m.selectedDetail == .gone(shown))
+        // The detail keeps its copy, but the map stops drawing its area and forecast track.
+        #expect(m.selectedEvent == shown)
+        #expect(m.drawnEvent == nil)
     }
 
     @Test func readyMeansLiveAndReloadsSoNothingFallsBetween() async throws {

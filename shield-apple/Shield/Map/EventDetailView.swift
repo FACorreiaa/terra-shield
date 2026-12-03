@@ -388,9 +388,10 @@ private struct ForecastTrack: View {
         }
     }
 
-    /// "22 Aug, 12:00 UTC", or "In 12 h" when the source sent no time.
+    /// "22 Aug, 12:00 UTC", or "Forecast hour 12" when the source sent no time: hours count from
+    /// the forecast's own start, some hours ago, so "in 12 h" would be wrong.
     private func when(_ point: CycloneForecast.Point) -> String {
-        guard let at = point.at else { return "In \(point.hoursAhead) h" }
+        guard let at = point.at else { return "Forecast hour \(point.hoursAhead)" }
         return "\(HazardEvent.utcDay(at)), \(Freshness.utcClock(at))"
     }
 }

@@ -72,6 +72,16 @@ struct CycloneForecastTests {
         #expect(points[1].stormType == nil)
     }
 
+    /// An hour no integer holds drops its point instead of crashing.
+    @Test func anAbsurdHourIsLeftOut() throws {
+        var event = try decode(CycloneFixture.franklin)
+        event.attrs["forecast"] = .array([
+            .object(["tau": .number(1e300), "lon": .number(-70.7), "lat": .number(16.3)]),
+            .object(["tau": .number(0), "lon": .number(-70.2), "lat": .number(14.5)]),
+        ])
+        #expect(try #require(event.cycloneForecast).points.map(\.hoursAhead) == [0])
+    }
+
     /// Times read as the rest of the API's are, with or without fractional seconds.
     @Test func aFractionalTimeIsKept() throws {
         var event = try decode(CycloneFixture.franklin)
@@ -93,7 +103,9 @@ struct CycloneForecastTests {
         #expect(CycloneForecast.Point.name(ofStormType: "MH") == "Major hurricane")
         #expect(CycloneForecast.Point.name(ofStormType: "STS") == "Subtropical storm")
         #expect(CycloneForecast.Point.name(ofStormType: "LO") == "Remnant low")
-        #expect(CycloneForecast.Point.name(ofStormType: "EX") == "Post-tropical cyclone")
+        // As the server's titles name them (`classifications` in sources/nhc/storms.go).
+        #expect(CycloneForecast.Point.name(ofStormType: "PTC") == "Post-tropical cyclone")
+        #expect(CycloneForecast.Point.name(ofStormType: "PC") == "Potential tropical cyclone")
         #expect(CycloneForecast.Point.name(ofStormType: "XX") == "XX")
     }
 
@@ -103,6 +115,8 @@ struct CycloneForecastTests {
         #expect(points[0].summary == "45 kt, tropical storm")
         #expect(points[8].summary == "70 kt, hurricane")
         var bare = points[0]
+        bare.stormType = "XX"
+        #expect(bare.summary == "45 kt, XX") // not "xX"
         bare.windKt = nil
         bare.stormType = nil
         #expect(bare.summary == nil)

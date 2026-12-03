@@ -65,7 +65,7 @@ struct HazardMapView {
         coordinator.apply(bases: model.bases, selectedID: model.selectedBaseID)
         coordinator.apply(historic: model.historic, chips: model.historicChips, selected: model.selectedHistoricSite)
         coordinator.apply(detections: model.detections)
-        coordinator.apply(area: model.selectedGeometry, of: model.selectedEvent)
+        coordinator.apply(area: model.selectedGeometry, of: model.drawnEvent)
         if fitWorldRequest != coordinator.fitWorldRequest {
             coordinator.fitWorldRequest = fitWorldRequest
             coordinator.fitWorld()

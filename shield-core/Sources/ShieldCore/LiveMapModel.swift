@@ -370,6 +370,13 @@ public final class LiveMapModel {
         }
     }
 
+    /// The selected event whose area and forecast track the map draws: none once it is gone. Its
+    /// detail stays open and says so, but the map must not show a withdrawn forecast as current.
+    public var drawnEvent: HazardEvent? {
+        if case .gone = selectedDetail { return nil }
+        return selectedEvent
+    }
+
     /// An event chosen outside the map's own list (a country's overview), kept so it can be shown
     /// when a cluster or the map's filters leave it out of the snapshot. The map's copy wins
     /// whenever there is one, since it is the fresher.

@@ -28,27 +28,26 @@ public struct CycloneForecast: Sendable, Hashable {
         public var summary: String? {
             let parts = [
                 windKt.map { "\(Figures.number($0)) kt" },
-                stormType.map { Self.name(ofStormType: $0).lowercasedFirst },
+                stormType.map { Self.names[$0.uppercased()]?.lowercased() ?? $0 },
             ].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: ", ")
         }
 
-        /// NHC's storm-type codes as NHC names them; a code not listed reads as sent.
-        public static func name(ofStormType code: String) -> String {
-            switch code.uppercased() {
-            case "TD": "Tropical depression"
-            case "TS": "Tropical storm"
-            case "HU": "Hurricane"
-            case "MH": "Major hurricane"
-            case "STD", "SD": "Subtropical depression"
-            case "STS", "SS": "Subtropical storm"
-            case "PTC": "Potential tropical cyclone"
-            case "EX", "PT": "Post-tropical cyclone"
-            case "LO": "Remnant low"
-            case "DB": "Disturbance"
-            default: code
-            }
-        }
+        /// NHC's storm-type codes, named as the server's titles are; a code not listed reads as
+        /// sent.
+        public static func name(ofStormType code: String) -> String { names[code.uppercased()] ?? code }
+
+        private static let names = [
+            "TD": "Tropical depression",
+            "TS": "Tropical storm",
+            "HU": "Hurricane",
+            "MH": "Major hurricane",
+            "STD": "Subtropical depression",
+            "STS": "Subtropical storm",
+            "PTC": "Post-tropical cyclone",
+            "PC": "Potential tropical cyclone",
+            "LO": "Remnant low",
+        ]
     }
 }
 
@@ -61,10 +60,10 @@ extension HazardEvent {
               case .array(let items)? = attrs["forecast"] else { return nil }
         let points = items.compactMap { item -> CycloneForecast.Point? in
             guard case .object(let o) = item,
-                  let tau = o["tau"]?.doubleValue,
+                  let tau = o["tau"]?.doubleValue.flatMap(Int.init(exactly:)),
                   let lat = o["lat"]?.doubleValue, let lon = o["lon"]?.doubleValue else { return nil }
             return CycloneForecast.Point(
-                hoursAhead: Int(tau), at: o["at"]?.stringValue.flatMap(Self.forecastDate),
+                hoursAhead: tau, at: o["at"]?.stringValue.flatMap(Self.forecastDate),
                 coordinate: Coordinate(latitude: lat, longitude: lon),
                 windKt: o["windKt"]?.doubleValue, gustKt: o["gustKt"]?.doubleValue,
                 stormType: o["stormType"]?.stringValue)
@@ -83,8 +82,4 @@ extension HazardEvent {
             .time(includingFractionalSeconds: true).timeZone(separator: .omitted)) { return date }
         return try? Date(raw, strategy: .iso8601)
     }
-}
-
-private extension String {
-    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

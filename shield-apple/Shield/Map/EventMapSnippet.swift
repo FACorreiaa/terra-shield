@@ -28,7 +28,7 @@ struct EventMapSnippet: View {
                     .stroke(color, style: StrokeStyle(lineWidth: style.width, lineJoin: .round,
                                                       dash: style.dashed ? [6, 4] : []))
             }
-            // An NHC storm's forecast track over its cone, as on the main map.
+            // An NHC storm's forecast track over its cone, as on the main map but with smaller dots.
             if let track = EventArea.track(for: event) {
                 MapPolyline(track)
                     .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -62,9 +62,9 @@ struct EventMapSnippet: View {
         .contentShape(Rectangle())
         .onTapGesture { showOnMap?() }
         .accessibilityElement()
-        .accessibilityLabel(event.cycloneForecast == nil
+        .accessibilityLabel(EventArea.track(for: event) == nil
             ? "Map of the event’s \(shape.hasShape ? "area" : "location")"
-            : "Map of the storm’s forecast cone and track")
+            : "Map of the storm’s forecast \(shape.hasShape ? "cone and track" : "track")")
         .accessibilityAddTraits(showOnMap == nil ? [] : .isButton)
         .accessibilityHint(showOnMap == nil ? "" : "Shows it on the main map")
     }
