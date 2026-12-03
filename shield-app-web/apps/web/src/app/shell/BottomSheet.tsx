@@ -131,7 +131,7 @@ function BottomSheet({ label, Header, children, detent, onDetentChange, onRest }
         </button>
         <Header />
       </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain" style={bodyStyle}>
+      <div data-detail-scroller className="min-h-0 overflow-y-auto overscroll-contain" style={bodyStyle}>
         {children}
       </div>
     </section>

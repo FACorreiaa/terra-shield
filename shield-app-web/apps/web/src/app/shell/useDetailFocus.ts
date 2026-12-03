@@ -5,6 +5,9 @@ import { useShowOnArrival } from "./useShowOnMap.ts";
 /** The detail's title: focusable from script, so focus has somewhere to land when the list goes. */
 const DETAIL_HEADING = "data-detail-heading";
 
+/** What the detail scrolls in: the desktop's inspector, the phone's sheet. */
+const DETAIL_SCROLLER = "data-detail-scroller";
+
 /** Focus went with the element that held it (a row the sheet replaced, a Close button removed). */
 function focusLost(): boolean {
   const active = document.activeElement;
@@ -31,6 +34,26 @@ function useFocusOnOpen(opened: string | undefined): void {
       document.querySelector<HTMLElement>(`[${DETAIL_HEADING}]`)?.focus();
     }
   }, [opened]);
+}
+
+/**
+ * One event's detail replacing another's starts at its top, with focus on its title if focus was in
+ * the detail: the same elements show both, so they would keep the first one's scroll and focus.
+ */
+function useTopOnReplace(shown: string | undefined): void {
+  const previous = useRef(shown);
+  useEffect(() => {
+    const replaced = previous.current !== undefined && shown !== undefined && previous.current !== shown;
+    previous.current = shown;
+    const scroller = document.querySelector(`[${DETAIL_SCROLLER}]`);
+    if (!replaced || scroller === null) {
+      return;
+    }
+    scroller.scrollTop = 0;
+    if (scroller.contains(document.activeElement)) {
+      scroller.querySelector<HTMLElement>(`[${DETAIL_HEADING}]`)?.focus();
+    }
+  }, [shown]);
 }
 
 /** Closing the detail (Close, Escape, Back) returns focus to the event's row when it was lost. */
@@ -69,4 +92,4 @@ function useSelectionUpkeep(selectedId: string | undefined, aircraftHex: string 
   useAircraftFocusReturn(aircraftHex);
 }
 
-export { DETAIL_HEADING, focusLost, focusRow, useFocusOnOpen, useSelectionUpkeep };
+export { DETAIL_HEADING, focusLost, focusRow, useFocusOnOpen, useSelectionUpkeep, useTopOnReplace };

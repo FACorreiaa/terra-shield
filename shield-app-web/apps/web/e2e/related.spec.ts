@@ -76,8 +76,8 @@ function link(to: Record<string, unknown>): Record<string, unknown> {
   return { id, source: from, type, kind, status, title };
 }
 
-/** EONET's record is on the map; USGS's of the same volcano is reached through its detail. */
-async function stub(page: Page): Promise<void> {
+/** `onMap` is what the map has; the rest is reached through a detail. */
+async function stub(page: Page, onMap: readonly unknown[] = [volcano]): Promise<void> {
   const eonet = source("eonet", EONET);
   const usgs = source("usgs-volcano", USGS);
   const details = new Map([
@@ -85,7 +85,7 @@ async function stub(page: Page): Promise<void> {
     [ALERT, detail(alert, usgs, link(volcano))],
   ]);
   await page.route("**/v1/events?**", (route) =>
-    route.fulfill({ json: { events: [volcano], clusters: [], truncated: false, generatedAt: hoursFromNow(0) } }),
+    route.fulfill({ json: { events: onMap, clusters: [], truncated: false, generatedAt: hoursFromNow(0) } }),
   );
   await page.route("**/v1/sources", (route) => route.fulfill({ json: { sources: [eonet, usgs] } }));
   await page.route("**/v1/events/*", (route) => {
@@ -119,6 +119,28 @@ test.describe("also reported by, desktop", () => {
     await expect(inspector.getByRole("heading", { name: VOLCANO_TITLE })).toBeVisible();
     await page.goBack();
     await expect(inspector).toHaveCount(0);
+  });
+});
+
+test.describe("also reported by, both on the map", () => {
+  test.use({ viewport: { width: 1280, height: 500 } });
+
+  test("each report opens at its top, forward and Back", async ({ page }) => {
+    await stub(page, [volcano, alert]);
+    await page.goto(`/map?event=${VOLCANO}`);
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    const row = inspector.getByRole("region", { name: "Also reported by" }).getByRole("link");
+    await row.click();
+    const second = inspector.getByRole("heading", { name: ALERT_TITLE });
+    await expect(second).toBeFocused();
+    await expect(second).toBeInViewport();
+
+    await row.scrollIntoViewIfNeeded();
+    await expect(second).not.toBeInViewport();
+    await page.goBack();
+    const first = inspector.getByRole("heading", { name: VOLCANO_TITLE });
+    await expect(first).toBeInViewport();
+    await expect(first).toBeFocused();
   });
 });
 

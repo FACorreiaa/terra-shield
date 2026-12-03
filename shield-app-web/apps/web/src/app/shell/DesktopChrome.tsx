@@ -61,6 +61,7 @@ function Inspector(): ReactElement {
   return (
     <aside
       aria-label="Inspector"
+      data-detail-scroller
       className="absolute top-3 right-3 bottom-3 z-10 w-[352px] overflow-y-auto rounded-lg border border-hairline-strong shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
     >
       <SelectedDetail />
