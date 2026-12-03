@@ -69,6 +69,7 @@ struct MapSheet: View {
                     .padding(.top, ShieldSpace.s5)
                     .padding(.bottom, ShieldSpace.s4)
                 }
+                .id(event.id) // each event opens at its top
                 .transition(.opacity)
             } else if let country, !search.isActive {
                 CountryView(overview: country, model: model, close: closeCountry, selectEvent: selectEvent)

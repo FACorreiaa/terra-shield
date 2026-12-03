@@ -325,6 +325,9 @@ components, names and copy.
   5. **Map snippet** of the event geometry by kind (§5), with a "Show on map" button.
   6. **Source block:** `SourceBadge` (name, licence, attribution), fetched time, and the primary
      button **Open official source** (accent, ⌘L).
+     Under it, **Also reported by** (ADR 41), only when other sources list the same volcano: the type
+     glyph, the source's name, "{kind} · Active" or "Resolved", and that record's own title. A row
+     opens that report in this one's place, from its top.
   7. `RevisionTimeline`: vertical, newest first, with each change in words ("Severity Moderate →
      Severe", "Area grew", "Status resolved") and its time.
   8. Footer: the disclaimer (§2), plus a Share link.

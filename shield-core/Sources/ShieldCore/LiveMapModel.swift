@@ -319,6 +319,8 @@ public final class LiveMapModel {
         didSet {
             guard selectedEventID != oldValue else { return }
             if selectedEventID != nil { clearSelections(except: .event) }
+            relatedTask?.cancel()
+            relatedOpening = nil
             loadSelectedArea()
         }
     }
@@ -386,6 +388,45 @@ public final class LiveMapModel {
     public func select(_ event: HazardEvent) {
         chosenEvent = event
         selectedEventID = event.id
+    }
+
+    /// Another source's report being opened from the detail (ADR 41), or why it didn't open.
+    public enum RelatedOpening: Sendable, Hashable {
+        case loading(UUID)
+        case failed(UUID)
+        /// Its source no longer publishes it.
+        case gone(UUID)
+    }
+
+    public private(set) var relatedOpening: RelatedOpening?
+    private var relatedTask: Task<Void, Never>?
+    /// The detail `open` fetched, for the selection it then makes.
+    private var openedDetail: EventDetail?
+
+    /// Opens another source's report in this one's place. Its detail loads first, since the link
+    /// has no severity or position to show meanwhile; until then this report stays on screen.
+    public func open(_ related: RelatedEvent) {
+        relatedTask?.cancel()
+        relatedOpening = .loading(related.id)
+        let provider = provider
+        relatedTask = Task { [weak self] in
+            let result = await Self.capture { try await provider.detail(id: related.id) }
+            guard let self, !Task.isCancelled else { return }
+            switch result {
+            case .success(let detail?):
+                self.openedDetail = detail
+                self.select(detail.event)
+            case .success(nil):
+                self.relatedOpening = .gone(related.id)
+            case .failure:
+                self.relatedOpening = .failed(related.id)
+            }
+        }
+    }
+
+    /// Waits for a related report being opened (tests).
+    func settleRelated() async {
+        await relatedTask?.value
     }
 
     private let debounce: Duration
@@ -714,8 +755,13 @@ public final class LiveMapModel {
     /// late answer for an event no longer selected is dropped.
     private func loadSelectedArea(keepingCurrent: Bool = false) {
         areaTask?.cancel()
+        defer { openedDetail = nil }
         guard let id = selectedEventID else {
             selectedDetail = nil
+            return
+        }
+        if let openedDetail, openedDetail.event.id == id {
+            selectedDetail = .loaded(openedDetail)
             return
         }
         // A refetch for the same event (a live update) keeps what is shown until the new answer

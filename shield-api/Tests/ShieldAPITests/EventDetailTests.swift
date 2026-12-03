@@ -295,6 +295,24 @@ private func detail(withGeometry geometry: String) -> String {
         #expect(d.event.severityRating == "Rated by wind speed · 241 km/h")
     }
 
+    /// Other sources' reports (ADR 41); one whose id can't be read is left out.
+    @Test func readsTheRelatedReports() async throws {
+        var object = try JSONSerialization.jsonObject(with: Data(xavierDetail.utf8)) as! [String: Any]
+        var related = object["related"] as! [[String: Any]]
+        var broken = related[0]
+        broken["id"] = "not-an-id"
+        related.insert(broken, at: 0)
+        object["related"] = related
+        let body = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let t = StubTransport(["/v1/events/\(xavierID)": (.ok, body)])
+        let d = try #require(try await APIEventProvider(client: .shield(baseURL: base, transport: t))
+            .detail(id: UUID(uuidString: xavierID)!))
+        #expect(d.related == [RelatedEvent(id: UUID(uuidString: "7a2d1f5e-8a54-4a0e-9b5e-2f0c3c7c1a12")!,
+                                           source: "nhc", type: .tropicalCyclone, kind: .forecast, status: .active,
+                                           title: "Xavier")])
+        #expect(d.related.first?.words == "Forecast · Active")
+    }
+
     @Test func anUnreadableSourceOrRevisionDoesNotFailTheDetail() async throws {
         var object = try JSONSerialization.jsonObject(with: Data(xavierDetail.utf8)) as! [String: Any]
         var info = object["sourceInfo"] as! [String: Any]

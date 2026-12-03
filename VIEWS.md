@@ -715,6 +715,10 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Back returns:** following a link adds a history step, unlike choosing another event in the
        list, which replaces it. Each report opens at its top, Back included, with focus on its
        title. Closing the second report replaces its step, so Back after Close opens the first one.
+   - **Apple, Also reported by** (ADR 41): the web's row and words. The other report loads before it
+     replaces this one, with a spinner in its row, so the sheet never empties; if it doesn't load the
+     row says "Couldn’t open this report. Try again.", or "Its source no longer publishes this
+     report." There is no Back: each report lists the other.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

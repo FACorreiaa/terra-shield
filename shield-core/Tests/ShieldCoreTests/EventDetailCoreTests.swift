@@ -289,6 +289,71 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
         #expect(m.selectedDetail == .loaded(d))
     }
 
+    // MARK: Also reported by (ADR 41)
+
+    private func link(to other: HazardEvent) -> RelatedEvent {
+        RelatedEvent(id: other.id, source: other.source, type: other.type, kind: other.kind,
+                     status: other.status, title: other.title)
+    }
+
+    /// The other report replaces this one only once it has loaded: never an empty sheet between.
+    @Test func aRelatedReportOpensInThisOnesPlace() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        let mine = EventDetail(event: e, geometry: .point(e.centroid), related: [link(to: other)])
+        let theirs = EventDetail(event: other, geometry: .point(other.centroid), related: [link(to: e)])
+        p.answer(e.id, with: .success(mine))
+        p.answer(other.id, with: .success(theirs))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.open(link(to: other))
+        #expect(m.relatedOpening == .loading(other.id))
+        #expect(m.selectedDetail == .loaded(mine))
+        await m.settleRelated()
+        #expect(m.selectedEventID == other.id)
+        #expect(m.selectedEvent?.id == other.id) // though the map doesn't hold it
+        #expect(m.selectedDetail == .loaded(theirs))
+        #expect(m.relatedOpening == nil)
+    }
+
+    @Test func aRelatedReportThatDoesntOpenSaysWhyAndKeepsThisOne() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        p.answer(e.id, with: .success(EventDetail(event: e, geometry: .point(e.centroid))))
+        p.answer(other.id, with: .failure(URLError(.timedOut)))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.open(link(to: other))
+        await m.settleRelated()
+        #expect(m.relatedOpening == .failed(other.id))
+        #expect(m.selectedEventID == e.id)
+        p.answer(other.id, with: .success(nil))
+        m.open(link(to: other))
+        await m.settleRelated()
+        #expect(m.relatedOpening == .gone(other.id))
+        #expect(m.selectedEventID == e.id)
+        m.selectedEventID = nil
+        #expect(m.relatedOpening == nil)
+    }
+
+    /// Closed or moved on before the other report loaded: it must not open by itself.
+    @Test func aRelatedReportIsDroppedWhenTheSelectionMovesOn() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        p.answer(e.id, with: .success(EventDetail(event: e, geometry: .point(e.centroid))))
+        p.answer(other.id, with: .success(EventDetail(event: other, geometry: .point(other.centroid))))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.open(link(to: other))
+        m.selectedEventID = nil
+        await m.settleRelated()
+        #expect(m.selectedEventID == nil)
+        #expect(m.relatedOpening == nil)
+    }
+
     @Test func aFirstFailureSaysSo() async throws {
         let p = DetailProvider(events: [e])
         p.answer(e.id, with: .failure(URLError(.timedOut)))

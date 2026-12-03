@@ -18,6 +18,10 @@ struct EventDetailView: View {
     var countryName: (String) -> String
     var openCountry: ((String) -> Void)? = nil
     var showOnMap: (() -> Void)? = nil
+    /// Display name for a source id.
+    var sourceName: (String) -> String = { $0 }
+    var relatedOpening: LiveMapModel.RelatedOpening? = nil
+    var openRelated: ((RelatedEvent) -> Void)? = nil
     /// The type's background behind the header (DESIGN.md §12); the gallery turns it off.
     var headerArt = true
     var close: () -> Void
@@ -59,6 +63,10 @@ struct EventDetailView: View {
             } else if let url = event.url {
                 // The source list hasn't loaded: the official record still opens.
                 OfficialSourceButton(url: url)
+            }
+            if case .loaded(let detail) = state, !detail.related.isEmpty {
+                RelatedReports(related: detail.related, opening: relatedOpening, sourceName: sourceName,
+                               open: openRelated)
             }
             divider
             RevisionTimeline(state: state)
@@ -393,6 +401,80 @@ private struct ForecastTrack: View {
     private func when(_ point: CycloneForecast.Point) -> String {
         guard let at = point.at else { return "Forecast hour \(point.hoursAhead)" }
         return "\(HazardEvent.utcDay(at)), \(Freshness.utcClock(at))"
+    }
+}
+
+// MARK: - Also reported by
+
+/// The other sources' records of the same volcano (ADR 41): each row opens that report in this one's
+/// place, where this one is listed in turn. Words as on the web.
+private struct RelatedReports: View {
+    let related: [RelatedEvent]
+    let opening: LiveMapModel.RelatedOpening?
+    let sourceName: (String) -> String
+    let open: ((RelatedEvent) -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ShieldSpace.s1) {
+            Text("ALSO REPORTED BY")
+                .font(ShieldFont.micro)
+                .tracking(ShieldTracking.micro)
+                .foregroundStyle(Color.faint)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(related) { report in
+                Button { open?(report) } label: { row(report) }
+                    .buttonStyle(.plain)
+                    .disabled(open == nil || opening == .loading(report.id))
+            }
+        }
+    }
+
+    private func row(_ report: RelatedEvent) -> some View {
+        HStack(spacing: ShieldSpace.s3) {
+            Image(systemName: report.type.sfSymbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.muted)
+                .frame(width: 24)
+                .accessibilityLabel(report.type.label)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sourceName(report.source))
+                    .font(ShieldFont.body)
+                    .foregroundStyle(Color.ink)
+                Text(report.words)
+                    .font(ShieldFont.meta)
+                    .foregroundStyle(Color.muted)
+                Text(report.title)
+                    .font(ShieldFont.meta)
+                    .foregroundStyle(Color.muted)
+                if let problem = problem(report) {
+                    Text(problem)
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.warning)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if opening == .loading(report.id) {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.faint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, ShieldSpace.s2)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func problem(_ report: RelatedEvent) -> String? {
+        switch opening {
+        case .failed(report.id): "Couldn’t open this report. Try again."
+        case .gone(report.id): "Its source no longer publishes this report."
+        default: nil
+        }
     }
 }
 
