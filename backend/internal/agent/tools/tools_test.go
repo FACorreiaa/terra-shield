@@ -353,6 +353,28 @@ func TestGetEventTrimsLargeAttrs(t *testing.T) {
 	}
 }
 
+func TestGetEventRelatedAreCitable(t *testing.T) {
+	id := uuid.New()
+	rel := "7d1c2f9a-1111-4222-8333-944455566677"
+	s := &stubs{detail: domain.EventDetail{
+		EventRecord: domain.EventRecord{ID: id.String(), SourceID: "usgs-volcanoes"},
+		Related:     []domain.RelatedEvent{{ID: rel, SourceID: "eonet", Type: "volcano", Kind: "observed", Status: "active", Title: "Kilauea"}},
+	}}
+	r := newRegistry(t, s)
+	turn := NewTurn([]string{"events.highlight"}, func(Action) error { return nil })
+	res := run(t, r, turn, "get_event", `{"id":"`+id.String()+`"}`)
+	if res.IsError || !strings.Contains(res.Content, `"related":[{"id":"`+rel+`","source":"eonet"`) {
+		t.Fatalf("related missing: %s", res.Content)
+	}
+	if got := turn.Citations(); len(got) != 1 || got[0] != id.String() {
+		t.Errorf("citations = %v: a related event is citable, not cited until pointed at", got)
+	}
+	run(t, r, turn, "events_highlight", `{"ids":["`+rel+`"]}`)
+	if got := turn.Citations(); len(got) != 2 {
+		t.Errorf("citations = %v: a highlighted related event is cited", got)
+	}
+}
+
 func TestWhatChangedDefaults(t *testing.T) {
 	s := &stubs{}
 	r := newRegistry(t, s)

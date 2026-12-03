@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -341,7 +342,9 @@ func (x *data) getEvent() Tool {
 	return Tool{
 		Name: "get_event",
 		Description: "Read one event in full: its source's own values (attrs, e.g. magnitude, wind, forecast track), " +
-			"recent severity changes, and the source. Use the id from search_events or the user's selection.",
+			"recent severity changes, and the source. Use the id from search_events or the user's selection. " +
+			"related lists the same thing as other sources report it (for a volcano: its eruption, alert level and ash): " +
+			"say it is also reported by them; they stay separate events, each with its own severity.",
 		Kind:  KindData,
 		Input: llm.Object(llm.Field("id", llm.String("The event id."))),
 		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
@@ -376,6 +379,27 @@ func (x *data) getEvent() Tool {
 			for i := len(d.Revisions) - 1; i >= 0 && len(revs) < 5; i-- {
 				revs = append(revs, revision{At: d.Revisions[i].At, Changes: d.Revisions[i].Changes})
 			}
+			// Related events (ADR 41) are returned, so citable, but not
+			// pointed at: the model points at them by opening or
+			// highlighting them.
+			type related struct {
+				ID     string           `json:"id"`
+				Source string           `json:"source"`
+				Type   domain.EventType `json:"type"`
+				Kind   domain.Kind      `json:"kind"`
+				Status domain.Status    `json:"status"`
+				Title  string           `json:"title"`
+			}
+			rel := make([]related, 0, len(d.Related))
+			srcs := []string{d.SourceID}
+			for i := range d.Related {
+				r := &d.Related[i]
+				rel = append(rel, related{r.ID, r.SourceID, r.Type, r.Kind, r.Status, clip(r.Title, 200)})
+				t.cite(r.ID)
+				if !slices.Contains(srcs, r.SourceID) {
+					srcs = append(srcs, r.SourceID)
+				}
+			}
 			t.cite(e.ID)
 			t.point(e.ID)
 			return struct {
@@ -383,8 +407,9 @@ func (x *data) getEvent() Tool {
 				Attrs         any        `json:"attrs,omitempty"`
 				AttrsOmitted  []string   `json:"attrsOmitted,omitempty"`
 				RecentChanges []revision `json:"recentChanges,omitempty"`
+				Related       []related  `json:"related,omitempty"`
 				Credits       []credit   `json:"credits"`
-			}{e, attrs, omitted, revs, x.credits(ctx, d.SourceID)}, nil
+			}{e, attrs, omitted, revs, rel, x.credits(ctx, srcs...)}, nil
 		},
 	}
 }
