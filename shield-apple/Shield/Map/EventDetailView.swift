@@ -22,9 +22,13 @@ struct EventDetailView: View {
     var sourceName: (String) -> String = { $0 }
     var relatedOpening: LiveMapModel.RelatedOpening? = nil
     var openRelated: ((RelatedEvent) -> Void)? = nil
+    /// VoiceOver starts at the title: this report replaced the one whose link was tapped.
+    var focusesTitle = false
     /// The type's background behind the header (DESIGN.md §12); the gallery turns it off.
     var headerArt = true
     var close: () -> Void
+
+    @AccessibilityFocusState private var titleFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s5) {
@@ -74,6 +78,11 @@ struct EventDetailView: View {
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task {
+            // Once the new report is laid out: focus set in the same update is dropped.
+            guard focusesTitle, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            titleFocused = true
+        }
     }
 
     private var loadedGeometry: EventGeometry? {
@@ -105,6 +114,7 @@ struct EventDetailView: View {
                     .foregroundStyle(event.isResolved || isGone ? Color.muted : Color.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($titleFocused)
                 places
                 if let note = event.locationNote {
                     Text(note)
@@ -423,9 +433,22 @@ private struct RelatedReports: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(related) { report in
                 Button { open?(report) } label: { row(report) }
-                    .buttonStyle(.plain)
-                    .disabled(open == nil || opening == .loading(report.id))
+                    .buttonStyle(ReportRowStyle())
+                    .disabled(open == nil || opening == .loading(report.id) || opening == .gone(report.id))
             }
+        }
+        .onChange(of: opening) { _, opening in
+            guard let words = Self.problem(opening) else { return }
+            var announcement = AttributedString(words)
+            announcement.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(announcement).post()
+        }
+    }
+
+    /// Not `.plain`, which dims a disabled row: one whose report is gone still has to be read.
+    private struct ReportRowStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
         }
     }
 
@@ -446,7 +469,7 @@ private struct RelatedReports: View {
                 Text(report.title)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
-                if let problem = problem(report) {
+                if opening == .failed(report.id) || opening == .gone(report.id), let problem = Self.problem(opening) {
                     Text(problem)
                         .font(ShieldFont.meta)
                         .foregroundStyle(Color.warning)
@@ -456,7 +479,7 @@ private struct RelatedReports: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if opening == .loading(report.id) {
                 ProgressView().controlSize(.small)
-            } else {
+            } else if opening != .gone(report.id) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.faint)
@@ -469,11 +492,11 @@ private struct RelatedReports: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func problem(_ report: RelatedEvent) -> String? {
+    private static func problem(_ opening: LiveMapModel.RelatedOpening?) -> String? {
         switch opening {
-        case .failed(report.id): "Couldn’t open this report. Try again."
-        case .gone(report.id): "Its source no longer publishes this report."
-        default: nil
+        case .failed: "Couldn’t open this report. Try again."
+        case .gone: "Its source no longer publishes this report."
+        case .loading, nil: nil
         }
     }
 }

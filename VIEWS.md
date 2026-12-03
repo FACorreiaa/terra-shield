@@ -719,6 +719,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      replaces this one, with a spinner in its row, so the sheet never empties; if it doesn't load the
      row says "Couldn’t open this report. Try again.", or "Its source no longer publishes this
      report." There is no Back: each report lists the other.
+     VoiceOver goes to the new report's title, and hears a failure. A report withdrawn or changed
+     while it loads is never opened as it was.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 
