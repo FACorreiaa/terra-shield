@@ -342,8 +342,8 @@ private struct KeyFigures: View {
 
 // MARK: - Forecast track
 
-/// An NHC storm's forecast, point by point (ADR 32): when, the wind and the type the advisory
-/// forecasts. The map draws the same points as a line, which VoiceOver can't read; this is it
+/// An NHC or JMA storm's forecast, point by point (ADR 32, 37): when, the wind and the type the
+/// report gives. The map draws the same points as a line, which VoiceOver can't read; this is it
 /// in words.
 private struct ForecastTrack: View {
     let forecast: CycloneForecast
@@ -355,8 +355,8 @@ private struct ForecastTrack: View {
                 .tracking(ShieldTracking.micro)
                 .foregroundStyle(Color.faint)
                 .accessibilityAddTraits(.isHeader)
-            if let advisory {
-                Text(advisory)
+            if let caption = forecast.caption {
+                Text(caption)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -375,16 +375,6 @@ private struct ForecastTrack: View {
                 }
             }
             .font(ShieldFont.meta)
-        }
-    }
-
-    /// "Advisory 006, issued 22 Aug, 03:00 UTC".
-    private var advisory: String? {
-        switch (forecast.advisory, forecast.issuedAt) {
-        case let (number?, issued?): "Advisory \(number), issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
-        case let (number?, nil): "Advisory \(number)"
-        case let (nil, issued?): "Issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
-        case (nil, nil): nil
         }
     }
 
