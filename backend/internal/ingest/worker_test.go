@@ -87,7 +87,7 @@ func newWorker(src Source) (*PollWorker, *fakeStates) {
 }
 
 func TestPollRecordsSuccessAndKeepsValidatorsOn304(t *testing.T) {
-	src := &fakeSource{info: domain.SourceInfo{ID: "fake"}, res: Result{Validators: domain.Validators{ETag: `"v1"`}, Upserted: 3}}
+	src := &fakeSource{info: domain.SourceInfo{ID: "fake", Enabled: true}, res: Result{Validators: domain.Validators{ETag: `"v1"`}, Upserted: 3}}
 	w, states := newWorker(src)
 	ctx := context.Background()
 
@@ -109,7 +109,7 @@ func TestPollRecordsSuccessAndKeepsValidatorsOn304(t *testing.T) {
 }
 
 func TestPollRecordsError(t *testing.T) {
-	src := &fakeSource{info: domain.SourceInfo{ID: "fake"}, err: errors.New("feed returned 502")}
+	src := &fakeSource{info: domain.SourceInfo{ID: "fake", Enabled: true}, err: errors.New("feed returned 502")}
 	w, states := newWorker(src)
 
 	if err := w.Work(context.Background(), job("fake")); err == nil {
@@ -121,7 +121,7 @@ func TestPollRecordsError(t *testing.T) {
 }
 
 func TestRetryAfterSnoozes(t *testing.T) {
-	src := &fakeSource{info: domain.SourceInfo{ID: "fake"}, err: &fetch.StatusError{Status: 429, RetryAfter: 2 * time.Minute}}
+	src := &fakeSource{info: domain.SourceInfo{ID: "fake", Enabled: true}, err: &fetch.StatusError{Status: 429, RetryAfter: 2 * time.Minute}}
 	w, _ := newWorker(src)
 	var snooze *rivertype.JobSnoozeError
 	if err := w.Work(context.Background(), job("fake")); !errors.As(err, &snooze) || snooze.Duration != 2*time.Minute {
@@ -132,7 +132,7 @@ func TestRetryAfterSnoozes(t *testing.T) {
 // NotReady snoozes (no attempt spent, no error recorded) until the job is
 // maxNotReady old, then fails like any error.
 func TestNotReadySnoozesThenFails(t *testing.T) {
-	src := &fakeSource{info: domain.SourceInfo{ID: "fake"}, err: &NotReady{After: 5 * time.Minute, Reason: "waiting"}}
+	src := &fakeSource{info: domain.SourceInfo{ID: "fake", Enabled: true}, err: &NotReady{After: 5 * time.Minute, Reason: "waiting"}}
 	w, states := newWorker(src)
 	j := job("fake")
 	j.CreatedAt = w.now().Add(-time.Hour)
@@ -150,11 +150,36 @@ func TestNotReadySnoozesThenFails(t *testing.T) {
 }
 
 func TestUnknownSourceIsCanceled(t *testing.T) {
-	w, _ := newWorker(&fakeSource{info: domain.SourceInfo{ID: "fake"}})
+	w, _ := newWorker(&fakeSource{info: domain.SourceInfo{ID: "fake", Enabled: true}})
 	var cancel *rivertype.JobCancelError
 	if err := w.Work(context.Background(), job("gone")); !errors.As(err, &cancel) {
 		t.Fatalf("err %v, want JobCancelError", err)
 	}
+}
+
+// A poll queued before its source was turned off must not reach the feed.
+func TestDisabledSourceIsCanceled(t *testing.T) {
+	src := &polledSource{}
+	src.info = domain.SourceInfo{ID: "off"}
+	w, states := newWorker(src)
+	var cancel *rivertype.JobCancelError
+	if err := w.Work(context.Background(), job("off")); !errors.As(err, &cancel) {
+		t.Fatalf("err %v, want JobCancelError", err)
+	}
+	if at, err := states.LastSuccess(context.Background(), "off"); src.polls != 0 || at != nil || err != nil {
+		t.Fatalf("polled %d times, last success %v, %v", src.polls, at, err)
+	}
+}
+
+// polledSource counts its polls.
+type polledSource struct {
+	fakeSource
+	polls int
+}
+
+func (p *polledSource) Poll(ctx context.Context, v domain.Validators) (Result, error) {
+	p.polls++
+	return p.fakeSource.Poll(ctx, v)
 }
 
 func TestPeriodicJobs(t *testing.T) {
@@ -214,7 +239,7 @@ func TestPollReportsSourceLag(t *testing.T) {
 	lag := func(id string) float64 { return promtest.ToFloat64(metrics.SourceLag.WithLabelValues(id)) }
 
 	// From the feed's Last-Modified, kept across a bare 304.
-	src := &fakeSource{info: domain.SourceInfo{ID: "lag-lm"}, res: Result{Validators: domain.Validators{
+	src := &fakeSource{info: domain.SourceInfo{ID: "lag-lm", Enabled: true}, res: Result{Validators: domain.Validators{
 		LastModified: fixed.Add(-90 * time.Second).Format(http.TimeFormat),
 	}}}
 	w, _ := newWorker(src)
@@ -234,7 +259,7 @@ func TestPollReportsSourceLag(t *testing.T) {
 	}
 
 	// The adapter's own timestamp wins over Last-Modified.
-	src2 := &fakeSource{info: domain.SourceInfo{ID: "lag-own"}, res: Result{
+	src2 := &fakeSource{info: domain.SourceInfo{ID: "lag-own", Enabled: true}, res: Result{
 		SourceUpdatedAt: fixed.Add(-10 * time.Second),
 		Validators:      domain.Validators{LastModified: fixed.Add(-time.Hour).Format(http.TimeFormat)},
 	}}
@@ -247,7 +272,7 @@ func TestPollReportsSourceLag(t *testing.T) {
 	}
 
 	// No timestamp at all (EONET): no series, rather than a made-up zero.
-	src3 := &fakeSource{info: domain.SourceInfo{ID: "lag-none"}, res: Result{Validators: domain.Validators{LastModified: "not a date"}}}
+	src3 := &fakeSource{info: domain.SourceInfo{ID: "lag-none", Enabled: true}, res: Result{Validators: domain.Validators{LastModified: "not a date"}}}
 	w3, _ := newWorker(src3)
 	if err := w3.Work(context.Background(), job("lag-none")); err != nil {
 		t.Fatal(err)
