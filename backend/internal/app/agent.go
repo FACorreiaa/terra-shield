@@ -15,7 +15,7 @@ import (
 )
 
 // agentConfig is Ask's environment (ADR 40, docs/agent.md "Providers").
-// Provider keys come with each adapter; with none set, Ask answers 503.
+// Provider keys and models are in providers.go; with none set, Ask answers 503.
 type agentConfig struct {
 	DefaultProvider string   `env:"AGENT_DEFAULT_PROVIDER" envDefault:"anthropic"`
 	FailoverOrder   []string `env:"AGENT_FAILOVER_ORDER" envDefault:"anthropic,gemini,openai"`
@@ -30,7 +30,7 @@ type agentConfig struct {
 const agentTurnTimeout = 90 * time.Second
 
 // newAgent builds Ask on the container's repositories. providers are the
-// enabled ones (none until an adapter and its key exist).
+// enabled ones (agentProviders); with none, Ask answers 503.
 func (c *container) newAgent(flights aircraftfeature.Finder, providers []llm.Provider, prices map[string]agent.Price, logger *slog.Logger) (*agent.Service, agentfeature.Limits, error) {
 	cfg, err := config.Load[agentConfig]()
 	if err != nil {
