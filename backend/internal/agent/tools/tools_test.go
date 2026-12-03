@@ -1,0 +1,407 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"shield/internal/agent/llm"
+	"shield/internal/aircraft"
+	"shield/internal/domain"
+)
+
+var now = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+
+// stubs answer every repository with fixed rows and remember the last query.
+type stubs struct {
+	events      []domain.EventRecord
+	more        bool
+	lastEvents  domain.EventQuery
+	detail      domain.EventDetail
+	lastChanges domain.ChangeQuery
+	changes     []domain.Change
+	fires       []domain.FireDetection
+	tooLarge    bool
+}
+
+func (s *stubs) List(_ context.Context, q domain.EventQuery) ([]domain.EventRecord, bool, error) {
+	s.lastEvents = q
+	return s.events, s.more, nil
+}
+
+func (s *stubs) Detail(_ context.Context, id uuid.UUID) (domain.EventDetail, error) {
+	if s.detail.ID != id.String() {
+		return domain.EventDetail{}, domain.ErrNotFound
+	}
+	return s.detail, nil
+}
+
+type countriesStub struct{}
+
+func (countriesStub) List(context.Context) ([]domain.CountryStats, error) {
+	return []domain.CountryStats{{ISO2: "JP", Name: "Japan", ActiveEvents: 3, MaxSeverity: "severe"}, {ISO2: "FR", Name: "France"}}, nil
+}
+
+func (countriesStub) Summary(_ context.Context, iso2 string, _ time.Time) (domain.CountrySummary, error) {
+	if iso2 != "JP" {
+		return domain.CountrySummary{}, domain.ErrNotFound
+	}
+	return domain.CountrySummary{
+		Country:  domain.CountryStats{ISO2: "JP", Name: "Japan"},
+		Counts:   []domain.SeverityCount{{Type: domain.TypeEarthquake, Severity: "severe", Count: 1}},
+		Coverage: domain.Coverage{OfficialWarnings: true, Sources: []string{"jma"}},
+	}, nil
+}
+
+type changesStub struct{ s *stubs }
+
+func (c changesStub) List(_ context.Context, q domain.ChangeQuery) ([]domain.Change, error) {
+	c.s.lastChanges = q
+	return c.s.changes, nil
+}
+
+type firesStub struct{ s *stubs }
+
+func (firesStub) Grid(context.Context, domain.FireQuery, float64) ([]domain.FireCell, error) {
+	return nil, nil
+}
+
+func (f firesStub) Points(context.Context, domain.FireQuery, int) ([]domain.FireDetection, bool, error) {
+	return f.s.fires, false, nil
+}
+
+type sourcesStub struct{}
+
+func (sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
+	return []domain.SourceStatus{{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}}}, nil
+}
+
+type aircraftStub struct{ s *stubs }
+
+func (a aircraftStub) InBox(context.Context, domain.BBox) (aircraft.Result, error) {
+	if a.s.tooLarge {
+		return aircraft.Result{}, aircraft.ErrTooLarge
+	}
+	return aircraft.Result{Aircraft: []domain.Aircraft{{Hex: "abc123", Callsign: "TAP123"}}, Complete: true}, nil
+}
+func (aircraftStub) MaxCells() int { return 4 }
+
+type basesStub struct{}
+
+func (basesStub) InBox(context.Context, *domain.BBox) ([]domain.MilitaryBase, error) { return nil, nil }
+
+type historicStub struct{}
+
+func (historicStub) Grid(context.Context, domain.HistoricQuery, float64) ([]domain.HistoricCell, error) {
+	return nil, nil
+}
+
+func (historicStub) Points(context.Context, domain.HistoricQuery, int) ([]domain.HistoricSite, bool, error) {
+	return nil, false, nil
+}
+
+func newRegistry(t *testing.T, s *stubs) *Registry {
+	t.Helper()
+	d := Deps{
+		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{},
+		Aircraft: aircraftStub{s}, Bases: basesStub{}, Historic: historicStub{}, Now: func() time.Time { return now },
+	}
+	r, err := NewRegistry(append(DataTools(d), ActionTools()...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func run(t *testing.T, r *Registry, turn *Turn, name, input string) llm.ToolResult {
+	t.Helper()
+	if turn == nil {
+		turn = NewTurn(nil, nil)
+	}
+	return r.Run(context.Background(), turn, llm.ToolCall{ID: "c1", Name: name, Input: json.RawMessage(input)})
+}
+
+// Every tool accepts an input with every property null: the schema's
+// property names and the Go structs' JSON names never drift apart.
+func TestSchemaMatchesInputs(t *testing.T) {
+	r := newRegistry(t, &stubs{})
+	for _, spec := range r.Specs() {
+		in := map[string]any{}
+		for _, p := range spec.Input.Properties {
+			in[p.Name] = nil
+		}
+		b, _ := json.Marshal(in)
+		res := run(t, r, nil, spec.Name, string(b))
+		if strings.Contains(res.Content, "unknown field") {
+			t.Errorf("%s: %s", spec.Name, res.Content)
+		}
+	}
+}
+
+// The neutral schema keeps every provider's rules (ADR 40): every
+// property required, no extra properties, no bounds, valid names.
+func TestSchemaRules(t *testing.T) {
+	r := newRegistry(t, &stubs{})
+	want := []string{
+		"search_events", "get_event", "list_countries", "country_summary", "what_changed", "heat_detections",
+		"aircraft_in_view", "military_bases", "historic_sites", "data_sources",
+		"map_fit", "map_fly_to", "filters_set", "layer_set", "event_open", "country_open", "events_highlight",
+	}
+	if got := strings.Join(r.Names(), ","); got != strings.Join(want, ",") {
+		t.Fatalf("tools = %s", got)
+	}
+	if n := len(r.DataSpecs()); n != 10 {
+		t.Errorf("data tools = %d, want 10", n)
+	}
+	banned := []string{"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format", "default", "oneOf", "allOf"}
+	for _, spec := range r.Specs() {
+		if spec.Description == "" {
+			t.Errorf("%s: no description", spec.Name)
+		}
+		var walk func(path string, m map[string]any)
+		walk = func(path string, m map[string]any) {
+			for _, k := range banned {
+				if _, ok := m[k]; ok {
+					t.Errorf("%s: %q at %s", spec.Name, k, path)
+				}
+			}
+			if alts, ok := m["anyOf"].([]any); ok {
+				if len(alts) != 2 || alts[1].(map[string]any)["type"] != "null" {
+					t.Errorf("%s: anyOf at %s is not value-or-null", spec.Name, path)
+				}
+				walk(path, alts[0].(map[string]any))
+				return
+			}
+			if m["type"] == "object" {
+				props, _ := m["properties"].(map[string]any)
+				req, _ := m["required"].([]string)
+				if len(req) != len(props) {
+					t.Errorf("%s: %s: required %v, properties %d", spec.Name, path, req, len(props))
+				}
+				if m["additionalProperties"] != false {
+					t.Errorf("%s: %s allows extra properties", spec.Name, path)
+				}
+				for k, v := range props {
+					walk(path+"."+k, v.(map[string]any))
+				}
+			}
+			if items, ok := m["items"].(map[string]any); ok {
+				walk(path+"[]", items)
+			}
+		}
+		walk(spec.Name, spec.Input.JSONSchema())
+	}
+}
+
+func TestSearchEventsUsesTheAPIParser(t *testing.T) {
+	s := &stubs{events: []domain.EventRecord{{ID: "0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11", SourceID: "usgs", Event: domain.Event{Title: "M 6.1", Type: domain.TypeEarthquake}}}}
+	r := newRegistry(t, s)
+	turn := NewTurn(nil, nil)
+	res := run(t, r, turn, "search_events", `{"types":["earthquake"],"severities":null,"categories":null,"kinds":null,"statuses":null,"sources":null,"country":"jp","near":null,"radiusKm":null,"bbox":null,"since":null,"until":null,"limit":5}`)
+	if res.IsError {
+		t.Fatal(res.Content)
+	}
+	if s.lastEvents.Country != "JP" || s.lastEvents.Limit != 5 || len(s.lastEvents.Types) != 1 {
+		t.Errorf("query = %+v", s.lastEvents)
+	}
+	if !strings.Contains(res.Content, `"attribution":"U.S. Geological Survey"`) {
+		t.Errorf("no credit: %s", res.Content)
+	}
+
+	// No types: hazards only, never the opt-in conflict type.
+	run(t, r, turn, "search_events", `{}`)
+	for _, typ := range s.lastEvents.Types {
+		if typ == domain.TypeConflict {
+			t.Error("conflicts searched without being asked")
+		}
+	}
+
+	for name, in := range map[string]string{
+		"limit":    `{"limit":51}`,
+		"radius":   `{"radiusKm":50}`,
+		"bbox":     `{"bbox":[1,2,3]}`,
+		"severity": `{"severities":["huge"]}`,
+		"near":     `{"near":[200,0]}`,
+		"since":    `{"since":"yesterday"}`,
+	} {
+		if res := run(t, r, turn, "search_events", in); !res.IsError {
+			t.Errorf("%s: accepted %s", name, in)
+		}
+	}
+}
+
+func TestCitationsArePointedAndReturned(t *testing.T) {
+	id := "0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"
+	other := "7d1c2f9a-1111-4222-8333-944455566677"
+	s := &stubs{events: []domain.EventRecord{{ID: id, SourceID: "usgs"}}}
+	r := newRegistry(t, s)
+	var sent []Action
+	turn := NewTurn([]string{"events.highlight", "event.open"}, func(a Action) error { sent = append(sent, a); return nil })
+	run(t, r, turn, "search_events", `{}`)
+	for _, c := range [][2]string{{"events_highlight", `{"ids":["` + other + `"]}`}, {"event_open", `{"id":"` + other + `"}`}} {
+		if res := run(t, r, turn, c[0], c[1]); !res.IsError {
+			t.Errorf("%s took an id no tool returned: %s", c[0], res.Content)
+		}
+	}
+	run(t, r, turn, "events_highlight", `{"ids":["`+id+`","`+other+`"]}`)
+	if len(sent) != 1 || len(sent[0].Fields["ids"].([]string)) != 1 {
+		t.Errorf("the app was sent %+v, want only the returned id", sent)
+	}
+	got := turn.Citations("")
+	if len(got) != 1 || got[0] != id {
+		t.Errorf("citations = %v, want only the returned id", got)
+	}
+}
+
+func TestActionsFollowCapabilities(t *testing.T) {
+	r := newRegistry(t, &stubs{})
+	var sent []Action
+	turn := NewTurn([]string{"map.fit", "layer.set:flights", "events.highlight"}, func(a Action) error {
+		sent = append(sent, a)
+		return nil
+	})
+	if res := run(t, r, turn, "map_fit", `{"bbox":[170,-50,-170,-30]}`); res.IsError || !strings.Contains(res.Content, "done") {
+		t.Errorf("map_fit across the antimeridian: %s", res.Content)
+	}
+	if res := run(t, r, turn, "layer_set", `{"layer":"flights","on":true}`); !strings.Contains(res.Content, "done") {
+		t.Errorf("layer_set flights: %s", res.Content)
+	}
+	if res := run(t, r, turn, "layer_set", `{"layer":"bases","on":true}`); !strings.Contains(res.Content, "not available") {
+		t.Errorf("layer_set bases without the capability: %s", res.Content)
+	}
+	if res := run(t, r, turn, "map_fly_to", `{"lon":10,"lat":20,"zoom":null}`); !strings.Contains(res.Content, "not available") {
+		t.Errorf("map_fly_to without the capability: %s", res.Content)
+	}
+	if res := run(t, r, turn, "layer_set", `{"layer":"flights"}`); !res.IsError {
+		t.Errorf("layer_set without on was accepted")
+	}
+	if len(sent) != 2 || sent[0].Type != "map.fit" || sent[1].Type != "layer.set" || sent[1].Fields["on"] != true {
+		t.Errorf("sent = %+v", sent)
+	}
+
+	// A client that cannot ring events still gets them as citations.
+	plain := NewTurn(nil, nil, domain.AgentEvent{ID: "0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"})
+	if res := run(t, r, plain, "events_highlight", `{"ids":["0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"]}`); !strings.Contains(res.Content, "listed under the answer") {
+		t.Errorf("highlight without the capability: %s", res.Content)
+	}
+}
+
+func TestActionToAGoneClientFailsTheTurn(t *testing.T) {
+	r := newRegistry(t, &stubs{})
+	gone := errors.New("broken pipe")
+	turn := NewTurn([]string{"map.fit"}, func(Action) error { return gone })
+	run(t, r, turn, "map_fit", `{"bbox":[0,0,1,1]}`)
+	if !errors.Is(turn.Err(), gone) {
+		t.Errorf("Err = %v", turn.Err())
+	}
+}
+
+func TestToolErrors(t *testing.T) {
+	s := &stubs{tooLarge: true}
+	r := newRegistry(t, s)
+	for name, tc := range map[string]struct{ tool, input, want string }{
+		"unknown tool":     {"nope", `{}`, "unknown tool"},
+		"unknown field":    {"list_countries", `{"x":1}`, "unknown field"},
+		"bad event id":     {"get_event", `{"id":"42"}`, "event id"},
+		"missing event":    {"get_event", `{"id":"0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"}`, "no event"},
+		"unknown country":  {"country_summary", `{"iso2":"ZZ"}`, "unknown country"},
+		"bad country":      {"country_summary", `{"iso2":"Japan"}`, "alpha-2"},
+		"flights too wide": {"aircraft_in_view", `{"bbox":[-180,-90,180,90]}`, "too large"},
+		"since too old":    {"what_changed", `{"since":"2026-11-01T00:00:00Z"}`, "7 days"},
+		"hours":            {"heat_detections", `{"bbox":[0,0,1,1],"hours":72}`, "1 to 48"},
+	} {
+		res := run(t, r, nil, tc.tool, tc.input)
+		if !res.IsError || !strings.Contains(res.Content, tc.want) {
+			t.Errorf("%s: %s", name, res.Content)
+		}
+	}
+}
+
+func TestResultsFitTheCap(t *testing.T) {
+	s := &stubs{}
+	for i := 0; i < 50; i++ {
+		s.events = append(s.events, domain.EventRecord{ID: uuid.NewString(), SourceID: "usgs", Event: domain.Event{
+			Title: strings.Repeat("t", 200), Summary: strings.Repeat("s", 400),
+		}})
+	}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "search_events", `{"limit":50}`)
+	if res.IsError || len(res.Content) > MaxResultBytes {
+		t.Fatalf("%d bytes, error %v", len(res.Content), res.IsError)
+	}
+	if !strings.Contains(res.Content, `"truncated":true`) || !strings.Contains(res.Content, `"more":true`) {
+		t.Error("cut list not marked")
+	}
+}
+
+func TestGetEventTrimsLargeAttrs(t *testing.T) {
+	id := uuid.New()
+	track := make([]any, 40)
+	for i := range track {
+		track[i] = map[string]any{"lon": 130.0, "lat": 20.0, "at": "2026-12-02T00:00:00Z", "windKt": 80}
+	}
+	areas := make([]any, 400)
+	for i := range areas {
+		areas[i] = "Area number " + strings.Repeat("x", 20)
+	}
+	s := &stubs{detail: domain.EventDetail{EventRecord: domain.EventRecord{ID: id.String(), SourceID: "jma", Event: domain.Event{
+		Attrs: map[string]any{"track": track, "areas": areas, "class": "TY"},
+	}}}}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "get_event", `{"id":"`+id.String()+`"}`)
+	if res.IsError {
+		t.Fatal(res.Content)
+	}
+	if !strings.Contains(res.Content, `"attrsOmitted":["areas"]`) || !strings.Contains(res.Content, `"track"`) || !strings.Contains(res.Content, `"class":"TY"`) {
+		t.Errorf("trim kept the wrong attrs: %.300s", res.Content)
+	}
+}
+
+func TestGetEventDropsOldChangesToFit(t *testing.T) {
+	s := &stubs{detail: domain.EventDetail{EventRecord: domain.EventRecord{ID: uuid.NewString(), SourceID: "nws"}}}
+	for range 5 {
+		s.detail.Revisions = append(s.detail.Revisions, domain.Revision{Changes: map[string]any{"summary": strings.Repeat("x", 4000)}})
+	}
+	res := run(t, newRegistry(t, s), nil, "get_event", `{"id":"`+s.detail.ID+`"}`)
+	if n := strings.Count(res.Content, `"changes"`); res.IsError || n < 1 || n > 2 {
+		t.Errorf("%d changes, error %v, %d bytes", n, res.IsError, len(res.Content))
+	}
+}
+
+func TestGetEventRelatedAreCitable(t *testing.T) {
+	id := uuid.New()
+	rel := "7d1c2f9a-1111-4222-8333-944455566677"
+	s := &stubs{detail: domain.EventDetail{
+		EventRecord: domain.EventRecord{ID: id.String(), SourceID: "usgs-volcanoes"},
+		Related:     []domain.RelatedEvent{{ID: rel, SourceID: "eonet", Type: "volcano", Kind: "observed", Status: "active", Title: "Kilauea"}},
+	}}
+	r := newRegistry(t, s)
+	turn := NewTurn([]string{"events.highlight"}, func(Action) error { return nil })
+	res := run(t, r, turn, "get_event", `{"id":"`+id.String()+`"}`)
+	if res.IsError || !strings.Contains(res.Content, `"related":[{"id":"`+rel+`","source":"eonet"`) {
+		t.Fatalf("related missing: %s", res.Content)
+	}
+	if got := turn.Citations(""); len(got) != 1 || got[0] != id.String() {
+		t.Errorf("citations = %v: a related event is citable, not cited until pointed at", got)
+	}
+	run(t, r, turn, "events_highlight", `{"ids":["`+rel+`"]}`)
+	if got := turn.Citations(""); len(got) != 2 {
+		t.Errorf("citations = %v: a highlighted related event is cited", got)
+	}
+}
+
+func TestWhatChangedDefaults(t *testing.T) {
+	s := &stubs{}
+	r := newRegistry(t, s)
+	if res := run(t, r, nil, "what_changed", `{}`); res.IsError {
+		t.Fatal(res.Content)
+	}
+	if !s.lastChanges.Since.Equal(now.Add(-24 * time.Hour)) {
+		t.Errorf("since = %v", s.lastChanges.Since)
+	}
+}

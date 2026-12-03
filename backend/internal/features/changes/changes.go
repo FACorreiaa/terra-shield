@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -99,48 +100,17 @@ func (f *Feature) list(c *echo.Context) error {
 	if f.changes == nil {
 		return httpx.Abort(http.StatusServiceUnavailable, "database not configured")
 	}
-	v := c.Request().URL.Query()
 	now := f.now().UTC()
-	q := domain.ChangeQuery{Since: now.Add(-DefaultWindow)}
-	since, err := params.Time(v, "since")
+	q, limit, err := ParseQuery(c.Request().URL.Query(), now)
 	if err != nil {
 		return err
-	}
-	if since != nil {
-		if since.After(now.Add(skew)) || since.Before(now.Add(-MaxWindow-skew)) {
-			return httpx.BadRequest("since must be within the last 7 days")
-		}
-		q.Since = *since
-		if lo := now.Add(-MaxWindow); q.Since.Before(lo) {
-			q.Since = lo
-		}
-		if q.Since.After(now) {
-			q.Since = now
-		}
-	}
-	if q.Types, err = params.Types(v); err != nil {
-		return err
-	}
-	if q.Severities, err = params.Severities(v); err != nil {
-		return err
-	}
-	if q.Country, err = params.Country(v); err != nil {
-		return err
-	}
-	limit := defaultLimit
-	if s := v.Get("limit"); s != "" {
-		n, err := strconv.Atoi(s)
-		if err != nil || n < 1 || n > maxLimit {
-			return httpx.BadRequest("limit must be between 1 and " + strconv.Itoa(maxLimit))
-		}
-		limit = n
 	}
 
 	rows, err := f.changes.List(c.Request().Context(), q)
 	if err != nil {
 		return err
 	}
-	a := answer(rows, q.Since, now, limit)
+	a := Summarize(rows, q.Since, now, limit)
 	body, err := json.Marshal(a)
 	if err != nil {
 		return err
@@ -159,9 +129,50 @@ func (f *Feature) list(c *echo.Context) error {
 	return httpx.Cached(c, mimeJSON, body, httpx.ETag(etagSource), maxAge)
 }
 
-// answer counts every change, then lists the most severe first, newest
+// ParseQuery validates the parameters of GET /v1/changes the way the
+// endpoint does, for callers outside HTTP (the agent's tools, ADR 40), and
+// returns the query and the list limit.
+func ParseQuery(v url.Values, now time.Time) (domain.ChangeQuery, int, error) {
+	q := domain.ChangeQuery{Since: now.Add(-DefaultWindow)}
+	since, err := params.Time(v, "since")
+	if err != nil {
+		return q, 0, err
+	}
+	if since != nil {
+		if since.After(now.Add(skew)) || since.Before(now.Add(-MaxWindow-skew)) {
+			return q, 0, httpx.BadRequest("since must be within the last 7 days")
+		}
+		q.Since = *since
+		if lo := now.Add(-MaxWindow); q.Since.Before(lo) {
+			q.Since = lo
+		}
+		if q.Since.After(now) {
+			q.Since = now
+		}
+	}
+	if q.Types, err = params.Types(v); err != nil {
+		return q, 0, err
+	}
+	if q.Severities, err = params.Severities(v); err != nil {
+		return q, 0, err
+	}
+	if q.Country, err = params.Country(v); err != nil {
+		return q, 0, err
+	}
+	limit := defaultLimit
+	if s := v.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > maxLimit {
+			return q, 0, httpx.BadRequest("limit must be between 1 and " + strconv.Itoa(maxLimit))
+		}
+		limit = n
+	}
+	return q, limit, nil
+}
+
+// Summarize counts every change, then lists the most severe first, newest
 // first within a severity, cut at limit.
-func answer(rows []domain.Change, since, now time.Time, limit int) Answer {
+func Summarize(rows []domain.Change, since, now time.Time, limit int) Answer {
 	a := Answer{Since: since, GeneratedAt: now, Counts: map[string]int{}, ByType: []TypeCounts{}, Changes: []Item{}}
 	for _, k := range domain.ChangeKinds() {
 		a.Counts[string(k)] = 0

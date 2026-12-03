@@ -117,6 +117,27 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/stream`.
     /// - Remark: Generated from `#/paths//v1/stream/get(streamEvents)`.
     func streamEvents(_ input: Operations.StreamEvents.Input) async throws -> Operations.StreamEvents.Output
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
+    ///
+    /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/agent`.
+    /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)`.
+    func getAgent(_ input: Operations.GetAgent.Input) async throws -> Operations.GetAgent.Output
+    /// One Ask turn, answered as Server-Sent Events.
+    ///
+    /// The answer streams as named events, each with one JSON `data` line: `conversation` (AgentConversationEvent; again after a failover), `text` (AgentTextEvent), `tool` (AgentToolEvent), `action` (AgentAction: the client applies it), `notice` (AgentNoticeEvent), `reset` (`{}`: discard the partial answer), then `done` (AgentDoneEvent) or `error` (AgentErrorEvent), which end the turn. A comment line every 15 s is the heartbeat. Closing the request stops the turn; a turn that does not finish is not kept, so the next message continues from the last answer. Each client IP runs one turn at a time (429 `turn_running`) and about 20 an hour and 60 a day (429 `turn_limit`). A turn lasts at most 90 s.
+    ///
+    ///
+    /// - Remark: HTTP `POST /v1/agent/messages`.
+    /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)`.
+    func askAgent(_ input: Operations.AskAgent.Input) async throws -> Operations.AskAgent.Output
+    /// Clears a conversation now, instead of 24 hours after its last turn.
+    ///
+    /// - Remark: HTTP `DELETE /v1/agent/conversations/{id}`.
+    /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)`.
+    func deleteAgentConversation(_ input: Operations.DeleteAgentConversation.Input) async throws -> Operations.DeleteAgentConversation.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -319,6 +340,45 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
+    ///
+    /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/agent`.
+    /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)`.
+    public func getAgent(headers: Operations.GetAgent.Input.Headers = .init()) async throws -> Operations.GetAgent.Output {
+        try await getAgent(Operations.GetAgent.Input(headers: headers))
+    }
+    /// One Ask turn, answered as Server-Sent Events.
+    ///
+    /// The answer streams as named events, each with one JSON `data` line: `conversation` (AgentConversationEvent; again after a failover), `text` (AgentTextEvent), `tool` (AgentToolEvent), `action` (AgentAction: the client applies it), `notice` (AgentNoticeEvent), `reset` (`{}`: discard the partial answer), then `done` (AgentDoneEvent) or `error` (AgentErrorEvent), which end the turn. A comment line every 15 s is the heartbeat. Closing the request stops the turn; a turn that does not finish is not kept, so the next message continues from the last answer. Each client IP runs one turn at a time (429 `turn_running`) and about 20 an hour and 60 a day (429 `turn_limit`). A turn lasts at most 90 s.
+    ///
+    ///
+    /// - Remark: HTTP `POST /v1/agent/messages`.
+    /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)`.
+    public func askAgent(
+        headers: Operations.AskAgent.Input.Headers = .init(),
+        body: Operations.AskAgent.Input.Body
+    ) async throws -> Operations.AskAgent.Output {
+        try await askAgent(Operations.AskAgent.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Clears a conversation now, instead of 24 hours after its last turn.
+    ///
+    /// - Remark: HTTP `DELETE /v1/agent/conversations/{id}`.
+    /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)`.
+    public func deleteAgentConversation(
+        path: Operations.DeleteAgentConversation.Input.Path,
+        headers: Operations.DeleteAgentConversation.Input.Headers = .init()
+    ) async throws -> Operations.DeleteAgentConversation.Output {
+        try await deleteAgentConversation(Operations.DeleteAgentConversation.Input(
+            path: path,
+            headers: headers
+        ))
+    }
 }
 
 /// Server URLs defined in the OpenAPI document.
@@ -344,6 +404,426 @@ public enum Servers {
 public enum Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     public enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/AgentProvider`.
+        public struct AgentProvider: Codable, Hashable, Sendable {
+            /// Stable key to send as `provider`: anthropic, gemini or openai.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentProvider/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentProvider/model`.
+            public var model: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentProvider/label`.
+            public var label: Swift.String
+            /// Creates a new `AgentProvider`.
+            ///
+            /// - Parameters:
+            ///   - id: Stable key to send as `provider`: anthropic, gemini or openai.
+            ///   - model:
+            ///   - label:
+            public init(
+                id: Swift.String,
+                model: Swift.String,
+                label: Swift.String
+            ) {
+                self.id = id
+                self.model = model
+                self.label = label
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case model
+                case label
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentLimits`.
+        public struct AgentLimits: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/messageChars`.
+            public var messageChars: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/turnsPerHour`.
+            public var turnsPerHour: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/turnsPerDay`.
+            public var turnsPerDay: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/maxSteps`.
+            public var maxSteps: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/turnSeconds`.
+            public var turnSeconds: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AgentLimits/retentionHours`.
+            public var retentionHours: Swift.Int
+            /// Creates a new `AgentLimits`.
+            ///
+            /// - Parameters:
+            ///   - messageChars:
+            ///   - turnsPerHour:
+            ///   - turnsPerDay:
+            ///   - maxSteps:
+            ///   - turnSeconds:
+            ///   - retentionHours:
+            public init(
+                messageChars: Swift.Int,
+                turnsPerHour: Swift.Int,
+                turnsPerDay: Swift.Int,
+                maxSteps: Swift.Int,
+                turnSeconds: Swift.Int,
+                retentionHours: Swift.Int
+            ) {
+                self.messageChars = messageChars
+                self.turnsPerHour = turnsPerHour
+                self.turnsPerDay = turnsPerDay
+                self.maxSteps = maxSteps
+                self.turnSeconds = turnSeconds
+                self.retentionHours = retentionHours
+            }
+            public enum CodingKeys: String, CodingKey {
+                case messageChars
+                case turnsPerHour
+                case turnsPerDay
+                case maxSteps
+                case turnSeconds
+                case retentionHours
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentInfo`.
+        public struct AgentInfo: Codable, Hashable, Sendable {
+            /// In failover order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentInfo/providers`.
+            public var providers: [Components.Schemas.AgentProvider]
+            /// - Remark: Generated from `#/components/schemas/AgentInfo/defaultProvider`.
+            public var defaultProvider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentInfo/limits`.
+            public var limits: Components.Schemas.AgentLimits
+            /// Shown next to every answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentInfo/disclaimer`.
+            public var disclaimer: Swift.String
+            /// Creates a new `AgentInfo`.
+            ///
+            /// - Parameters:
+            ///   - providers: In failover order.
+            ///   - defaultProvider:
+            ///   - limits:
+            ///   - disclaimer: Shown next to every answer.
+            public init(
+                providers: [Components.Schemas.AgentProvider],
+                defaultProvider: Swift.String,
+                limits: Components.Schemas.AgentLimits,
+                disclaimer: Swift.String
+            ) {
+                self.providers = providers
+                self.defaultProvider = defaultProvider
+                self.limits = limits
+                self.disclaimer = disclaimer
+            }
+            public enum CodingKeys: String, CodingKey {
+                case providers
+                case defaultProvider
+                case limits
+                case disclaimer
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentMessage`.
+        public struct AgentMessage: Codable, Hashable, Sendable {
+            /// Omit to start a new conversation. A conversation keeps the provider of its first turn.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/conversationId`.
+            public var conversationId: Swift.String?
+            /// Omit for the server's default.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/provider`.
+            public var provider: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/message`.
+            public var message: Swift.String
+            /// The app's state, sent with every message (docs/agent.md): bbox, zoom, projection, filters, layers, selection, page, saved regions as name and bbox only, and location only after Locate. At most 16 KB.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/context`.
+            public struct ContextPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer
+                /// Creates a new `ContextPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The app's state, sent with every message (docs/agent.md): bbox, zoom, projection, filters, layers, selection, page, saved regions as name and bbox only, and location only after Locate. At most 16 KB.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/context`.
+            public var context: Components.Schemas.AgentMessage.ContextPayload?
+            /// The actions this client applies, e.g. `map.fit` or `layer.set:flights`; unknown ones are ignored.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentMessage/capabilities`.
+            public var capabilities: [Swift.String]?
+            /// Creates a new `AgentMessage`.
+            ///
+            /// - Parameters:
+            ///   - conversationId: Omit to start a new conversation. A conversation keeps the provider of its first turn.
+            ///   - provider: Omit for the server's default.
+            ///   - message:
+            ///   - context: The app's state, sent with every message (docs/agent.md): bbox, zoom, projection, filters, layers, selection, page, saved regions as name and bbox only, and location only after Locate. At most 16 KB.
+            ///   - capabilities: The actions this client applies, e.g. `map.fit` or `layer.set:flights`; unknown ones are ignored.
+            public init(
+                conversationId: Swift.String? = nil,
+                provider: Swift.String? = nil,
+                message: Swift.String,
+                context: Components.Schemas.AgentMessage.ContextPayload? = nil,
+                capabilities: [Swift.String]? = nil
+            ) {
+                self.conversationId = conversationId
+                self.provider = provider
+                self.message = message
+                self.context = context
+                self.capabilities = capabilities
+            }
+            public enum CodingKeys: String, CodingKey {
+                case conversationId
+                case provider
+                case message
+                case context
+                case capabilities
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.conversationId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .conversationId
+                )
+                self.provider = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .provider
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                self.context = try container.decodeIfPresent(
+                    Components.Schemas.AgentMessage.ContextPayload.self,
+                    forKey: .context
+                )
+                self.capabilities = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .capabilities
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "conversationId",
+                    "provider",
+                    "message",
+                    "context",
+                    "capabilities"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentConversationEvent`.
+        public struct AgentConversationEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentConversationEvent/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentConversationEvent/provider`.
+            public var provider: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentConversationEvent/model`.
+            public var model: Swift.String
+            /// Creates a new `AgentConversationEvent`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - provider:
+            ///   - model:
+            public init(
+                id: Swift.String,
+                provider: Swift.String,
+                model: Swift.String
+            ) {
+                self.id = id
+                self.provider = provider
+                self.model = model
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case provider
+                case model
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentTextEvent`.
+        public struct AgentTextEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentTextEvent/delta`.
+            public var delta: Swift.String
+            /// Creates a new `AgentTextEvent`.
+            ///
+            /// - Parameters:
+            ///   - delta:
+            public init(delta: Swift.String) {
+                self.delta = delta
+            }
+            public enum CodingKeys: String, CodingKey {
+                case delta
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentToolEvent`.
+        public struct AgentToolEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentToolEvent/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentToolEvent/status`.
+            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case started = "started"
+                case done = "done"
+                case error = "error"
+            }
+            /// - Remark: Generated from `#/components/schemas/AgentToolEvent/status`.
+            public var status: Components.Schemas.AgentToolEvent.StatusPayload
+            /// Creates a new `AgentToolEvent`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - status:
+            public init(
+                name: Swift.String,
+                status: Components.Schemas.AgentToolEvent.StatusPayload
+            ) {
+                self.name = name
+                self.status = status
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case status
+            }
+        }
+        /// A client action (docs/agent.md "Client actions"): map.fit {bbox}, map.flyTo {lon, lat, zoom}, filters.set {types, minimumSeverity, kinds, window, includeResolved}, layer.set {layer, on}, event.open {id}, country.open {iso2}, events.highlight {ids}. Ignore unknown types.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AgentAction`.
+        public struct AgentAction: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentAction/type`.
+            public var _type: Swift.String
+            /// A container of undocumented properties.
+            public var additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer
+            /// Creates a new `AgentAction`.
+            ///
+            /// - Parameters:
+            ///   - _type:
+            ///   - additionalProperties: A container of undocumented properties.
+            public init(
+                _type: Swift.String,
+                additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer = .init()
+            ) {
+                self._type = _type
+                self.additionalProperties = additionalProperties
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _type = "type"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self._type = try container.decode(
+                    Swift.String.self,
+                    forKey: ._type
+                )
+                additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [
+                    "type"
+                ])
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(
+                    self._type,
+                    forKey: ._type
+                )
+                try encoder.encodeAdditionalProperties(additionalProperties)
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentNoticeEvent`.
+        public struct AgentNoticeEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentNoticeEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case failover = "failover"
+            }
+            /// - Remark: Generated from `#/components/schemas/AgentNoticeEvent/kind`.
+            public var kind: Components.Schemas.AgentNoticeEvent.KindPayload
+            /// The provider answering now.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentNoticeEvent/provider`.
+            public var provider: Swift.String
+            /// Creates a new `AgentNoticeEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - provider: The provider answering now.
+            public init(
+                kind: Components.Schemas.AgentNoticeEvent.KindPayload,
+                provider: Swift.String
+            ) {
+                self.kind = kind
+                self.provider = provider
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case provider
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentDoneEvent`.
+        public struct AgentDoneEvent: Codable, Hashable, Sendable {
+            /// The events the answer is about, from this turn or an earlier one; each opens the event.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentDoneEvent/citations`.
+            public var citations: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/AgentDoneEvent/provider`.
+            public var provider: Swift.String
+            /// Creates a new `AgentDoneEvent`.
+            ///
+            /// - Parameters:
+            ///   - citations: The events the answer is about, from this turn or an earlier one; each opens the event.
+            ///   - provider:
+            public init(
+                citations: [Swift.String],
+                provider: Swift.String
+            ) {
+                self.citations = citations
+                self.provider = provider
+            }
+            public enum CodingKeys: String, CodingKey {
+                case citations
+                case provider
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentErrorEvent`.
+        public struct AgentErrorEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentErrorEvent/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case unavailable = "unavailable"
+                case steps = "steps"
+                case timeout = "timeout"
+                case _internal = "internal"
+            }
+            /// - Remark: Generated from `#/components/schemas/AgentErrorEvent/code`.
+            public var code: Components.Schemas.AgentErrorEvent.CodePayload
+            /// Shown as the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentErrorEvent/message`.
+            public var message: Swift.String
+            /// Creates a new `AgentErrorEvent`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - message: Shown as the answer.
+            public init(
+                code: Components.Schemas.AgentErrorEvent.CodePayload,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Error`.
         public struct _Error: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Error/error`.
@@ -7230,6 +7710,760 @@ public enum Operations {
             public static var allCases: [Self] {
                 [
                     .textEventStream,
+                    .json
+                ]
+            }
+        }
+    }
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
+    ///
+    /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/agent`.
+    /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)`.
+    public enum GetAgent {
+        public static let id: Swift.String = "getAgent"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/agent/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAgent.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAgent.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetAgent.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetAgent.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.AgentInfo)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.AgentInfo {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetAgent.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetAgent.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Ask is on.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetAgent.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetAgent.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/GET/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/GET/responses/503/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetAgent.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetAgent.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// Ask is off (`agent_off`) or resting (`agent_resting`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.GetAgent.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.GetAgent.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/get(getAgent)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// One Ask turn, answered as Server-Sent Events.
+    ///
+    /// The answer streams as named events, each with one JSON `data` line: `conversation` (AgentConversationEvent; again after a failover), `text` (AgentTextEvent), `tool` (AgentToolEvent), `action` (AgentAction: the client applies it), `notice` (AgentNoticeEvent), `reset` (`{}`: discard the partial answer), then `done` (AgentDoneEvent) or `error` (AgentErrorEvent), which end the turn. A comment line every 15 s is the heartbeat. Closing the request stops the turn; a turn that does not finish is not kept, so the next message continues from the last answer. Each client IP runs one turn at a time (429 `turn_running`) and about 20 an hour and 60 a day (429 `turn_limit`). A turn lasts at most 90 s.
+    ///
+    ///
+    /// - Remark: HTTP `POST /v1/agent/messages`.
+    /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)`.
+    public enum AskAgent {
+        public static let id: Swift.String = "askAgent"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AskAgent.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AskAgent.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.AskAgent.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.AgentMessage)
+            }
+            public var body: Operations.AskAgent.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.AskAgent.Input.Headers = .init(),
+                body: Operations.AskAgent.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/200/content/text\/event-stream`.
+                    case textEventStream(OpenAPIRuntime.HTTPBody)
+                    /// The associated value of the enum case if `self` is `.textEventStream`.
+                    ///
+                    /// - Throws: An error if `self` is not `.textEventStream`.
+                    /// - SeeAlso: `.textEventStream`.
+                    public var textEventStream: OpenAPIRuntime.HTTPBody {
+                        get throws {
+                            switch self {
+                            case let .textEventStream(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AskAgent.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AskAgent.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The turn's events.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.AskAgent.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.AskAgent.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// A parameter is malformed.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/409/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AskAgent.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AskAgent.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// A turn is still running on this conversation (code `conversation_busy`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.AskAgent.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.AskAgent.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct UnsupportedMediaType: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/415/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/415/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AskAgent.Output.UnsupportedMediaType.Body
+                /// Creates a new `UnsupportedMediaType`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AskAgent.Output.UnsupportedMediaType.Body) {
+                    self.body = body
+                }
+            }
+            /// The body is not `application/json` (code `unsupported_media_type`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/415`.
+            ///
+            /// HTTP response code: `415 unsupportedMediaType`.
+            case unsupportedMediaType(Operations.AskAgent.Output.UnsupportedMediaType)
+            /// The associated value of the enum case if `self` is `.unsupportedMediaType`.
+            ///
+            /// - Throws: An error if `self` is not `.unsupportedMediaType`.
+            /// - SeeAlso: `.unsupportedMediaType`.
+            public var unsupportedMediaType: Operations.AskAgent.Output.UnsupportedMediaType {
+                get throws {
+                    switch self {
+                    case let .unsupportedMediaType(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unsupportedMediaType",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/responses/503/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AskAgent.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AskAgent.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// Ask is off (`agent_off`) or resting (`agent_resting`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.AskAgent.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.AskAgent.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/messages/post(askAgent)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case textEventStream
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "text/event-stream":
+                    self = .textEventStream
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .textEventStream:
+                    return "text/event-stream"
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .textEventStream,
+                    .json
+                ]
+            }
+        }
+    }
+    /// Clears a conversation now, instead of 24 hours after its last turn.
+    ///
+    /// - Remark: HTTP `DELETE /v1/agent/conversations/{id}`.
+    /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)`.
+    public enum DeleteAgentConversation {
+        public static let id: Swift.String = "deleteAgentConversation"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/agent/conversations/{id}/DELETE/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/conversations/{id}/DELETE/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.DeleteAgentConversation.Input.Path
+            /// - Remark: Generated from `#/paths/v1/agent/conversations/{id}/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteAgentConversation.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteAgentConversation.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DeleteAgentConversation.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.DeleteAgentConversation.Input.Path,
+                headers: Operations.DeleteAgentConversation.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Gone, or never existed.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.DeleteAgentConversation.Output.NoContent)
+            /// Gone, or never existed.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.DeleteAgentConversation.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// A parameter is malformed.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request took longer than 10 s, or the database is unreachable (code `unavailable`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses.Unavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses.Unavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/conversations/{id}/delete(deleteAgentConversation)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
                     .json
                 ]
             }

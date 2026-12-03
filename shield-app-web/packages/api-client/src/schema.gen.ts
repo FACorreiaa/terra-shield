@@ -303,10 +303,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
+         * @description A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
+         */
+        get: operations["getAgent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One Ask turn, answered as Server-Sent Events.
+         * @description The answer streams as named events, each with one JSON `data` line: `conversation` (AgentConversationEvent; again after a failover), `text` (AgentTextEvent), `tool` (AgentToolEvent), `action` (AgentAction: the client applies it), `notice` (AgentNoticeEvent), `reset` (`{}`: discard the partial answer), then `done` (AgentDoneEvent) or `error` (AgentErrorEvent), which end the turn. A comment line every 15 s is the heartbeat. Closing the request stops the turn; a turn that does not finish is not kept, so the next message continues from the last answer. Each client IP runs one turn at a time (429 `turn_running`) and about 20 an hour and 60 a day (429 `turn_limit`). A turn lasts at most 90 s.
+         */
+        post: operations["askAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Clears a conversation now, instead of 24 hours after its last turn. */
+        delete: operations["deleteAgentConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AgentProvider: {
+            /** @description Stable key to send as `provider`: anthropic, gemini or openai. */
+            id: string;
+            model: string;
+            label: string;
+        };
+        AgentLimits: {
+            messageChars: number;
+            turnsPerHour: number;
+            turnsPerDay: number;
+            maxSteps: number;
+            turnSeconds: number;
+            retentionHours: number;
+        };
+        AgentInfo: {
+            /** @description In failover order. */
+            providers: components["schemas"]["AgentProvider"][];
+            defaultProvider: string;
+            limits: components["schemas"]["AgentLimits"];
+            /** @description Shown next to every answer. */
+            disclaimer: string;
+        };
+        AgentMessage: {
+            /**
+             * Format: uuid
+             * @description Omit to start a new conversation. A conversation keeps the provider of its first turn.
+             */
+            conversationId?: string | null;
+            /** @description Omit for the server's default. */
+            provider?: string | null;
+            message: string;
+            /** @description The app's state, sent with every message (docs/agent.md): bbox, zoom, projection, filters, layers, selection, page, saved regions as name and bbox only, and location only after Locate. At most 16 KB. */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The actions this client applies, e.g. `map.fit` or `layer.set:flights`; unknown ones are ignored. */
+            capabilities?: string[];
+        };
+        AgentConversationEvent: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            model: string;
+        };
+        AgentTextEvent: {
+            delta: string;
+        };
+        AgentToolEvent: {
+            name: string;
+            /** @enum {string} */
+            status: "started" | "done" | "error";
+        };
+        /** @description A client action (docs/agent.md "Client actions"): map.fit {bbox}, map.flyTo {lon, lat, zoom}, filters.set {types, minimumSeverity, kinds, window, includeResolved}, layer.set {layer, on}, event.open {id}, country.open {iso2}, events.highlight {ids}. Ignore unknown types. */
+        AgentAction: {
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AgentNoticeEvent: {
+            /** @enum {string} */
+            kind: "failover";
+            /** @description The provider answering now. */
+            provider: string;
+        };
+        AgentDoneEvent: {
+            /** @description The events the answer is about, from this turn or an earlier one; each opens the event. */
+            citations: string[];
+            provider: string;
+        };
+        AgentErrorEvent: {
+            /** @enum {string} */
+            code: "unavailable" | "steps" | "timeout" | "internal";
+            /** @description Shown as the answer. */
+            message: string;
+        };
         Error: {
             error: boolean;
             code: string;
@@ -1482,6 +1614,115 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ask is on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInfo"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Ask is off (`agent_off`) or resting (`agent_resting`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    askAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentMessage"];
+            };
+        };
+        responses: {
+            /** @description The turn's events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description A turn is still running on this conversation (code `conversation_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The body is not `application/json` (code `unsupported_media_type`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Ask is off (`agent_off`) or resting (`agent_resting`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteAgentConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone, or never existed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
     };

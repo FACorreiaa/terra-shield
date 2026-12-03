@@ -23,6 +23,8 @@ type Repositories struct {
 	WarningAreas *WarningAreaRepository
 	// NWSZones are NOAA's public forecast zones, for tsunami warnings.
 	NWSZones *NWSZoneRepository
+	// Agent is Ask's conversations and spend (ADR 40).
+	Agent *AgentRepository
 }
 
 // New builds all repositories on pool.
@@ -38,6 +40,7 @@ func New(pool *pgxpool.Pool) *Repositories {
 
 		WarningAreas: NewWarningAreaRepository(pool),
 		NWSZones:     NewNWSZoneRepository(pool),
+		Agent:        NewAgentRepository(pool),
 	}
 }
 

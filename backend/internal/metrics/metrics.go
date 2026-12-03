@@ -137,6 +137,10 @@ func Handler() http.Handler { return promhttp.Handler() }
 // StreamRoute is the live stream, excluded from request latency.
 const StreamRoute = "/v1/stream"
 
+// AgentRoute is one Ask turn, streamed for up to 90 seconds: excluded from
+// request latency like the stream.
+const AgentRoute = "/v1/agent/messages"
+
 // HTTPMiddleware records request counts and latency. Unmatched requests are
 // labeled "unmatched" so scanners cannot grow the series count.
 func HTTPMiddleware() echo.MiddlewareFunc {
@@ -150,7 +154,7 @@ func HTTPMiddleware() echo.MiddlewareFunc {
 			}
 			status := httpx.StatusOf(c, err)
 			httpRequests.WithLabelValues(route, c.Request().Method, strconv.Itoa(status/100)+"xx").Inc()
-			if route != StreamRoute { // a stream lasts minutes; it would swamp the latency buckets
+			if route != StreamRoute && route != AgentRoute { // a stream lasts minutes; it would swamp the latency buckets
 				httpDuration.WithLabelValues(route).Observe(time.Since(start).Seconds())
 			}
 			return err

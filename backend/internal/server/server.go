@@ -45,7 +45,7 @@ type Server struct {
 	Handler http.Handler
 }
 
-// bodyLimit caps request bodies; the public API is read-only.
+// bodyLimit caps request bodies; only Ask turns (POST /v1/agent/messages) carry one.
 const bodyLimit = 64 * 1024
 
 // New builds the server and mounts features.
@@ -106,16 +106,22 @@ func New(d *Deps, features []Feature) (*Server, error) {
 	return &Server{Echo: e, Handler: e}, nil
 }
 
-func isStream(c *echo.Context) bool { return c.Request().URL.Path == metrics.StreamRoute }
+// isStream: the live stream and an Ask turn write events for longer than
+// the request timeout, and gzip would hold each event back.
+func isStream(c *echo.Context) bool {
+	p := c.Request().URL.Path
+	return p == metrics.StreamRoute || p == metrics.AgentRoute
+}
 
 // corsConfig lets browser clients on the allowed origins read responses,
-// revalidate with ETags and resume the stream. No credentials: the API is
-// public and anonymous.
+// revalidate with ETags, resume the stream, and send Ask turns (POST with
+// a JSON body, DELETE a conversation). No credentials: the API is public
+// and anonymous.
 func corsConfig(origins []string) echomw.CORSConfig {
 	return echomw.CORSConfig{
 		AllowOrigins: origins,
-		AllowMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions},
-		AllowHeaders: []string{"Accept", "If-None-Match", "Last-Event-ID"},
+		AllowMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPost, http.MethodDelete},
+		AllowHeaders: []string{"Accept", "If-None-Match", "Last-Event-ID", "Content-Type"},
 		// Not CORS-safelisted, so a script cannot read them unless exposed.
 		ExposeHeaders: []string{"ETag", "Retry-After", echo.HeaderXRequestID},
 		MaxAge:        int((10 * time.Minute).Seconds()),
