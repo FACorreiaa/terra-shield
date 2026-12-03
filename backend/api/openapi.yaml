@@ -830,7 +830,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Event"
         - type: object
-          required: [geometry, sourceInfo, revisions]
+          required: [geometry, sourceInfo, revisions, related]
           properties:
             geometry: { $ref: "#/components/schemas/Geometry" }
             sourceInfo: { $ref: "#/components/schemas/Source" }
@@ -838,6 +838,25 @@ components:
               type: array
               description: Newest first, at most 50.
               items: { $ref: "#/components/schemas/Revision" }
+            related:
+              type: array
+              description: >
+                ADR 41. Other sources' events for the same volcano, joined by its
+                GVP number (EONET's eruptions, USGS alert levels, VAAC ash):
+                linked, never merged, so counts and lists are unchanged. Official
+                warnings first, then by source; at most 10; empty for other types.
+                Each id opens through this endpoint, an opt-in type included.
+              items: { $ref: "#/components/schemas/RelatedEvent" }
+    RelatedEvent:
+      type: object
+      required: [id, source, type, kind, status, title]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string }
+        type: { $ref: "#/components/schemas/OpenEventType" }
+        kind: { $ref: "#/components/schemas/EventKind" }
+        status: { $ref: "#/components/schemas/EventStatus" }
+        title: { type: string }
     Country:
       type: object
       required: [iso2, iso3, name, activeEvents, bbox]

@@ -97,4 +97,17 @@ type EventDetail struct {
 	EventRecord
 	Source    SourceStatus
 	Revisions []Revision
+	// Related are other sources' events for the same thing (ADR 41):
+	// linked, never merged.
+	Related []RelatedEvent
+}
+
+// RelatedEvent is one event another source reports for the same volcano.
+type RelatedEvent struct {
+	ID       string
+	SourceID string
+	Type     EventType
+	Kind     Kind
+	Status   Status
+	Title    string
 }

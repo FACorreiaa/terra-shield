@@ -1354,25 +1354,34 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/EventDetail/value2/revisions`.
                 public var revisions: [Components.Schemas.Revision]
+                /// ADR 41. Other sources' events for the same volcano, joined by its GVP number (EONET's eruptions, USGS alert levels, VAAC ash): linked, never merged, so counts and lists are unchanged. Official warnings first, then by source; at most 10; empty for other types. Each id opens through this endpoint, an opt-in type included.
+                ///
+                ///
+                /// - Remark: Generated from `#/components/schemas/EventDetail/value2/related`.
+                public var related: [Components.Schemas.RelatedEvent]
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
                 ///   - geometry:
                 ///   - sourceInfo:
                 ///   - revisions: Newest first, at most 50.
+                ///   - related: ADR 41. Other sources' events for the same volcano, joined by its GVP number (EONET's eruptions, USGS alert levels, VAAC ash): linked, never merged, so counts and lists are unchanged. Official warnings first, then by source; at most 10; empty for other types. Each id opens through this endpoint, an opt-in type included.
                 public init(
                     geometry: Components.Schemas.Geometry,
                     sourceInfo: Components.Schemas.Source,
-                    revisions: [Components.Schemas.Revision]
+                    revisions: [Components.Schemas.Revision],
+                    related: [Components.Schemas.RelatedEvent]
                 ) {
                     self.geometry = geometry
                     self.sourceInfo = sourceInfo
                     self.revisions = revisions
+                    self.related = related
                 }
                 public enum CodingKeys: String, CodingKey {
                     case geometry
                     case sourceInfo
                     case revisions
+                    case related
                 }
             }
             /// - Remark: Generated from `#/components/schemas/EventDetail/value2`.
@@ -1396,6 +1405,53 @@ public enum Components {
             public func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RelatedEvent`.
+        public struct RelatedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/source`.
+            public var source: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/type`.
+            public var _type: Components.Schemas.OpenEventType
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/kind`.
+            public var kind: Components.Schemas.EventKind
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/status`.
+            public var status: Components.Schemas.EventStatus
+            /// - Remark: Generated from `#/components/schemas/RelatedEvent/title`.
+            public var title: Swift.String
+            /// Creates a new `RelatedEvent`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - source:
+            ///   - _type:
+            ///   - kind:
+            ///   - status:
+            ///   - title:
+            public init(
+                id: Swift.String,
+                source: Swift.String,
+                _type: Components.Schemas.OpenEventType,
+                kind: Components.Schemas.EventKind,
+                status: Components.Schemas.EventStatus,
+                title: Swift.String
+            ) {
+                self.id = id
+                self.source = source
+                self._type = _type
+                self.kind = kind
+                self.status = status
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case source
+                case _type = "type"
+                case kind
+                case status
+                case title
             }
         }
         /// - Remark: Generated from `#/components/schemas/Country`.

@@ -195,7 +195,48 @@ WHERE e.id = $1`, id)
 		}
 		d.Revisions = append(d.Revisions, domain.Revision{At: rv.At, Changes: changes})
 	}
+	if d.Related, err = r.related(ctx, &d.EventRecord); err != nil {
+		return d, fmt.Errorf("event %s related: %w", id, err)
+	}
 	return d, nil
+}
+
+// maxRelated bounds the related events returned with an event.
+const maxRelated = 10
+
+// related lists the other sources' events for the same volcano (ADR 41), joined by
+// its GVP number (attrs.vnum: EONET's volcanoes, USGS's alert levels and
+// the VAAC's ash): official warnings first, then by source, so the list
+// keeps its order between reads. It is read, never stored, so a purged or
+// superseded event leaves no dangling id. Other types link to nothing.
+func (r *EventRepository) related(ctx context.Context, rec *domain.EventRecord) ([]domain.RelatedEvent, error) {
+	out := []domain.RelatedEvent{}
+	vnum, _ := rec.Attrs["vnum"].(string)
+	if vnum == "" || (rec.Type != domain.TypeVolcano && rec.Type != domain.TypeVolcanicAsh) {
+		return out, nil
+	}
+	rows, err := r.pool.Query(ctx, `
+SELECT e.id::text, e.source_id, e.type, e.kind, e.status, e.title
+FROM events e
+WHERE e.type IN ('volcano', 'volcanic_ash') AND e.attrs ->> 'vnum' = $1 AND e.source_id <> $2
+ORDER BY e.kind = 'warning' DESC, e.source_id, e.status = 'active' DESC, e.updated_at DESC, e.id
+LIMIT $3`, vnum, rec.SourceID, maxRelated)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			rel                domain.RelatedEvent
+			typ, kind, status string
+		)
+		if err := rows.Scan(&rel.ID, &rel.SourceID, &typ, &kind, &status, &rel.Title); err != nil {
+			return nil, err
+		}
+		rel.Type, rel.Kind, rel.Status = domain.EventType(typ), domain.Kind(kind), domain.Status(status)
+		out = append(out, rel)
+	}
+	return out, rows.Err()
 }
 
 func listFilters(b *sqlBuilder, q *domain.EventQuery) string {

@@ -68,6 +68,7 @@ Names follow USGS's where they mean the same. No `sig`, `tsunami`, `reviewStatus
 | `eonetUrl` | string, **always** | The EONET record |
 | `magnitudeValue` | number | Latest magnitude: burned area for wildfires |
 | `magnitudeUnit` | string | `acres` · `hectare` · … |
+| `vnum` | string | Volcanoes only: GVP volcano number, from the Smithsonian page EONET links (`volcano.cfm?vn=`); the join key with USGS's volcanoes and the VAAC's ash (ADR 41) |
 
 ## Meteoalarm (EU weather warnings)
 

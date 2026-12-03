@@ -168,12 +168,23 @@ type Revision struct {
 	Changes map[string]any `json:"changes"`
 }
 
+// RelatedEvent is one other source's event for the same thing (ADR 41).
+type RelatedEvent struct {
+	ID     string           `json:"id"`
+	Source string           `json:"source"`
+	Type   domain.EventType `json:"type"`
+	Kind   domain.Kind      `json:"kind"`
+	Status domain.Status    `json:"status"`
+	Title  string           `json:"title"`
+}
+
 // EventDetail is the wire shape of GET /v1/events/{id}.
 type EventDetail struct {
 	Event
 	Geometry   json.RawMessage `json:"geometry"`
 	SourceInfo sources.Source  `json:"sourceInfo"`
 	Revisions  []Revision      `json:"revisions"`
+	Related    []RelatedEvent  `json:"related"`
 }
 
 func toWireDetail(d *domain.EventDetail, now time.Time) EventDetail {
@@ -181,10 +192,15 @@ func toWireDetail(d *domain.EventDetail, now time.Time) EventDetail {
 	for _, r := range d.Revisions {
 		revs = append(revs, Revision{At: r.At.UTC(), Changes: r.Changes})
 	}
+	related := make([]RelatedEvent, 0, len(d.Related))
+	for _, r := range d.Related {
+		related = append(related, RelatedEvent{ID: r.ID, Source: r.SourceID, Type: r.Type, Kind: r.Kind, Status: r.Status, Title: r.Title})
+	}
 	return EventDetail{
 		Event:      FromRecord(&d.EventRecord),
 		Geometry:   d.Geometry,
 		SourceInfo: sources.FromStatus(&d.Source, now),
 		Revisions:  revs,
+		Related:    related,
 	}
 }

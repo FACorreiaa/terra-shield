@@ -84,8 +84,21 @@ func TestParseEdgeCases(t *testing.T) {
 
 	v := m["EONET_V1"]
 	if v.Type != domain.TypeVolcano || v.Severity != "minor" || v.SourceSeverity != "" || v.Summary != "" ||
-		v.URL != "https://volcano.si.edu/volcano.cfm?vn=211060" {
+		v.URL != "https://volcano.si.edu/volcano.cfm?vn=211060" || v.Attrs["vnum"] != "211060" {
 		t.Errorf("volcano %+v", v)
+	}
+	for link, want := range map[string]string{
+		"https://volcano.si.edu/volcano.cfm?vn=344040":       "344040",
+		"http://volcano.si.edu/volcano.cfm?vn=290111&vtab=x": "290111",
+		"https://volcano.si.edu/volcano.cfm?vn=34404a":       "",
+		"https://volcano.si.edu/volcano.cfm":                 "",
+		"https://example.org/volcano.cfm?vn=344040":          "",
+		"https://evilvolcano.si.edu/volcano.cfm?vn=344040":   "",
+		"https://volcano.si.edu/volcano.cfm?vn=34404":        "",
+	} {
+		if got := gvpNumber(link); got != want {
+			t.Errorf("gvpNumber(%q) = %q, want %q", link, got, want)
+		}
 	}
 
 	// Observations arrive out of order: the latest one wins, the earliest
