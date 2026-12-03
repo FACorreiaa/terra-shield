@@ -711,7 +711,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        that record's own title. Order and the limit of 10 are the server's. No section when nothing
        is related, or while the detail loads.
      - **Back returns:** following a link adds a history step, unlike choosing another event in the
-       list, which replaces it. The other report opens at its top, with focus on its title.
+       list, which replaces it. Each report opens at its top, Back included, with focus on its
+       title. Closing the second report replaces its step, so Back after Close opens the first one.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

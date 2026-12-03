@@ -9,7 +9,7 @@ import { sourceOf } from "@/features/detail/officialSource.ts";
 import { SelectedAircraft } from "@/features/flights/SelectedAircraft.tsx";
 
 import { useLiveMap } from "./liveMapContext.ts";
-import { useFocusOnOpen } from "./useDetailFocus.ts";
+import { useFocusOnOpen, useTopOnReplace } from "./useDetailFocus.ts";
 import { useShowOnMap } from "./useShowOnMap.ts";
 
 function SelectedEvent(): ReactElement | undefined {
@@ -48,6 +48,7 @@ function SelectedEvent(): ReactElement | undefined {
 function SelectedDetail(): ReactElement | undefined {
   const { selectedId, selected, aircraftHex, selectAircraft } = useLiveMap();
   const shown = selectedId ?? aircraftHex;
+  useTopOnReplace(shown);
   useFocusOnOpen(shown !== undefined && selected === undefined ? `${shown} loading` : shown);
   const closeAircraft = useCallback(() => {
     selectAircraft(undefined);
