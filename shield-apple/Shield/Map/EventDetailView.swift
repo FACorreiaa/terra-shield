@@ -342,8 +342,8 @@ private struct KeyFigures: View {
 
 // MARK: - Forecast track
 
-/// An NHC storm's forecast, point by point (ADR 32): when, the wind and the type the advisory
-/// forecasts. The map draws the same points as a line, which VoiceOver can't read; this is it
+/// An NHC or JMA storm's forecast, point by point (ADR 32, 37): when, the wind and the type the
+/// report gives. The map draws the same points as a line, which VoiceOver can't read; this is it
 /// in words.
 private struct ForecastTrack: View {
     let forecast: CycloneForecast
@@ -355,8 +355,8 @@ private struct ForecastTrack: View {
                 .tracking(ShieldTracking.micro)
                 .foregroundStyle(Color.faint)
                 .accessibilityAddTraits(.isHeader)
-            if let advisory {
-                Text(advisory)
+            if let caption {
+                Text(caption)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -378,14 +378,14 @@ private struct ForecastTrack: View {
         }
     }
 
-    /// "Advisory 006, issued 22 Aug, 03:00 UTC".
-    private var advisory: String? {
-        switch (forecast.advisory, forecast.issuedAt) {
-        case let (number?, issued?): "Advisory \(number), issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
-        case let (number?, nil): "Advisory \(number)"
-        case let (nil, issued?): "Issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
-        case (nil, nil): nil
-        }
+    /// "Advisory 006, issued 22 Aug, 03:00 UTC", and how the winds are averaged when the source
+    /// says: "Report 55, issued 13 Sep, 12:45 UTC. Winds are 10-minute averages."
+    private var caption: String? {
+        let issued = forecast.issuedAt.map { "issued \(HazardEvent.utcDay($0)), \(Freshness.utcClock($0))" }
+        let report = [forecast.reportLabel, issued].compactMap { $0 }.joined(separator: ", ")
+        let parts = [report.isEmpty ? nil : report.prefix(1).uppercased() + report.dropFirst(), forecast.windNote]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ". ")
     }
 
     /// "22 Aug, 12:00 UTC", or "Forecast hour 12" when the source sent no time: hours count from

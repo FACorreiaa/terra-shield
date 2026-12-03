@@ -3,7 +3,7 @@ import ShieldCore
 import XCTest
 @testable import Shield
 
-/// The forecast track of an NHC storm on the map (ADR 32): a solid line through the forecast
+/// The forecast track of an NHC or JMA storm on the map (ADR 32, 37): a solid line through the forecast
 /// points, over the dashed cone. Built from the event's attrs, so it draws before the detail
 /// (and the cone) loads.
 @MainActor
@@ -54,6 +54,13 @@ final class CycloneTrackTests: XCTestCase {
             let dot = MKMapRect(x: p.x - margin, y: p.y - margin, width: margin * 2, height: margin * 2)
             XCTAssertTrue(line.boundingMapRect.contains(dot), "the dot at \(p) reaches past the track's bounds")
         }
+    }
+
+    /// A JMA typhoon has no `stormId`; it draws the same way (ADR 37).
+    func testATyphoonHasATrackToo() throws {
+        var typhoon = storm([(0, 25.5, 125.5), (1, 25.6, 125.4), (24, 27.5, 124.1)], stormId: nil)
+        typhoon.source = "jma"
+        XCTAssertEqual(try XCTUnwrap(EventArea.track(for: typhoon)).pointCount, 3)
     }
 
     func testOnlyAStormWithATrackHasOne() {

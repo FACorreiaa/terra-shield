@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import ShieldCore
 
-/// NHC's five-day track (ADR 32, docs/attrs.md "NHC cyclone forecasts"): `attrs.forecast` on a
-/// storm with a `stormId`. The cone is the event's geometry and draws already; the track is
-/// read here for the map's line and the detail's list.
+/// NHC's and JMA's five-day tracks (ADR 32 and 37, docs/attrs.md "NHC cyclone forecasts" and "JMA
+/// typhoon forecasts"): `attrs.forecast` on their storms. The cone is the event's geometry and
+/// draws already; the track is read here for the map's line and the detail's list.
 struct CycloneForecastTests {
     private func decode(_ json: String) throws -> HazardEvent {
         try JSONDecoder.shield.decode(HazardEvent.self, from: Data(json.utf8))
@@ -16,7 +16,8 @@ struct CycloneForecastTests {
 
     @Test func franklinsTrackIsItsNinePointsInOrder() throws {
         let forecast = try #require(try decode(CycloneFixture.franklin).cycloneForecast)
-        #expect(forecast.advisory == "006")
+        #expect(forecast.agency == .nhc)
+        #expect(forecast.report == "006")
         #expect(forecast.issuedAt == date("2023-08-22T03:00:00Z"))
         #expect(forecast.points.map(\.hoursAhead) == [0, 12, 24, 36, 48, 60, 72, 96, 120])
         let first = try #require(forecast.points.first)
@@ -42,7 +43,7 @@ struct CycloneForecastTests {
 
     /// PTWC's tsunami forecast also sends `attrs.forecast` (bands of places), and GDACS's
     /// cyclones have no track: neither is a cyclone forecast.
-    @Test func onlyAnNHCStormHasATrack() throws {
+    @Test func onlyAnNHCOrJMAStormHasATrack() throws {
         var tsunami = try decode(CycloneFixture.franklin)
         tsunami.type = .tsunami
         #expect(tsunami.cycloneForecast == nil)
@@ -95,18 +96,64 @@ struct CycloneForecastTests {
         #expect(forecast.issuedAt == Date(timeIntervalSince1970: date("2023-08-22T03:00:00Z").timeIntervalSince1970 + 0.25))
     }
 
-    /// NHC's storm-type codes, as NHC names them; a code not listed reads as sent.
-    @Test func stormTypesReadAsNHCNamesThem() {
-        #expect(CycloneForecast.Point.name(ofStormType: "TD") == "Tropical depression")
-        #expect(CycloneForecast.Point.name(ofStormType: "TS") == "Tropical storm")
-        #expect(CycloneForecast.Point.name(ofStormType: "HU") == "Hurricane")
-        #expect(CycloneForecast.Point.name(ofStormType: "MH") == "Major hurricane")
-        #expect(CycloneForecast.Point.name(ofStormType: "STS") == "Subtropical storm")
-        #expect(CycloneForecast.Point.name(ofStormType: "LO") == "Remnant low")
-        // As the server's titles name them (`classifications` in sources/nhc/storms.go).
-        #expect(CycloneForecast.Point.name(ofStormType: "PTC") == "Post-tropical cyclone")
-        #expect(CycloneForecast.Point.name(ofStormType: "PC") == "Potential tropical cyclone")
-        #expect(CycloneForecast.Point.name(ofStormType: "XX") == "XX")
+    /// Each agency's storm-type codes, as the server's titles name them (`classifications` in
+    /// sources/nhc/storms.go, `classNames` in sources/jma/build.go). `STS` is subtropical for NHC
+    /// and severe tropical for JMA. A code not listed reads as sent.
+    @Test func stormTypesReadAsTheirAgencyNamesThem() {
+        let nhc = CycloneForecast.Agency.nhc, jma = CycloneForecast.Agency.jma
+        #expect(nhc.name(ofStormType: "TD") == "tropical depression")
+        #expect(nhc.name(ofStormType: "TS") == "tropical storm")
+        #expect(nhc.name(ofStormType: "HU") == "hurricane")
+        #expect(nhc.name(ofStormType: "MH") == "major hurricane")
+        #expect(nhc.name(ofStormType: "STS") == "subtropical storm")
+        #expect(nhc.name(ofStormType: "LO") == "remnant low")
+        #expect(nhc.name(ofStormType: "PTC") == "post-tropical cyclone")
+        #expect(nhc.name(ofStormType: "PC") == "potential tropical cyclone")
+        #expect(nhc.name(ofStormType: "XX") == "XX")
+        #expect(jma.name(ofStormType: "TY") == "typhoon")
+        #expect(jma.name(ofStormType: "STS") == "severe tropical storm")
+        #expect(jma.name(ofStormType: "TS") == "tropical storm")
+        #expect(jma.name(ofStormType: "TD") == "tropical depression")
+        #expect(jma.name(ofStormType: "LOW") == "extratropical low")
+        #expect(jma.name(ofStormType: "Hurricane") == "hurricane")
+        #expect(jma.name(ofStormType: "HU") == "HU")
+    }
+
+    /// A JMA typhoon has no `stormId`; its track has NHC's shape (ADR 37).
+    @Test func aTyphoonsTrackIsRead() throws {
+        let event = try decode(TyphoonFixture.talim)
+        let forecast = try #require(event.cycloneForecast)
+        #expect(forecast.agency == .jma)
+        #expect(forecast.issuedAt == date("2017-09-13T12:45:00Z"))
+        #expect(forecast.points.map(\.hoursAhead) == [0, 1, 3, 6, 9, 12, 15, 18, 21, 24, 48, 72, 96, 120])
+        #expect(forecast.points.first?.coordinate == Coordinate(latitude: 25.5, longitude: 125.5))
+        #expect(forecast.points.map(\.isEstimate) == [false, true] + Array(repeating: false, count: 12))
+        #expect(forecast.points[0].summary == "85 kt, typhoon")
+        #expect(forecast.points[1].summary == "85 kt, typhoon, estimated position")
+        #expect(forecast.points[12].summary == "60 kt, severe tropical storm")
+        #expect(forecast.points[13].summary == "55 kt, extratropical low")
+    }
+
+    /// Which report the track is from, and what its winds are: JMA's are 10-minute means, so its
+    /// 85 kt is not NHC's 85 kt.
+    @Test func theForecastSaysWhichReportItIsAndHowWindIsMeasured() throws {
+        let talim = try #require(try decode(TyphoonFixture.talim).cycloneForecast)
+        #expect(talim.reportLabel == "Report 55")
+        #expect(talim.windNote == "Winds are 10-minute averages.")
+        let franklin = try #require(try decode(CycloneFixture.franklin).cycloneForecast)
+        #expect(franklin.reportLabel == "Advisory 006")
+        #expect(franklin.windNote == nil)
+    }
+
+    /// Two points for one hour would share a list id; the first is kept.
+    @Test func anHourSentTwiceIsListedOnce() throws {
+        var event = try decode(TyphoonFixture.talim)
+        event.attrs["forecast"] = .array([
+            .object(["tau": .number(0), "lon": .number(125), "lat": .number(25)]),
+            .object(["tau": .number(0), "lon": .number(126), "lat": .number(26)]),
+            .object(["tau": .number(3), "lon": .number(127), "lat": .number(27)]),
+        ])
+        #expect(try #require(event.cycloneForecast).points.map(\.coordinate.longitude) == [125, 127])
     }
 
     /// The row the detail lists and VoiceOver reads for each point: the wind and the type.

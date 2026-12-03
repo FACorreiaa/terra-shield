@@ -28,7 +28,7 @@ struct EventMapSnippet: View {
                     .stroke(color, style: StrokeStyle(lineWidth: style.width, lineJoin: .round,
                                                       dash: style.dashed ? [6, 4] : []))
             }
-            // An NHC storm's forecast track over its cone, as on the main map but with smaller dots.
+            // The storm's forecast track over its cone, as on the main map but with smaller dots.
             if let track = EventArea.track(for: event) {
                 MapPolyline(track)
                     .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
