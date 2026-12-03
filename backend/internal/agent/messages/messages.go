@@ -1,5 +1,5 @@
 // Package messages is the agent's adapter for Anthropic's Messages API
-// (ADR 39), named for the wire format. It follows the house rules for
+// (ADR 40), named for the wire format. It follows the house rules for
 // Claude Haiku 5.5 (platform/infra/docs/llm-haiku-trial.md):
 //   - no temperature, top_p or top_k, no assistant prefill, and no forced
 //     tool_choice: Haiku 5.5 answers 400 to each;
