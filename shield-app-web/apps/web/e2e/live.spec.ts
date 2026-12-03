@@ -74,6 +74,7 @@ liveTest.describe("live, desktop", () => {
               ...event(SHOWN, "M 4.2 - Shown", { centroid: { latitude: 0, longitude: 0 } }),
               geometry: { type: "Point", coordinates: [0, 0] },
               revisions: [],
+              related: [],
             },
           }),
     );

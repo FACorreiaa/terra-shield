@@ -104,7 +104,8 @@ private let cycloneDetail = #"""
   "lastSuccessAt": "2026-11-18T11:02:33.35052Z",
   "stale": true
  },
- "revisions": []
+ "revisions": [],
+ "related": []
 }
 """#
 
@@ -178,6 +179,16 @@ private let xavierDetail = #"""
   "lastSuccessAt": "2026-11-19T15:36:07.796395Z",
   "stale": false
  },
+ "related": [
+  {
+   "id": "7a2d1f5e-8a54-4a0e-9b5e-2f0c3c7c1a12",
+   "source": "nhc",
+   "type": "tropical_cyclone",
+   "kind": "forecast",
+   "status": "active",
+   "title": "Xavier"
+  }
+ ],
  "revisions": [
   {
    "at": "2026-11-19T12:04:16.832124Z",

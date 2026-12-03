@@ -298,6 +298,10 @@ func TestDetail(t *testing.T) {
 			LastSuccessAt: &last,
 		},
 		Revisions: []domain.Revision{{At: now, Changes: map[string]any{"severity": map[string]any{"from": "minor", "to": "severe"}}}},
+		Related: []domain.RelatedEvent{{
+			ID: "7a2d1f5e-8a54-4a0e-9b5e-2f0c3c7c1a12", SourceID: "usgs-volcano", Type: domain.TypeVolcano,
+			Kind: domain.KindWarning, Status: domain.StatusActive, Title: "Kilauea",
+		}},
 	}
 	l := &fakeLister{detail: d}
 
@@ -322,9 +326,18 @@ func TestDetail(t *testing.T) {
 	if len(revs) != 1 || revs[0].(map[string]any)["changes"].(map[string]any)["severity"] == nil {
 		t.Errorf("revisions %v", revs)
 	}
+	rel := body["related"].([]any)
+	if len(rel) != 1 || rel[0].(map[string]any)["source"] != "usgs-volcano" || rel[0].(map[string]any)["kind"] != "warning" {
+		t.Errorf("related %v", rel)
+	}
 
 	if w := get(t, l, "/v1/events/"+id.String(), http.Header{"If-None-Match": {w.Header().Get("ETag")}}); w.Code != http.StatusNotModified {
 		t.Errorf("revalidate: %d", w.Code)
+	}
+	// No related events: an empty list, never null.
+	d.Related = nil
+	if w := get(t, l, "/v1/events/"+id.String(), nil); !strings.Contains(w.Body.String(), `"related":[]`) {
+		t.Errorf("no related: %s", w.Body)
 	}
 	if w := get(t, l, "/v1/events/not-a-uuid", nil); w.Code != http.StatusBadRequest {
 		t.Errorf("bad id: %d", w.Code)

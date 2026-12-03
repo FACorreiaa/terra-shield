@@ -54,6 +54,7 @@ function detail(id: string, title: string, extra: Record<string, unknown> = {}):
     geometry: { type: "Point", coordinates: [-71.6, -30.2] },
     sourceInfo: source(),
     revisions: [{ at: minutesAgo(10), changes: { severity: { from: "moderate", to: "severe" } } }],
+    related: [],
   };
 }
 

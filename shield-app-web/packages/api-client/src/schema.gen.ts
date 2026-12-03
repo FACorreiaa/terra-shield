@@ -537,6 +537,17 @@ export interface components {
             sourceInfo: components["schemas"]["Source"];
             /** @description Newest first, at most 50. */
             revisions: components["schemas"]["Revision"][];
+            /** @description ADR 41. Other sources' events for the same volcano, joined by its GVP number (EONET's eruptions, USGS alert levels, VAAC ash): linked, never merged, so counts and lists are unchanged. Official warnings first, then by source; at most 10; empty for other types. Each id opens through this endpoint, an opt-in type included. */
+            related: components["schemas"]["RelatedEvent"][];
+        };
+        RelatedEvent: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            type: components["schemas"]["OpenEventType"];
+            kind: components["schemas"]["EventKind"];
+            status: components["schemas"]["EventStatus"];
+            title: string;
         };
         Country: {
             iso2: string;

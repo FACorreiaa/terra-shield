@@ -19,6 +19,7 @@ const detail: EventDetail = {
     enabled: true,
   },
   revisions: [],
+  related: [],
 };
 
 describe(detailState, () => {

@@ -44,6 +44,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -398,6 +399,9 @@ func Parse(body []byte) ([]domain.Event, error) {
 		if i := slices.IndexFunc(e.Sources, func(u upstream) bool { return u.ID == "SIVolcano" && u.URL != "" }); typ == domain.TypeVolcano && i >= 0 {
 			// Some arrive as http://; the site serves https.
 			officialURL = strings.Replace(e.Sources[i].URL, "http://volcano.si.edu/", "https://volcano.si.edu/", 1)
+			if vnum := gvpNumber(officialURL); vnum != "" {
+				attrs["vnum"] = vnum
+			}
 		}
 		summary := ""
 		if e.Description != nil {
@@ -479,4 +483,20 @@ func isPrescribed(title string) bool {
 	t := strings.ToLower(strings.TrimSpace(title))
 	return strings.HasPrefix(t, "prescribed fire") || strings.HasPrefix(t, "prescribed burn") ||
 		strings.HasSuffix(t, " rx") || strings.Contains(t, " rx ")
+}
+
+// gvpNumber is the Smithsonian volcano number in a GVP page link
+// (volcano.cfm?vn=344040): the join key with USGS's volcanoes and the
+// VAAC's ash (ADR 41). "" when the link carries none.
+func gvpNumber(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Hostname() != "volcano.si.edu" {
+		return ""
+	}
+	// GVP numbers are six digits, as the VAAC's advisories give them.
+	vn := u.Query().Get("vn")
+	if len(vn) != 6 || strings.Trim(vn, "0123456789") != "" {
+		return ""
+	}
+	return vn
 }

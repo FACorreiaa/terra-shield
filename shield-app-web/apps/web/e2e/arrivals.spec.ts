@@ -38,6 +38,7 @@ function detail(served: Served): Record<string, unknown> {
     ...event(ARRIVING, "M 6.1 - Arrived", { centroid: served.where(), ...SEVERE_QUAKE }),
     geometry: { type: "Point", coordinates: [longitude, latitude] },
     revisions: [],
+    related: [],
   };
 }
 
