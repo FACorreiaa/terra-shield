@@ -737,6 +737,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        source level then, and "Its severity then. The rest of this page is as it is now." With no
        copy in the frame (inside a cluster, filtered out, not begun): "This page shows the event as
        it is now."
+     - **"Updated" in a replayed row** is the last change Shield had recorded by then; the event's
+       page gives the source's own time (ADR 39), so the two can differ.
      - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
      - **Empty:** "No active events in this view from covered sources at {time}." **Too far back:**
        "Replay goes back 90 days." A frame that fails to load leaves the last one up, with its time.

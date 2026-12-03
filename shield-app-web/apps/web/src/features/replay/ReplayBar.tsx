@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ChangeEvent, ReactElement } from "react";
-import { useCallback, useEffect, useId, useState } from "react";
+import type { ChangeEvent, ReactElement, RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { relative } from "@/domain/freshness.ts";
 import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
@@ -53,18 +53,23 @@ function RangeOption({ range, name, checked }: { range: ReplayRange; name: strin
   );
 }
 
-/** After "Back to live" takes the bar away, focus goes to the button that opened it. */
-function focusReplayButton(): void {
-  document.querySelector<HTMLElement>("button[aria-label='Replay']")?.focus();
+/** When the bar goes with focus in it ("Back to live", `t`), focus moves to the button that opened it. */
+function useFocusBack(): RefObject<HTMLElement | null> {
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const section = bar.current;
+    return () => {
+      if (section?.contains(document.activeElement) === true) {
+        document.querySelector<HTMLElement>("button[aria-label='Replay']")?.focus();
+      }
+    };
+  }, []);
+  return bar;
 }
 
 function BarTop({ bar }: { bar: ReplayPosition }): ReactElement {
   const { close } = useReplay();
   const name = useId();
-  const leave = useCallback(() => {
-    close();
-    focusReplayButton();
-  }, [close]);
   return (
     <div className="flex items-center justify-between gap-2">
       <div role="radiogroup" aria-label="Replay range" className="flex">
@@ -74,7 +79,7 @@ function BarTop({ bar }: { bar: ReplayPosition }): ReactElement {
       </div>
       <button
         type="button"
-        onClick={leave}
+        onClick={close}
         className={`h-11 shrink-0 rounded-sm px-3 text-body font-semibold text-accent hover:bg-ink/8 ${FOCUS}`}
       >
         Back to live
@@ -143,23 +148,35 @@ function Scrubber({
   );
 }
 
-function OpenBar({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+/** The slider and the time it stands at. */
+function Timeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
   const { show } = useReplay();
   const [position, move] = useScrub(bar, show);
   const at = frameAt({ ...bar, position });
   const time = replayTime(at);
   const ago = relative(at, now);
   return (
-    <section
-      aria-label="Replay controls"
-      className="flex h-[140px] w-full max-w-[30rem] flex-col rounded-lg border border-hairline-strong px-2 py-1 shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
-    >
-      <BarTop bar={bar} />
+    <>
       <Scrubber bar={bar} position={position} onMove={move} words={`${time}, ${ago}`} />
       <p className="flex flex-1 flex-col items-center justify-center px-2 text-center text-meta leading-tight">
         <span className="font-mono text-ink">{`${time} · ${ago}`}</span>
         <span className="text-muted">Areas are shown as they are now.</span>
       </p>
+    </>
+  );
+}
+
+function OpenBar({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+  const section = useFocusBack();
+  return (
+    <section
+      ref={section}
+      aria-label="Replay controls"
+      className="flex h-[140px] w-full max-w-[30rem] flex-col rounded-lg border border-hairline-strong px-2 py-1 shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
+    >
+      <BarTop bar={bar} />
+      {/* A new range starts the slider over: a thumb still in flight was a position in the old one. */}
+      <Timeline key={bar.range.id} bar={bar} now={now} />
     </section>
   );
 }
@@ -167,8 +184,7 @@ function OpenBar({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement
 /** The time bar (ADR 39), while replaying: the range, the time, and the way back to live. */
 function ReplayBar({ now }: { now: Date }): ReactElement | undefined {
   const { bar } = useReplay();
-  // A new range starts the scrubber over: a thumb still in flight was a position in the old one.
-  return bar === undefined ? undefined : <OpenBar key={bar.range.id} bar={bar} now={now} />;
+  return bar === undefined ? undefined : <OpenBar bar={bar} now={now} />;
 }
 
 export { REPLAY_BAR_HEIGHT, ReplayBar };
