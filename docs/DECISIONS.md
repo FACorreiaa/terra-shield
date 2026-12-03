@@ -218,11 +218,13 @@
       - Each provider's native transcript is replayed unchanged, so thinking blocks and Gemini's thought signatures stay valid.
       - A transcript is saved only when a turn completes. An interrupted turn rolls back, so a tool call never dangles.
       - One turn per conversation at a time.
+      - The transcript is stored as `json`, not `jsonb`: `jsonb` reorders keys and rewrites numbers, so the replay would not be byte for byte and would miss the provider's prompt cache.
+      - A conversation that continues in a new one (a failover, or the size limit) is deleted in the same statement that saves the new one, so clearing a conversation leaves nothing behind.
     - **Failover** (owner).
       - When the chosen provider fails, the next provider that's on (`AGENT_FAILOVER_ORDER`) answers in a new conversation seeded with a plain-text summary. Native blocks never cross providers.
       - Failures that trigger it: an outage, the spend cap, a refusal, or an empty reply cut off at `max_tokens`.
       - The stream says who answered, and a mid-answer failover tells the client to discard the partial text.
-    - **Limits.** Per IP: one turn at a time, about 20 an hour, about 60 a day. Per turn: 8 tool steps and 90 seconds. A global daily spend cap (`AGENT_DAILY_BUDGET_USD`), counted from each provider's reported usage. Provider-side caps (a Console workspace limit) are set with the keys.
+    - **Limits.** Per IP: one turn at a time, about 20 an hour, about 60 a day. Per turn: 8 tool steps of at most 8 calls each, and 90 seconds, of which one model call gets 45. A provider that asks for a retry wait over 3 seconds is failed over instead. A conversation moves on at 80K tokens, because Haiku 5.5 costs more past 100K than the budget counts. A global daily spend cap (`AGENT_DAILY_BUDGET_USD`), counted from each provider's reported usage. Provider-side caps (a Console workspace limit) are set with the keys.
     - **Privacy.**
       - The privacy policy and the App Store label name every provider that's on.
       - Gemini only on the paid tier: the free tier lets Google use prompts, and Google's terms require paid services for users in the EEA, UK and Switzerland.
@@ -239,6 +241,7 @@
     - **Citations do not depend on the model alone** (owner, 2026-12-03). In the first live eval some answers named events without calling `events_highlight`, and follow-ups that opened an event from an earlier turn cited nothing.
       - A conversation stores the last 200 events its tools returned, and any later turn can cite them, also after a hand-off to a new conversation.
       - When the model points at no event, the server cites the ones the answer names: by place (with the magnitude for an earthquake and the day for an attack) or by both of the event's times. More than 12 matches cite nothing.
+      - `events_highlight` and `event_open` take only events a tool returned in the conversation.
       - It only chooses among events a tool returned, so a citation can be a neighboring event but never an invented one.
     - **Number.** Planned as ADR 39; replay merged under that number first (#92), so this is ADR 40.
     - **Gate.** No key exists (product first), so every adapter test runs on stub servers whose streams are hand-built from each provider's docs. A stub accepts any request, so it cannot prove the provider would. Each provider stays off until a live check with the owner's key passes: about 20 scripted questions, run once, with the cost approved first. The live streams then become the fixtures.

@@ -9,7 +9,7 @@ PR; until then this page is the source of truth. Nothing here is live: no provid
 |---|---|
 | `GET /v1/agent` | The providers that are on (`id`, `model`, `label`), the default provider, the limits and the disclaimer text. A 503 means no provider is on. |
 | `POST /v1/agent/messages` | One turn. Returns `text/event-stream`. |
-| `DELETE /v1/agent/conversations/{id}` | Clears a conversation now, instead of after 24 hours. |
+| `DELETE /v1/agent/conversations/{id}` | Clears a conversation now, instead of after 24 hours, with everything it continued from. Stop a running turn first: the first turn of a new conversation is saved only when it ends. |
 
 ### Request body (`POST /v1/agent/messages`, JSON)
 
@@ -43,7 +43,7 @@ These come as the usual JSON error envelope, before any event is sent.
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `bad_request` | A malformed body or field; the reason names it. |
+| 400 | `bad_request` | A malformed body or field; the reason names it. The body is one JSON object and nothing after it. |
 | 400 | `provider_off` | `provider` names a provider that is not on. |
 | 409 | `conversation_busy` | A turn is still running on this conversation. |
 | 415 | `unsupported_media_type` | The body is not `application/json`. |
@@ -80,6 +80,8 @@ Each event is an SSE `event:` name with a JSON `data:` line. A comment heartbeat
   - Only events a data tool returned in this conversation can be cited, from this turn or an earlier one. An answer may
     have none.
 
+- **An answer can have no text.** "Zoom to Lisbon" may come back as a `map.fit` action and `done`. Show the turn as
+  done (for example "Map moved"), not as an empty answer or an error.
 - Stop is the client closing the request (`AbortController` on web, cancelling the task on Apple).
 - An interrupted turn is rolled back: the next message continues from the last completed answer.
 
@@ -95,9 +97,9 @@ round-trip: the client applies them and the server assumes they were applied. Be
 | `map.flyTo` | `lon, lat, zoom` (zoom may be null) | |
 | `filters.set` | `types, minimumSeverity, kinds, window ("1h"\|"6h"\|"24h"\|"7d"), includeResolved` (each may be null = unchanged) | Web shows "Filters changed · Undo". Filters persist as the client's own do. |
 | `layer.set` | `layer ("detections"\|"conflicts"\|"flights"\|"bases"\|"historic"), on` | Flights show only when the view is small enough; the client says so otherwise. |
-| `event.open` | `id` | Same as opening `?event=<id>`. A gone event shows its 404 state. |
+| `event.open` | `id` | Always an event a tool returned in this conversation. Same as opening `?event=<id>`. A gone event shows its 404 state. |
 | `country.open` | `iso2` | |
-| `events.highlight` | `ids` | A ring like the selection ring; cleared on the next turn or any map tap. |
+| `events.highlight` | `ids` | Likewise only events a tool returned. A ring like the selection ring; cleared on the next turn or any map tap. |
 
 ## Tools (server side)
 
@@ -148,11 +150,12 @@ to every answer in both apps.
 | Limit | Value (config) |
 |---|---|
 | Message length | 2,000 characters |
-| Turns per IP | 1 at a time; about 20 an hour, about 60 a day (`AGENT_TURNS_PER_HOUR`, `AGENT_TURNS_PER_DAY`) |
+| Turns per IP (an IPv6 /64 counts as one) | 1 at a time; about 20 an hour, about 60 a day (`AGENT_TURNS_PER_HOUR`, `AGENT_TURNS_PER_DAY`) |
 | Tool steps per turn | 8 (`AGENT_MAX_STEPS`) |
-| Turn deadline | 90 seconds |
+| Tool calls per step | 8; the rest are refused, and the model is told |
+| Turn deadline | 90 seconds; one model call gets 45 |
 | Citable events | the last 200 the tools returned in the conversation |
-| Conversation | kept 24 hours after its last turn; past about 30 turns it continues in a new conversation with a summary |
+| Conversation | kept 24 hours after its last turn; past about 30 turns or 80K tokens it continues in a new conversation with a summary, and the old one is deleted |
 | Spend | `AGENT_DAILY_BUDGET_USD` across all providers; when reached, `GET /v1/agent` and new turns answer 503 until 00:00 UTC |
 
 ## MCP (phase 2)
