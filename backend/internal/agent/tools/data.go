@@ -355,15 +355,17 @@ func (x *data) searchEvents() Tool {
 				out = append(out, fromRecord(&recs[i]))
 				srcIDs = append(srcIDs, recs[i].SourceID)
 			}
+			notCovered := x.notCovered(ctx, q.Types)
 			shown := 0
 			res := fit(out, func(items []event, cut bool) any {
 				shown = len(items)
 				return struct {
-					Events    []event  `json:"events"`
-					More      bool     `json:"more"`
-					Truncated bool     `json:"truncated,omitempty"`
-					Credits   []credit `json:"credits,omitempty"`
-				}{items, more || cut, cut, x.credits(ctx, srcIDs...)}
+					Events     []event  `json:"events"`
+					More       bool     `json:"more"`
+					Truncated  bool     `json:"truncated,omitempty"`
+					NotCovered string   `json:"notCovered,omitempty"`
+					Credits    []credit `json:"credits,omitempty"`
+				}{items, more || cut, cut, notCovered, x.credits(ctx, srcIDs...)}
 			})
 			for i := range out[:shown] {
 				t.cite(out[i].citable())
@@ -371,6 +373,33 @@ func (x *data) searchEvents() Tool {
 			return res, nil
 		},
 	}
+}
+
+// onlySource are the types a single source feeds. With it off, finding no
+// events of the type says nothing about the world.
+var onlySource = map[domain.EventType]string{
+	domain.TypeVolcanicAsh: "vaac-washington",
+	domain.TypeConflict:    "ucdp",
+}
+
+// notCovered tells the model which of the searched types have no source
+// switched on, or is empty.
+func (x *data) notCovered(ctx context.Context, types []domain.EventType) string {
+	list, byID := x.sources(ctx)
+	if len(list) == 0 {
+		return ""
+	}
+	var off []string
+	for _, t := range types {
+		if id, ok := onlySource[t]; ok && !byID[id].Enabled {
+			off = append(off, string(t))
+		}
+	}
+	if len(off) == 0 {
+		return ""
+	}
+	return "Shield has no source switched on for " + strings.Join(off, ", ") +
+		". It cannot tell whether there is any: say that, and never answer no."
 }
 
 // search_events' orders besides the store's own.
@@ -850,7 +879,8 @@ func (x *data) aircraftInView() Tool {
 	return Tool{
 		Name: "aircraft_in_view",
 		Description: "Live aircraft positions (ADS-B, adsb.lol) in a small area, for questions about flights near a place or hazard. " +
-			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history.",
+			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history. " +
+			"Give callsigns as they are: do not name an airline or nationality from one.",
 		Kind:  KindData,
 		Input: llm.Object(llm.Field("bbox", bboxSchema)),
 		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
@@ -1050,6 +1080,7 @@ func (x *data) dataSources() Tool {
 				Official    bool       `json:"officialWarnings,omitempty"`
 				Cadence     string     `json:"cadence,omitempty"`
 				LastSuccess *time.Time `json:"lastSuccessAt,omitempty"`
+				LastAgo     string     `json:"lastSuccessAgo,omitempty"`
 				Failing     bool       `json:"failing,omitempty"`
 				License     string     `json:"license,omitempty"`
 				Attribution string     `json:"attribution,omitempty"`
@@ -1061,7 +1092,11 @@ func (x *data) dataSources() Tool {
 					continue
 				}
 				failing := s.LastErrorAt != nil && (s.LastSuccessAt == nil || s.LastErrorAt.After(*s.LastSuccessAt))
-				out = append(out, src{s.ID, s.Name, s.Coverage, s.OfficialWarnings, s.Cadence, s.LastSuccessAt, failing, s.License, s.Attribution})
+				ago := ""
+				if s.LastSuccessAt != nil {
+					ago = strings.TrimSuffix(x.d.Now().Sub(*s.LastSuccessAt).Truncate(time.Minute).String(), "0s")
+				}
+				out = append(out, src{s.ID, s.Name, s.Coverage, s.OfficialWarnings, s.Cadence, s.LastSuccessAt, ago, failing, s.License, s.Attribution})
 			}
 			return fit(out, func(items []src, cut bool) any {
 				return struct {

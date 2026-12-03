@@ -65,6 +65,8 @@ func TestMentions(t *testing.T) {
 		{"a quake needs its magnitude", "An M 3.0 earthquake was felt in Crete.", greece, "kriti quake"},
 		{"two quakes near one place", "The largest was the M5.4 near Tobelo.", quakes, "tobelo"},
 		{"both times", "It began at 11:00 UTC; USGS last updated it at 11:20 UTC.", quakes, "tonga"},
+		{"both times, as the data writes them", "Started 2026-12-02T11:00:00Z, updated 2026-12-02T11:20:00Z.", quakes, "tonga"},
+		{"a shared word and a shared start", "M 2.6 in the Aegean Sea. A wind warning for the Cyclades starts 21:59 UTC.", []domain.AgentEvent{ev("ne", domain.TypeWind, "Yellow warning for North East Aegean Islands", "02 21:59", "02 14:47")}, ""},
 		{"one time is not enough", "Data as of 11:20 UTC.", quakes, ""},
 		{"an attack needs its day, on its line", "- Dnipro train station (29 Dec): 15 deaths\n- Kramatorsk (8 Dec): 33 deaths\n- Zaporizhzhia, 29 Dec", attacks, "dnipro kram8"},
 		{"a country names no event", "Indonesia and Sudan have several active events.", others, ""},

@@ -19,6 +19,7 @@ var now = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 // stubs answer every repository with fixed rows and remember the last query.
 type stubs struct {
+	ashOn       bool
 	events      []domain.EventRecord
 	more        bool
 	lastEvents  domain.EventQuery
@@ -75,10 +76,15 @@ func (f firesStub) Points(context.Context, domain.FireQuery, int) ([]domain.Fire
 	return f.s.fires, false, nil
 }
 
-type sourcesStub struct{}
+type sourcesStub struct{ s *stubs }
 
-func (sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
-	return []domain.SourceStatus{{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}}}, nil
+func (x sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
+	read := now.Add(-12*time.Hour - 7*time.Minute)
+	return []domain.SourceStatus{
+		{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}, LastSuccessAt: &read},
+		{SourceInfo: domain.SourceInfo{ID: "ucdp", Enabled: true}},
+		{SourceInfo: domain.SourceInfo{ID: "vaac-washington", Enabled: x.s.ashOn}},
+	}, nil
 }
 
 type aircraftStub struct{ s *stubs }
@@ -108,7 +114,7 @@ func (historicStub) Points(context.Context, domain.HistoricQuery, int) ([]domain
 func newRegistry(t *testing.T, s *stubs) *Registry {
 	t.Helper()
 	d := Deps{
-		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{},
+		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{s},
 		Aircraft: aircraftStub{s}, Bases: basesStub{}, Historic: historicStub{}, Now: func() time.Time { return now },
 	}
 	r, err := NewRegistry(append(DataTools(d), ActionTools()...)...)
@@ -441,6 +447,32 @@ func TestTotalsAreGiven(t *testing.T) {
 	res := run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4],"hours":null}`)
 	if !strings.Contains(res.Content, `"count":3`) || !strings.Contains(res.Content, `"countByCountry":{"AO":2,"ZM":1}`) {
 		t.Errorf("heat_detections: %.300s", res.Content)
+	}
+}
+
+// "Is there volcanic ash?" was answered "No" while its source was off.
+func TestNoSourceIsNotNoEvents(t *testing.T) {
+	for _, c := range []struct {
+		input string
+		ashOn bool
+		want  bool
+	}{
+		{`{"types":["volcanic_ash"]}`, false, true},
+		{`{"categories":["ash"]}`, false, true},
+		{`{"types":["volcanic_ash"]}`, true, false},
+		{`{"types":["conflict"]}`, false, false},
+		{`{}`, false, false},
+	} {
+		res := run(t, newRegistry(t, &stubs{ashOn: c.ashOn}), nil, "search_events", c.input)
+		if res.IsError || strings.Contains(res.Content, `"notCovered":"Shield has no source switched on for volcanic_ash`) != c.want {
+			t.Errorf("%s with ash on=%v: %s", c.input, c.ashOn, res.Content)
+		}
+	}
+}
+
+func TestDataSourcesGiveTheirAge(t *testing.T) {
+	if res := run(t, newRegistry(t, &stubs{}), nil, "data_sources", `{}`); !strings.Contains(res.Content, `"lastSuccessAgo":"12h7m"`) {
+		t.Errorf("data_sources: %s", res.Content)
 	}
 }
 
