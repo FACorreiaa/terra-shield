@@ -68,6 +68,10 @@ func (w *PollWorker) Work(ctx context.Context, job *river.Job[PollArgs]) error {
 		// A job left over from a removed source: retrying cannot help.
 		return river.JobCancel(fmt.Errorf("unknown source %q", id))
 	}
+	if !src.Info().Enabled {
+		// A job queued before the source was turned off.
+		return river.JobCancel(fmt.Errorf("source %q is disabled", id))
+	}
 
 	sent, err := w.states.Validators(ctx, id)
 	if err != nil {
