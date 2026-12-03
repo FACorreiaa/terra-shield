@@ -20,8 +20,9 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         q.minimumSeverity = .severe
         q.kinds = [.warning]
         q.window = 7 * 86400
-        #expect(q.activeFilters == [.types, .severity, .kinds, .window])
-        #expect(q.activeFilters.map(q.label) == ["Earthquake", "Severe+", "Warnings only", "7 d"])
+        q.includeResolved = true
+        #expect(q.activeFilters == [.types, .severity, .kinds, .window, .status])
+        #expect(q.activeFilters.map(q.label) == ["Earthquake", "Severe+", "Warnings only", "7 d", "With resolved"])
 
         q.types = [.flood, .storm]
         #expect(q.label(for: .types) == "Flood, Storm")
@@ -35,14 +36,28 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         #expect(q.label(for: .window) == "Any time")
     }
 
-    @Test func removingResetsOneDimension() {
+    /// The window only holds resolved events (ADR 36), so without them it filters nothing: no chip,
+    /// not counted, and kept for when they are included again.
+    @Test func theWindowIsAFilterOnlyWithResolvedIncluded() {
         var q = EventQuery()
+        q.window = 3600
+        #expect(!q.windowApplies)
+        #expect(q.activeFilters.isEmpty && q.isDefault)
+        #expect(q.canReset && !EventQuery(country: "PT").canReset) // the sheet's Reset still clears it
+        q.includeResolved = true
+        #expect(q.windowApplies)
+        #expect(q.activeFilters == [.window, .status])
+        #expect(q.removing(.status).window == 3600)
+    }
+
+    @Test func removingResetsOneDimension() {
+        var q = EventQuery(includeResolved: true)
         q.minimumSeverity = .extreme
         q.window = 3600
         let r = q.removing(.severity)
         #expect(r.minimumSeverity == .minor)
         #expect(r.window == 3600)
-        #expect(r.removing(.window).isDefault)
+        #expect(r.removing(.window).activeFilters == [.status])
     }
 }
 
@@ -162,8 +177,9 @@ private func freshStore(_ name: String = #function) -> FilterStore {
     }
 }
 
-/// PR #23: the server windows a resolved event by when it ended (else its last update), an
-/// active one by its last update. Live stream patches must agree.
+/// ADR 36: an active event is still going on, so it matches any window; a resolved one is windowed
+/// by when it ended (else its last update). Every answer and live patch is matched here too, so
+/// this must be the server's rule.
 @Suite struct ResolvedWindowTests {
     let now = Date(timeIntervalSince1970: 1_794_838_800)
 
@@ -183,9 +199,19 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         #expect(!q.matches(event(updated: -3600, ended: -48 * 3600), now: now))
     }
 
-    @Test func anActiveEventIsStillWindowedByItsUpdate() {
+    @Test func aResolvedEventWithoutAnEndIsWindowedByItsUpdate() {
         let q = EventQuery(includeResolved: true, window: 24 * 3600)
-        #expect(q.matches(event(updated: -3600, ended: nil), now: now))
-        #expect(!q.matches(event(updated: -48 * 3600, ended: nil), now: now))
+        var e = event(updated: -3600, ended: -3600)
+        e.endedAt = nil
+        #expect(q.matches(e, now: now))
+        e.updatedAt = now.addingTimeInterval(-48 * 3600)
+        #expect(!q.matches(e, now: now))
+    }
+
+    /// Fuego has erupted since 2002: the default 24 h, and the shortest window, both show it.
+    @Test(arguments: EventQuery.windows) func anActiveEventMatchesAnyWindow(window: TimeInterval) {
+        let eruption = event(updated: -24 * 365 * 86400, ended: nil)
+        #expect(EventQuery(window: window).matches(eruption, now: now))
+        #expect(EventQuery(includeResolved: true, window: window).matches(eruption, now: now))
     }
 }

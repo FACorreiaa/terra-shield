@@ -239,11 +239,50 @@ private final class TestClock: @unchecked Sendable {
         m.apply(.upsert(moved(sample(4), to: Coordinate(latitude: -33, longitude: 151), now: now)))
         #expect(m.snapshot?.events.count == count)
 
-        // In view but older than the 24 h window: filtered out, so not added.
+        // In view, resolved included, but ended before the 24 h window: filtered out, so not added.
+        m.query.includeResolved = true
+        await m.settle()
         var old = moved(sample(5), to: Coordinate(latitude: 48, longitude: 2), now: now)
-        old.updatedAt = now.addingTimeInterval(-3 * 86400)
+        old.status = .resolved
+        old.endedAt = now.addingTimeInterval(-3 * 86400)
         m.apply(.upsert(old))
         #expect(m.snapshot?.events.contains { $0.id == old.id } == false)
+    }
+
+    /// An eruption dated years ago changes: it is still going on, so the map keeps it (ADR 36).
+    @Test func aChangeToALongRunningActiveEventIsShown() async throws {
+        let p = StreamingProvider()
+        let europe = GeoBox(minLongitude: -25, minLatitude: 34, maxLongitude: 45, maxLatitude: 72)
+        let m = await loadedModel(p, box: europe)
+        var old = moved(sample(5), to: Coordinate(latitude: 48, longitude: 2), now: now)
+        old.status = .active
+        old.endedAt = nil
+        old.updatedAt = now.addingTimeInterval(-24 * 365 * 86400)
+        m.apply(.upsert(old))
+        #expect(m.snapshot?.events.contains { $0.id == old.id } == true)
+    }
+
+    /// The server sends "created" for every event it stores first, so a new source's first poll
+    /// brings eruptions weeks old: they show, but they are not announced as new.
+    @Test func anOldEventStoredForTheFirstTimeIsNotAnnouncedAsNew() async throws {
+        let p = StreamingProvider()
+        let europe = GeoBox(minLongitude: -25, minLatitude: 34, maxLongitude: 45, maxLatitude: 72)
+        let m = await loadedModel(p, box: europe)
+        m.apply(.ready)
+        await m.settle()
+        var old = moved(sample(5), to: Coordinate(latitude: 48, longitude: 2), now: now)
+        old.status = .active
+        old.endedAt = nil
+        old.severity = .severe
+        old.updatedAt = now.addingTimeInterval(-21 * 86400)
+        m.apply(.created(old))
+        #expect(m.snapshot?.events.contains { $0.id == old.id } == true)
+        #expect(m.arrivals.isEmpty && m.toast == nil)
+
+        var fresh = old
+        fresh.updatedAt = now.addingTimeInterval(-3600)
+        m.apply(.created(fresh))
+        #expect(m.arrivals == [fresh.id] && m.toast?.event.id == fresh.id)
     }
 
     @Test func belowZoomSixAChangeInViewReloadsBecauseOfClusters() async throws {
@@ -334,10 +373,12 @@ private final class TestClock: @unchecked Sendable {
         m.apply(.upsert(resolved))
         #expect(m.snapshot?.events.contains { $0.id == shown.id } == false)
 
+        m.query.minimumSeverity = .moderate
+        await m.settle()
         let second = try #require(m.snapshot?.events.first)
-        var aged = moved(second, to: second.centroid, now: now)
-        aged.updatedAt = now.addingTimeInterval(-3 * 86400)
-        m.apply(.upsert(aged))
+        var lowered = moved(second, to: second.centroid, now: now)
+        lowered.severity = .minor
+        m.apply(.upsert(lowered))
         #expect(m.snapshot?.events.contains { $0.id == second.id } == false)
     }
 

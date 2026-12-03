@@ -30,13 +30,14 @@ struct ShieldApp: App {
         // … and with an event selected (`SHIELD_SELECT=<event id>`).
         if let id = env["SHIELD_SELECT"].flatMap(UUID.init(uuidString:)) { model.selectedEventID = id }
         // … and with a set of filters on (`SHIELD_FILTER_DEMO=1`): moderate and up, warnings
-        // and forecasts, earthquakes and floods, last 7 days.
+        // and forecasts, earthquakes and floods, and those that ended in the last 7 days.
         if env["SHIELD_FILTER_DEMO"] == "1" {
             var q = EventQuery()
             q.minimumSeverity = .moderate
             q.kinds = [.warning, .forecast]
             q.types = [.earthquake, .flood]
             q.window = 7 * 86400
+            q.includeResolved = true
             model.query = q
         }
         // … and with resolved events included (`SHIELD_RESOLVED=1`).

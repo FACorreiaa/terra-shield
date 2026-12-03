@@ -56,7 +56,11 @@ final class MapMarkerAccessibilityTests: XCTestCase {
 
     func testAnEventSelectsOnTap() throws {
         let app = launch(["SHIELD_REGION": "50,10,30,40"])
-        let onScreen = app.windows.firstMatch.frame.insetBy(dx: 30, dy: 120)
+        // Clear of the status capsule, the controls on the right and the sheet at the bottom. Markers
+        // under the sheet still say they are hittable, and the drag below starts 70 pt under the
+        // marker: on the sheet, it would pull the sheet up over the map instead of moving the map.
+        let screen = app.windows.firstMatch.frame
+        let onScreen = CGRect(x: 30, y: 120, width: screen.width - 100, height: screen.height * 0.8 - 70 - 120)
         func visible(_ q: XCUIElementQuery) -> XCUIElement? {
             q.allElementsBoundByIndex.first {
                 $0.isHittable && $0.frame.width > 0 && onScreen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))

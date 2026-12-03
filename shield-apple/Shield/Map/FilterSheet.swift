@@ -1,14 +1,14 @@
 import ShieldCore
 import SwiftUI
 
-/// The filter sheet (DESIGN.md §10.6): hazard types, minimum severity, kinds, time window and
-/// status. Changes apply as they are made, and the map reloads behind the sheet. "Reset" shows
+/// The filter sheet (DESIGN.md §10.6): hazard types, minimum severity, kinds, status and time
+/// window. Changes apply as they are made, and the map reloads behind the sheet. "Reset" shows
 /// when anything differs from the default.
 struct FilterSheet: View {
     @Bindable var model: LiveMapModel
     var done: () -> Void
 
-    private var isDefault: Bool { model.query.isDefault && !model.showsDetections }
+    private var canReset: Bool { model.query.canReset || model.showsDetections }
 
     var body: some View {
         ScrollView {
@@ -21,8 +21,8 @@ struct FilterSheet: View {
                 }
                 section("Minimum severity") { severityPicker }
                 section("Kind") { kindToggles }
-                section("Updated in the last") { windowPicker }
-                section("Status") { statusToggle }
+                section("Status") { statusToggle } // above the window: it switches the window on
+                section("Ended in the last") { windowPicker }
                 if model.provider.supportsHistoric {
                     section("Historic sites") {
                         historicToggles
@@ -45,7 +45,7 @@ struct FilterSheet: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                if !isDefault {
+                if canReset {
                     Button("Reset") {
                         model.query = EventQuery(country: model.query.country)
                         model.showsDetections = false
@@ -177,14 +177,14 @@ struct FilterSheet: View {
 
     // MARK: Status
 
-    /// Active events always show; this adds the resolved ones, faded with a checkmark. The
-    /// window applies to their last update, as it does to active events, not to when they ended.
+    /// Active events always show; this adds the resolved ones, faded with a checkmark. The window
+    /// applies to when they ended, else their last update (ADR 36).
     private var statusToggle: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
             switchRow("Include resolved", symbol: "checkmark.circle", isOn: $model.query.includeResolved, disabled: false)
                 .padding(.horizontal, ShieldSpace.s3)
                 .background(Color.ink.opacity(ShieldAlpha.hairline / 2), in: RoundedRectangle(cornerRadius: ShieldRadius.md))
-            Text("Adds events that ended or were cancelled in the window, shown faded.")
+            Text("Adds events that ended or were cancelled, shown faded.")
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -213,14 +213,26 @@ struct FilterSheet: View {
 
     // MARK: Window
 
+    /// Only resolved events are windowed (ADR 36), so the picker is greyed out without them, and the
+    /// sheet says active ones stay.
     private var windowPicker: some View {
-        Picker("Updated in the last", selection: $model.query.window) {
-            ForEach(EventQuery.windows, id: \.self) { window in
-                Text(EventQuery.windowLabel(window)).tag(Optional(window))
+        VStack(alignment: .leading, spacing: ShieldSpace.s2) {
+            Picker("Ended in the last", selection: $model.query.window) {
+                ForEach(EventQuery.windows, id: \.self) { window in
+                    Text(EventQuery.windowLabel(window)).tag(Optional(window))
+                }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(!model.query.windowApplies)
+            .accessibilityHint(model.query.windowApplies ? "" : "Turn on Include resolved to use this.")
+            Text(model.query.windowApplies
+                ? "Events still going on always show."
+                : "Turn on Include resolved to use this. Events still going on always show.")
+                .font(ShieldFont.meta)
+                .foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
     }
 
     // MARK: Layout

@@ -574,9 +574,14 @@ public final class LiveMapModel {
     public func simulate(_ change: LiveChange) { apply(change) }
     #endif
 
+    /// "Created" means first stored, not just happened: a new source's first poll brings eruptions
+    /// its source last updated weeks ago. Those show, but only an event this fresh is news.
+    static let newsAge: TimeInterval = 24 * 3600
+
     private func noteArrival(_ event: HazardEvent) {
         let t = now()
-        guard viewport.box.contains(event.centroid), query.matches(event, now: t) else { return }
+        guard viewport.box.contains(event.centroid), query.matches(event, now: t),
+              t.timeIntervalSince(event.updatedAt) <= Self.newsAge else { return }
         // An arrival the map never drew (a reload left it in a cluster) is forgotten after a few
         // seconds, so the set can't grow.
         for (id, at) in arrivalTimes where t.timeIntervalSince(at) > 5 { arrived(id) }

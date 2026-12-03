@@ -22,9 +22,16 @@ extension EventQuery {
 
     private static let standard = EventQuery()
 
-    /// No filter set: every type, minor and up, observed + warnings + forecasts, last 24 h.
+    /// No filter set: every type, minor and up, observed + warnings + forecasts, active only.
     /// The country (S3.4) is a place, not a filter, and doesn't count.
     public var isDefault: Bool { activeFilters.isEmpty }
+
+    /// Whether the time window does anything: it holds only resolved events, by when they ended
+    /// (ADR 36), so without them the sheet greys it out and it counts as no filter.
+    public var windowApplies: Bool { includeResolved }
+
+    /// Whether "Reset" has anything to put back: a chip, or a window kept while it is greyed out.
+    public var canReset: Bool { !isDefault || window != Self.standard.window }
 
     /// The dimensions that differ from the default, in chip order.
     public var activeFilters: [ActiveFilter] {
@@ -36,7 +43,7 @@ extension EventQuery {
         case .types: types != Self.standard.types
         case .severity: minimumSeverity != Self.standard.minimumSeverity
         case .kinds: kinds != Self.standard.kinds
-        case .window: window != Self.standard.window
+        case .window: windowApplies && window != Self.standard.window
         case .status: includeResolved != Self.standard.includeResolved
         }
     }
