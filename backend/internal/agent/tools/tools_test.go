@@ -72,8 +72,8 @@ func (firesStub) Grid(context.Context, domain.FireQuery, float64) ([]domain.Fire
 	return nil, nil
 }
 
-func (f firesStub) Points(context.Context, domain.FireQuery, int) ([]domain.FireDetection, bool, error) {
-	return f.s.fires, false, nil
+func (f firesStub) Points(_ context.Context, _ domain.FireQuery, limit int) ([]domain.FireDetection, bool, error) {
+	return f.s.fires[:min(limit, len(f.s.fires))], len(f.s.fires) > limit, nil
 }
 
 type sourcesStub struct{ s *stubs }
@@ -473,6 +473,48 @@ func TestNoSourceIsNotNoEvents(t *testing.T) {
 func TestDataSourcesGiveTheirAge(t *testing.T) {
 	if res := run(t, newRegistry(t, &stubs{}), nil, "data_sources", `{}`); !strings.Contains(res.Content, `"lastSuccessAgo":"12h7m"`) {
 		t.Errorf("data_sources: %s", res.Content)
+	}
+}
+
+func TestHeatTotalsAreNotTheListsLength(t *testing.T) {
+	s := &stubs{fires: make([]domain.FireDetection, 1234)}
+	for i := range s.fires {
+		s.fires[i].ISO2 = "AO"
+	}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4]}`)
+	if !strings.Contains(res.Content, `"count":1234,"countByCountry":{"AO":1234}`) || strings.Contains(res.Content, "atLeast") || !strings.Contains(res.Content, `"truncated":true`) {
+		t.Errorf("%.200s", res.Content)
+	}
+	s.fires = make([]domain.FireDetection, countDetections+1)
+	if res = run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4]}`); !strings.Contains(res.Content, `"count":25000,"atLeast":true`) {
+		t.Errorf("%.200s", res.Content)
+	}
+}
+
+// NWS warnings carry the time they take effect, often tomorrow.
+func TestAWarningToComeIsNotTheNewest(t *testing.T) {
+	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }
+	s := &stubs{events: []domain.EventRecord{
+		{ID: "issued-long-ago", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-50 * time.Hour)}},
+		{ID: "issued-today", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-3 * time.Hour)}},
+		{ID: "quake", Event: domain.Event{StartedAt: at(-time.Minute), UpdatedAt: *at(0)}},
+	}}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "search_events", `{"sort":"newest","startedSince":"`+now.Add(-24*time.Hour).Format(time.RFC3339)+`"}`)
+	if a, b := strings.Index(res.Content, `"quake"`), strings.Index(res.Content, `"issued-today"`); a < 0 || b < a || strings.Contains(res.Content, "issued-long-ago") {
+		t.Errorf("%s", res.Content)
+	}
+}
+
+func TestPickingFromACappedReadSaysSo(t *testing.T) {
+	s := &stubs{events: []domain.EventRecord{{ID: "a"}}, more: true}
+	r := newRegistry(t, s)
+	if res := run(t, r, nil, "search_events", `{"sort":"newest"}`); !strings.Contains(res.Content, `"partial":"Only the 1 most severe`) {
+		t.Errorf("%s", res.Content)
+	}
+	if res := run(t, r, nil, "search_events", `{}`); strings.Contains(res.Content, "partial") {
+		t.Errorf("a plain search is in the store's order: %s", res.Content)
 	}
 }
 

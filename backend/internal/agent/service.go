@@ -81,7 +81,9 @@ const (
 	defaultMaxSteps    = 8
 	defaultTurnTimeout = 90 * time.Second
 	defaultMaxTurns    = 30
-	defaultMaxContext  = 150_000
+	// Haiku 5.5 costs more past 100K tokens than the budget counts, and a
+	// turn grows its context after this check.
+	defaultMaxContext  = 80_000
 	leaseSlack         = 30 * time.Second
 	bookkeepingTimeout = 5 * time.Second
 )

@@ -5,8 +5,9 @@
 //     tool_choice: Haiku 5.5 answers 400 to each;
 //   - adaptive thinking, off when max_tokens is under 1024;
 //   - tools are not strict (see renderTools);
-//   - refusal, an empty max_tokens reply and any non-2xx fail over; a 400
-//     about a usage limit or credit balance is out of credits.
+//   - refusal, an empty max_tokens reply and any non-2xx fail over, except
+//     a 400 or 422 about the request itself; a 400 about a usage limit or
+//     credit balance is out of credits.
 //
 // The transcript is append-only and replayed byte for byte: thinking
 // blocks are only valid unchanged, in the conversation that made them.
@@ -18,7 +19,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -34,7 +38,13 @@ const (
 	// minThinkingTokens: below it, thinking would leave no room to answer.
 	minThinkingTokens = 1024
 	defaultMaxTokens  = 4096
-	defaultMaxRetries = 2
+	defaultMaxRetries = 1
+	// defaultStepTimeout leaves room in the 90 s turn for another provider
+	// when one model call hangs.
+	defaultStepTimeout = 45 * time.Second
+	// maxRetryWait is the longest Retry-After worth waiting out: the SDK
+	// follows any, and the user is watching.
+	maxRetryWait = 3 * time.Second
 )
 
 // Options configure the provider. APIKey is required; the rest default.
@@ -45,8 +55,10 @@ type Options struct {
 	Effort     string // output_config.effort; "" sends none
 	Thinking   string // "adaptive" (default) or "disabled"
 	MaxTokens  int64  // per step
-	MaxRetries int    // the SDK's own, on 408, 409, 429 and 5xx
-	HTTPClient *http.Client
+	MaxRetries int    // the SDK's own, on 408, 409, 429 and 5xx; negative for none
+	// StepTimeout bounds one model call with its retries.
+	StepTimeout time.Duration
+	HTTPClient  *http.Client
 }
 
 // Provider is Anthropic's Messages API.
@@ -84,14 +96,37 @@ func New(o Options) (*Provider, error) {
 	} else if o.MaxRetries == 0 {
 		o.MaxRetries = defaultMaxRetries
 	}
-	opts := []option.RequestOption{option.WithAPIKey(o.APIKey), option.WithMaxRetries(o.MaxRetries)}
+	if o.StepTimeout <= 0 {
+		o.StepTimeout = defaultStepTimeout
+	}
+	opts := []option.RequestOption{option.WithAPIKey(o.APIKey), option.WithMaxRetries(o.MaxRetries), option.WithMiddleware(noLongWaits)}
 	if o.BaseURL != "" {
 		opts = append(opts, option.WithBaseURL(o.BaseURL))
 	}
 	if o.HTTPClient != nil {
 		opts = append(opts, option.WithHTTPClient(o.HTTPClient))
 	}
+	o.APIKey = "" // the client has it
 	return &Provider{client: anthropic.NewClient(opts...), opts: o}, nil
+}
+
+// noLongWaits turns off the SDK's retry when the API asks for a longer wait
+// than maxRetryWait, or one that is not in seconds: failing over is faster.
+func noLongWaits(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	res, err := next(req)
+	if res == nil {
+		return nil, err
+	}
+	for header, unit := range map[string]time.Duration{"Retry-After": time.Second, "Retry-After-Ms": time.Millisecond} {
+		v := res.Header.Get(header)
+		if v == "" {
+			continue
+		}
+		if n, perr := strconv.ParseFloat(v, 64); perr != nil || n*float64(unit) > float64(maxRetryWait) {
+			res.Header.Set("X-Should-Retry", "false")
+		}
+	}
+	return res, err
 }
 
 func (p *Provider) ID() string    { return ID }
@@ -241,7 +276,9 @@ func renderSchema(s *llm.Schema) map[string]any {
 
 // Step streams one model call. On any error the transcript is left as it
 // was, so a failed step can be retried elsewhere.
-func (s *session) Step(ctx context.Context, tools []llm.ToolSpec, onText func(string)) (llm.StepResult, error) {
+func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(string)) (llm.StepResult, error) {
+	ctx, cancel := context.WithTimeout(turn, s.p.opts.StepTimeout)
+	defer cancel()
 	stream := s.p.client.Messages.NewStreaming(ctx, s.params(tools))
 	defer func() { _ = stream.Close() }()
 
@@ -259,8 +296,13 @@ func (s *session) Step(ctx context.Context, tools []llm.ToolSpec, onText func(st
 	}
 	res := llm.StepResult{Usage: usage(&msg.Usage)}
 	if err := stream.Err(); err != nil {
-		return res, classify(err)
+		return res, classify(turn, err)
 	}
+	// The API refuses a transcript with a blank text block, though it can
+	// send one.
+	msg.Content = slices.DeleteFunc(msg.Content, func(b anthropic.ContentBlockUnion) bool {
+		return b.Type == "text" && strings.TrimSpace(b.Text) == ""
+	})
 
 	var text strings.Builder
 	for i := range msg.Content {
@@ -280,7 +322,12 @@ func (s *session) Step(ctx context.Context, tools []llm.ToolSpec, onText func(st
 		}
 		res.Stop = llm.StopToolUse
 	case anthropic.StopReasonEndTurn, anthropic.StopReasonStopSequence:
-		res.Stop, res.Calls = llm.StopDone, nil
+		// A call needs its result whatever the stop reason says, or the API
+		// refuses the transcript from then on.
+		res.Stop = llm.StopDone
+		if len(res.Calls) > 0 {
+			res.Stop = llm.StopToolUse
+		}
 	case anthropic.StopReasonMaxTokens:
 		// A cut answer with text is kept; a cut tool call or an answer
 		// thinking spent entirely is another provider's to try.
@@ -295,7 +342,9 @@ func (s *session) Step(ctx context.Context, tools []llm.ToolSpec, onText func(st
 	default:
 		return res, fmt.Errorf("%w: anthropic: stop reason %q", llm.ErrUnavailable, msg.StopReason)
 	}
-	s.msgs = append(s.msgs, msg.ToParam())
+	if res.Text != "" || len(res.Calls) > 0 {
+		s.msgs = append(s.msgs, msg.ToParam())
+	} // else it said nothing, and a message without content is refused, too
 	return res, nil
 }
 
@@ -307,11 +356,13 @@ func usage(u *anthropic.Usage) llm.Usage {
 }
 
 // classify maps an API error to a failover class. Every non-2xx fails over
-// except a 400 that is not about money: that is a bad request, and another
-// provider would not fix the code that sent it.
-func classify(err error) error {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return err
+// except a 400 or 422 that is not about money: that is a bad request, and
+// another provider would not fix the code that sent it. Only the turn's own
+// end is not the provider's failure: a dial or step timeout is, and those
+// look like context errors, too.
+func classify(turn context.Context, err error) error {
+	if turn.Err() != nil {
+		return turn.Err()
 	}
 	var apiErr *anthropic.Error
 	if !errors.As(err, &apiErr) {
@@ -323,9 +374,9 @@ func classify(err error) error {
 	switch {
 	case status == http.StatusPaymentRequired, strings.Contains(lower, "credit balance"), strings.Contains(lower, "usage limit"):
 		return fmt.Errorf("%w: anthropic %d: %s", llm.ErrOutOfCredits, status, detail)
-	case status == http.StatusBadRequest, status == http.StatusNotFound, status == http.StatusUnprocessableEntity:
+	case status == http.StatusBadRequest, status == http.StatusUnprocessableEntity:
 		return fmt.Errorf("anthropic %d: %s", status, detail)
-	default: // 401, 403, 408, 409, 429, 5xx, 529
+	default: // 401, 403, 404 (a retired model), 408, 409, 413, 429, 5xx, 529
 		return fmt.Errorf("%w: anthropic %d: %s", llm.ErrUnavailable, status, detail)
 	}
 }

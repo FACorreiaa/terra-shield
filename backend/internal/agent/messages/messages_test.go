@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"shield/internal/agent/llm"
 )
@@ -19,8 +21,10 @@ import (
 // Tests never use a real key.
 
 type reply struct {
-	status int
-	body   string // SSE when status is 200, a JSON error otherwise
+	status     int
+	body       string // SSE when status is 200, a JSON error otherwise
+	retryAfter string
+	hang       bool // after the body, keep the stream open
 }
 
 type stub struct {
@@ -57,8 +61,12 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 	rep := s.replies[0]
 	s.replies = s.replies[1:]
 	s.mu.Unlock()
+	s.checkContent(body)
 	if r.URL.Path != "/v1/messages" {
 		s.t.Errorf("path %q", r.URL.Path)
+	}
+	if rep.retryAfter != "" {
+		w.Header().Set("Retry-After", rep.retryAfter)
 	}
 	if rep.status != http.StatusOK {
 		w.Header().Set("Content-Type", "application/json")
@@ -68,6 +76,44 @@ func (s *stub) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	_, _ = io.WriteString(w, rep.body)
+	if rep.hang {
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}
+}
+
+// checkContent refuses what the API answers 400 to: a message without
+// content, a blank text block, and a tool call without its result.
+func (s *stub) checkContent(body map[string]any) {
+	open := map[any]bool{}
+	msgs, _ := body["messages"].([]any)
+	for i, m := range msgs {
+		blocks, _ := m.(map[string]any)["content"].([]any)
+		if len(blocks) == 0 {
+			s.t.Errorf("message %d has no content", i)
+		}
+		for _, b := range blocks {
+			switch b := b.(map[string]any); b["type"] {
+			case "text":
+				if text, _ := b["text"].(string); strings.TrimSpace(text) == "" {
+					s.t.Errorf("message %d has a blank text block", i)
+				}
+			case "tool_use":
+				open[b["id"]] = true
+			case "tool_result":
+				delete(open, b["tool_use_id"])
+			}
+		}
+	}
+	if len(open) > 0 {
+		s.t.Errorf("tool calls without a result: %v", open)
+	}
+}
+
+func (s *stub) requests() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.bodies)
 }
 
 func (s *stub) body(i int) map[string]any {
@@ -90,7 +136,9 @@ func msgEnd(stop string, out int) string {
 		event("message_stop", `{"type":"message_stop"}`)
 }
 
-func thinkingBlock(i int, sig string) string {
+// thinkingBlock comes first in a reply, always.
+func thinkingBlock(sig string) string {
+	const i = 0
 	return event("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"thinking","thinking":"","signature":""}}`, i)) +
 		event("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"thinking_delta","thinking":"Look it up."}}`, i)) +
 		event("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"signature_delta","signature":%q}}`, i, sig)) +
@@ -105,8 +153,8 @@ func textBlock(i int, parts ...string) string {
 	return s + event("content_block_stop", fmt.Sprintf(`{"type":"content_block_stop","index":%d}`, i))
 }
 
-func toolBlock(i int, id, name string, jsonParts ...string) string {
-	s := event("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"tool_use","id":%q,"name":%q,"input":{}}}`, i, id, name))
+func toolBlock(i int, id string, jsonParts ...string) string {
+	s := event("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"tool_use","id":%q,"name":%q,"input":{}}}`, i, id, searchTool.Name))
 	for _, p := range jsonParts {
 		s += event("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"input_json_delta","partial_json":%q}}`, i, p))
 	}
@@ -243,8 +291,8 @@ func TestThinkingOffWhenBudgetIsSmall(t *testing.T) {
 
 func TestToolStepReplaysTranscriptExactly(t *testing.T) {
 	stub, srv := newStub(t,
-		sse(thinkingBlock(0, "sig-abc"), textBlock(1, "Let me ", "check."),
-			toolBlock(2, "toolu_1", "search_events", `{"types":["earth`, `quake"],"limit":null}`),
+		sse(thinkingBlock("sig-abc"), textBlock(1, "Let me ", "check."),
+			toolBlock(2, "toolu_1", `{"types":["earth`, `quake"],"limit":null}`),
 			msgEnd("tool_use", 40)),
 		sse(textBlock(0, "USGS reports one."), msgEnd("end_turn", 12)),
 	)
@@ -343,8 +391,8 @@ func TestStopReasons(t *testing.T) {
 	}{
 		{"end turn", sse(textBlock(0, "Done."), msgEnd("end_turn", 2)), nil, llm.StopDone},
 		{"max tokens with text keeps the answer", sse(textBlock(0, "Partial"), msgEnd("max_tokens", 9)), nil, llm.StopDone},
-		{"max tokens spent thinking", sse(thinkingBlock(0, "s"), msgEnd("max_tokens", 9)), llm.ErrTruncated, ""},
-		{"max tokens mid tool call", sse(toolBlock(0, "toolu_1", "search_events", `{"types":null,"limit":null}`), msgEnd("max_tokens", 9)), llm.ErrTruncated, ""},
+		{"max tokens spent thinking", sse(thinkingBlock("s"), msgEnd("max_tokens", 9)), llm.ErrTruncated, ""},
+		{"max tokens mid tool call", sse(toolBlock(0, "toolu_1", `{"types":null,"limit":null}`), msgEnd("max_tokens", 9)), llm.ErrTruncated, ""},
 		{"refusal", sse(msgEnd("refusal", 1)), llm.ErrRefused, ""},
 		{"context window", sse(msgEnd("model_context_window_exceeded", 1)), llm.ErrTruncated, ""},
 		{"tool use without a call", sse(textBlock(0, "x"), msgEnd("tool_use", 1)), llm.ErrUnavailable, ""},
@@ -392,6 +440,7 @@ func TestErrorClasses(t *testing.T) {
 		{"workspace cap", apiError(400, "invalid_request_error", "You have reached your specified workspace API usage limits."), llm.ErrOutOfCredits, true},
 		{"no credit", apiError(400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API."), llm.ErrOutOfCredits, true},
 		{"payment", apiError(402, "billing_error", "Payment required"), llm.ErrOutOfCredits, true},
+		{"retired model", apiError(404, "not_found_error", "model: claude-haiku-5-5"), llm.ErrUnavailable, true},
 		{"bad request", apiError(400, "invalid_request_error", "temperature: not supported"), nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -412,6 +461,154 @@ func TestErrorClasses(t *testing.T) {
 				t.Error("the error carries the API key")
 			}
 		})
+	}
+}
+
+// After its actions the model may end with nothing, or with a blank block.
+// The loop decides what that means; the next turn must still be accepted.
+func TestSilentEndKeepsTheTranscriptValid(t *testing.T) {
+	for name, silent := range map[string]reply{
+		"no block":       sse(msgEnd("end_turn", 1)),
+		"blank text":     sse(textBlock(0), msgEnd("end_turn", 1)),
+		"spaces":         sse(textBlock(0, " \n"), msgEnd("end_turn", 1)),
+		"only thinking":  sse(thinkingBlock("s"), msgEnd("end_turn", 1)),
+		"thinking blank": sse(thinkingBlock("s"), textBlock(1), msgEnd("end_turn", 1)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, srv := newStub(t,
+				sse(textBlock(0), toolBlock(1, "toolu_2", `{}`), msgEnd("tool_use", 5)),
+				silent, sse(textBlock(0, "Hello."), msgEnd("end_turn", 3)))
+			p := provider(t, srv.URL, nil)
+			sess, _ := p.NewSession("s", nil)
+			sess.AddUser("zoom to Lisbon")
+			if _, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil {
+				t.Fatal(err)
+			}
+			sess.AddToolResults([]llm.ToolResult{{CallID: "toolu_2", Content: `{}`}}, "")
+			res, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil)
+			if err != nil || res.Stop != llm.StopDone || res.Text != "" {
+				t.Fatalf("%+v, %v", res, err)
+			}
+			native, err := sess.Native()
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := p.NewSession("s", native)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next.AddUser("thanks")
+			if res, err = next.Step(context.Background(), nil, nil); err != nil || res.Text != "Hello." {
+				t.Errorf("next turn: %+v, %v", res, err)
+			}
+		})
+	}
+}
+
+func TestACallIsRunWhateverTheStopReason(t *testing.T) {
+	_, srv := newStub(t, sse(toolBlock(0, "toolu_1", `{}`), msgEnd("end_turn", 5)))
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("q")
+	if res, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil || res.Stop != llm.StopToolUse || len(res.Calls) != 1 {
+		t.Errorf("%+v, %v", res, err)
+	}
+}
+
+func TestRetries(t *testing.T) {
+	overloaded := apiError(529, "overloaded_error", "Overloaded")
+	soon, late, date := overloaded, overloaded, overloaded
+	soon.retryAfter, late.retryAfter, date.retryAfter = "0", "60", time.Now().Add(time.Minute).UTC().Format(time.RFC1123)
+	ok := sse(textBlock(0, "Hi."), msgEnd("end_turn", 1))
+	for _, tc := range []struct {
+		name     string
+		replies  []reply
+		requests int
+		want     error
+	}{
+		{"retried once", []reply{soon, ok}, 2, nil},
+		{"then given up", []reply{soon, soon}, 2, llm.ErrUnavailable},
+		{"a long wait is not waited out", []reply{late}, 1, llm.ErrUnavailable},
+		{"nor one given as a date", []reply{date}, 1, llm.ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, srv := newStub(t, tc.replies...)
+			sess, _ := provider(t, srv.URL, func(o *Options) { o.MaxRetries = 0 }).NewSession("s", nil)
+			sess.AddUser("q")
+			start := time.Now()
+			if _, err := sess.Step(context.Background(), nil, nil); !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+			if n := stub.requests(); n != tc.requests || time.Since(start) > 5*time.Second {
+				t.Errorf("%d requests in %s, want %d", n, time.Since(start), tc.requests)
+			}
+		})
+	}
+}
+
+type failingTransport struct{ err error }
+
+func (f failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+// Timeouts below the turn's own look like context errors, but they are the
+// provider's failure: another one can still answer.
+func TestProviderTimeoutsFailOver(t *testing.T) {
+	step := func(t *testing.T, url string, mod func(*Options)) {
+		t.Helper()
+		sess, _ := provider(t, url, mod).NewSession("s", nil)
+		sess.AddUser("q")
+		before, _ := sess.Native()
+		start := time.Now()
+		_, err := sess.Step(context.Background(), nil, nil)
+		if !llm.Failover(err) || time.Since(start) > 5*time.Second {
+			t.Errorf("err = %v after %s, want a failover", err, time.Since(start))
+		}
+		if after, _ := sess.Native(); string(after) != string(before) {
+			t.Error("a failed step changed the transcript")
+		}
+	}
+	t.Run("dial", func(t *testing.T) {
+		step(t, "http://127.0.0.1:1", func(o *Options) {
+			o.HTTPClient = &http.Client{Transport: failingTransport{&net.OpError{Op: "dial", Err: context.DeadlineExceeded}}}
+		})
+	})
+	stuck := sse(textBlock(0, "Let me"))
+	stuck.hang = true
+	_, srv := newStub(t, stuck)
+	t.Run("a stream that stalls", func(t *testing.T) {
+		step(t, srv.URL, func(o *Options) { o.StepTimeout = 100 * time.Millisecond })
+	})
+}
+
+func TestBrokenStreamsFailOver(t *testing.T) {
+	for name, rep := range map[string]reply{
+		"error event": sse(textBlock(0, "Let me"), event("error", `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)),
+		"cut short":   sse(textBlock(0, "Let me")),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, srv := newStub(t, rep)
+			sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+			sess.AddUser("q")
+			before, _ := sess.Native()
+			if _, err := sess.Step(context.Background(), nil, nil); !llm.Failover(err) {
+				t.Errorf("err = %v, want a failover", err)
+			}
+			if after, _ := sess.Native(); string(after) != string(before) {
+				t.Error("a failed step changed the transcript")
+			}
+		})
+	}
+}
+
+func TestLeavingDuringTheStreamIsNotFailover(t *testing.T) {
+	stuck := sse(textBlock(0, "Let me"))
+	stuck.hang = true
+	_, srv := newStub(t, stuck)
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("q")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := sess.Step(ctx, nil, func(string) { cancel() }); !errors.Is(err, context.Canceled) || llm.Failover(err) {
+		t.Errorf("err = %v", err)
 	}
 }
 

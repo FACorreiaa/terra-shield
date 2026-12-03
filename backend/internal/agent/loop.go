@@ -12,7 +12,7 @@ import (
 
 // lastStepNote is added after the tool results of the step before the
 // last one, so the model answers with what it has.
-const lastStepNote = "Tool limit reached: answer now with what you have, without calling more tools."
+const lastStepNote = "Tool limit reached: answer now with what you have, without calling more tools, events_highlight included."
 
 var (
 	// errSteps: the model kept calling tools after the last-step note.

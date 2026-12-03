@@ -50,7 +50,8 @@ const (
 	defaultEvents   = 20
 	maxEvents       = 50
 	defaultChanges  = 30
-	maxDetections   = 200
+	maxDetections   = 200    // listed
+	countDetections = 25_000 // counted: what the map reads for one view
 	maxPlaces       = 100
 	maxAircraft     = 100
 	summaryChars    = 280
@@ -251,6 +252,7 @@ func (x *data) searchEvents() Tool {
 			"Results are most severe first (or nearest first with near), active only unless statuses says otherwise. Each event has an id to cite and to open. " +
 			"For events in the last N hours or days use startedSince, not since: since also matches older events that are still active. " +
 			"For the strongest earthquakes sort by magnitude; for the latest or recent events sort by newest. " +
+			"A warning or forecast that has not begun counts from its last update in startedSince and newest. " +
 			"A resolved conflict record is one Shield no longer shows: date it by startedAt, never as ended or resolved on a date.",
 		Kind: KindData,
 		Input: llm.Object(
@@ -343,7 +345,14 @@ func (x *data) searchEvents() Tool {
 			if err != nil {
 				return nil, err
 			}
+			partial := ""
 			if pick {
+				if more {
+					partial = fmt.Sprintf("Only the %d most severe matches were looked through, so others may belong here: narrow the types, the place or the time, or say the list may be incomplete.", len(recs))
+					if in.Near != nil {
+						partial = strings.Replace(partial, "most severe", "nearest", 1)
+					}
+				}
 				recs = pickEvents(recs, started, order)
 				if len(recs) > limit {
 					recs, more = recs[:limit], true
@@ -363,9 +372,10 @@ func (x *data) searchEvents() Tool {
 					Events     []event  `json:"events"`
 					More       bool     `json:"more"`
 					Truncated  bool     `json:"truncated,omitempty"`
+					Partial    string   `json:"partial,omitempty"`
 					NotCovered string   `json:"notCovered,omitempty"`
 					Credits    []credit `json:"credits,omitempty"`
-				}{items, more || cut, cut, notCovered, x.credits(ctx, srcIDs...)}
+				}{items, more || cut, cut, partial, notCovered, x.credits(ctx, srcIDs...)}
 			})
 			for i := range out[:shown] {
 				t.cite(out[i].citable())
@@ -428,11 +438,18 @@ func pickEvents(recs []domain.EventRecord, started *time.Time, order string) []d
 	return out
 }
 
+// startOf is when the event began. One that is still to come counts from
+// its source's last update: tomorrow's storm warning is not newer than the
+// quake of a minute ago.
 func startOf(r *domain.EventRecord) time.Time {
+	at := r.ObservedAt
 	if r.StartedAt != nil {
-		return *r.StartedAt
+		at = *r.StartedAt
 	}
-	return r.ObservedAt
+	if !r.UpdatedAt.IsZero() && at.After(r.UpdatedAt) {
+		return r.UpdatedAt
+	}
+	return at
 }
 
 // magnitude is an earthquake's, as USGS and EMSC give it (docs/attrs.md);
@@ -631,7 +648,8 @@ func (x *data) countrySummary() Tool {
 	return Tool{
 		Name: "country_summary",
 		Description: "One country: counts by severity, whether official warnings cover it, its most severe active events " +
-			"and what changed in the last 24 hours.",
+			"and what changed in the last 24 hours. activeTotal and activeCounts are hazards only: armed conflicts and volcanic ash are not in them. " +
+			"With changesAtLeast true there may be more changes than changesLast24h: say \"at least\".",
 		Kind:  KindData,
 		Input: llm.Object(llm.Field("iso2", llm.String("ISO 3166-1 alpha-2 code."))),
 		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
@@ -691,9 +709,10 @@ func (x *data) countrySummary() Tool {
 					Coverage      coverage `json:"coverage"`
 					Events        []event  `json:"events"`
 					RecentChanges int      `json:"changesLast24h"`
+					ChangesMore   bool     `json:"changesAtLeast,omitempty"`
 					Truncated     bool     `json:"truncated,omitempty"`
 					Credits       []credit `json:"credits,omitempty"`
-				}{s.Country.ISO2, s.Country.Name, total, counts, cov, items, len(s.RecentChanges), cut, x.credits(ctx, srcIDs...)}
+				}{s.Country.ISO2, s.Country.Name, total, counts, cov, items, len(s.RecentChanges), len(s.RecentChanges) >= domain.MaxCountryChanges, cut, x.credits(ctx, srcIDs...)}
 			})
 			for i := range evs[:shown] {
 				t.cite(evs[i].citable())
@@ -792,8 +811,8 @@ func (x *data) heatDetections() Tool {
 		Name: "heat_detections",
 		Description: "Satellite heat detections (NASA FIRMS, VIIRS) in an area: hot spots seen from orbit. " +
 			"Always call them satellite heat detections, never fires: many are not fires. Default the last 24 hours, at most 48. " +
-			"Returns up to 200 of the newest, strongest first; more means there were others. " +
-			"count and countByCountry cover all of those, also when the list is truncated: quote them, do not count the list.",
+			"count and countByCountry cover every detection in the area and time: quote them, do not count the list, which holds only the strongest. " +
+			"With atLeast true there were even more than count: say \"at least\".",
 		Kind: KindData,
 		Input: llm.Object(
 			llm.Field("bbox", bboxSchema),
@@ -822,7 +841,7 @@ func (x *data) heatDetections() Tool {
 				hours = *in.Hours
 			}
 			q := domain.FireQuery{BBox: bb, Since: x.d.Now().Add(-time.Duration(hours) * time.Hour)}
-			pts, more, err := x.d.Fires.Points(ctx, q, maxDetections)
+			pts, more, err := x.d.Fires.Points(ctx, q, countDetections)
 			if err != nil {
 				return nil, err
 			}
@@ -836,23 +855,25 @@ func (x *data) heatDetections() Tool {
 			}
 			// The strongest first: fire radiative power, when known.
 			sort.SliceStable(pts, func(i, j int) bool { return frp(pts[i].FRP) > frp(pts[j].FRP) })
-			out := make([]detection, 0, len(pts))
+			out := make([]detection, 0, min(len(pts), maxDetections))
 			byCountry := map[string]int{}
 			for _, p := range pts {
 				if p.ISO2 != "" {
 					byCountry[p.ISO2]++
 				}
-				out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
+				if len(out) < maxDetections {
+					out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
+				}
 			}
 			return fit(out, func(items []detection, cut bool) any {
 				return struct {
 					Count      int            `json:"count"`
 					ByCountry  map[string]int `json:"countByCountry,omitempty"`
-					More       bool           `json:"more"`
+					AtLeast    bool           `json:"atLeast,omitempty"`
 					Detections []detection    `json:"detections"`
 					Truncated  bool           `json:"truncated,omitempty"`
 					Credits    []credit       `json:"credits,omitempty"`
-				}{len(pts), byCountry, more, items, cut, x.credits(ctx, "firms")}
+				}{len(pts), byCountry, more, items, cut || len(items) < len(pts), x.credits(ctx, "firms")}
 			}), nil
 		},
 	}
