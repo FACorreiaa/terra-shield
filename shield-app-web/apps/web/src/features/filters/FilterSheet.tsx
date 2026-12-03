@@ -2,7 +2,7 @@ import type { ReactElement, RefObject } from "react";
 import { useCallback } from "react";
 
 import type { EventQuery } from "@/domain/filters.ts";
-import { DEFAULT_QUERY, isDefault } from "@/domain/filters.ts";
+import { canReset, DEFAULT_QUERY } from "@/domain/filters.ts";
 
 import { resetFilters, useSavedFilters } from "./filterPrefs.ts";
 import { KindSection, SeveritySection, StatusSection, TypeSection, WindowSection } from "./FilterSections.tsx";
@@ -17,7 +17,7 @@ const HEADER_BUTTON =
   "min-h-11 rounded-sm px-3 text-body text-accent hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-accent";
 
 /**
- * The filter sheet (DESIGN.md §10.6): hazard types, minimum severity, kinds, time window and status.
+ * The filter sheet (DESIGN.md §10.6): hazard types, minimum severity, kinds, status and time window.
  * Changes apply as they are made and the map reloads behind it; "Reset" shows when anything differs
  * from the default. A native modal dialog: a bottom sheet on a phone, a panel on a wide screen.
  */
@@ -38,7 +38,7 @@ function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElemen
     >
       <div className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center border-b border-hairline bg-panel px-2 py-1">
         <span>
-          {isDefault(query) && !showsDetections ? undefined : (
+          {!canReset(query) && !showsDetections ? undefined : (
             <button type="button" onClick={reset} className={HEADER_BUTTON}>
               Reset
             </button>
@@ -57,8 +57,9 @@ function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElemen
         <TypeSection query={query} onChange={onChange} />
         <SeveritySection query={query} onChange={onChange} />
         <KindSection query={query} onChange={onChange} />
-        <WindowSection query={query} onChange={onChange} />
+        {/* Above the window: it switches the window on. */}
         <StatusSection query={query} onChange={onChange} />
+        <WindowSection query={query} onChange={onChange} />
       </div>
     </dialog>
   );

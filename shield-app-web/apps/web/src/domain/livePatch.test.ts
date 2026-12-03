@@ -149,4 +149,9 @@ describe(isNews, () => {
     const observedOnly = context({ query: { ...DEFAULT_QUERY, kinds: new Set(["observed"] as const) } });
     expect(isNews(FORECAST, observedOnly)).toBe(false);
   });
+
+  it("is no news when its source last updated it over a day ago, though it matches (ADR 36)", () => {
+    expect(isNews({ ...FRESH, updatedAt: "2026-11-25T12:00:00Z" }, context())).toBe(true);
+    expect(isNews({ ...FRESH, updatedAt: "2026-11-25T11:59:59Z" }, context())).toBe(false);
+  });
 });

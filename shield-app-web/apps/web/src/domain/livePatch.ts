@@ -21,6 +21,11 @@ const DETAIL_ZOOM = 6;
  */
 const BURST_LIMIT = 50;
 const BURST_WINDOW_MS = 1000;
+/**
+ * "Created" means first stored, not just happened: a new source's first poll brings eruptions its
+ * source last updated weeks ago. Those show, but only an event this fresh is news (`newsAge`).
+ */
+const NEWS_AGE_MS = 86_400_000;
 
 interface PatchContext {
   view: View;
@@ -92,9 +97,13 @@ function burstMeter(now: () => number = Date.now): () => boolean {
   };
 }
 
-/** Whether `event` is news for this view and filters: in view and matching (LiveMapModel `noteArrival`). */
+/** Whether `event` is news for this view and filters: in view, matching and fresh (LiveMapModel `noteArrival`). */
 function isNews(event: HazardEvent, context: Pick<PatchContext, "view" | "query" | "now">): boolean {
-  return inView(context.view, event) && matches(context.query, event, context.now);
+  return (
+    inView(context.view, event) &&
+    matches(context.query, event, context.now) &&
+    context.now.getTime() - Date.parse(event.updatedAt) <= NEWS_AGE_MS
+  );
 }
 
 export type { Outcome, PatchContext };

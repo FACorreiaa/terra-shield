@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { EventQuery } from "./filters.ts";
 import {
   activeFilters,
+  canReset,
   CONFLICTS_QUERY,
   DEFAULT_QUERY,
   filterLabel,
@@ -30,14 +31,26 @@ describe(activeFilters, () => {
       minimumSeverity: "severe",
       kinds: new Set(["warning"]),
       windowSeconds: 7 * 86_400,
+      includeResolved: true,
     });
-    expect(activeFilters(changed)).toStrictEqual(["types", "severity", "kinds", "window"]);
+    expect(activeFilters(changed)).toStrictEqual(["types", "severity", "kinds", "window", "status"]);
     expect(activeFilters(changed).map((filter) => filterLabel(changed, filter))).toStrictEqual([
       "Earthquake",
       "Severe+",
       "Warnings only",
       "7 d",
+      "With resolved",
     ]);
+  });
+
+  it("counts the window only with resolved events included, and keeps it for then (ADR 36)", () => {
+    const hour = query({ windowSeconds: 3600 });
+    expect(isDefault(hour)).toBe(true);
+    expect(canReset(hour)).toBe(true);
+    expect(canReset(query({ country: "PT" }))).toBe(false);
+    const resolved = { ...hour, includeResolved: true };
+    expect(activeFilters(resolved)).toStrictEqual(["window", "status"]);
+    expect(removing(resolved, "status").windowSeconds).toBe(3600);
   });
 
   it("makes include resolved a chip with its own reset", () => {
@@ -75,11 +88,11 @@ describe(windowLabel, () => {
 
 describe(removing, () => {
   it("resets one dimension", () => {
-    const changed = query({ minimumSeverity: "extreme", windowSeconds: 3600 });
+    const changed = query({ minimumSeverity: "extreme", windowSeconds: 3600, includeResolved: true });
     const reset = removing(changed, "severity");
     expect(reset.minimumSeverity).toBe("minor");
     expect(reset.windowSeconds).toBe(3600);
-    expect(isDefault(removing(reset, "window"))).toBe(true);
+    expect(activeFilters(removing(reset, "window"))).toStrictEqual(["status"]);
   });
 });
 

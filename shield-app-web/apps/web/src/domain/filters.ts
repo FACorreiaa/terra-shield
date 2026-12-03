@@ -47,7 +47,7 @@ type QuickFilter = "highSeverity" | "warnings";
 
 const ACTIVE_FILTERS: readonly ActiveFilter[] = ["types", "severity", "kinds", "window", "status"];
 
-/** Every hazard type, minor and up, observed + warnings + forecasts, last 24 h, active only. */
+/** Every hazard type, minor and up, observed + warnings + forecasts, active only. */
 const DEFAULT_QUERY: EventQuery = {
   types: new Set(HAZARD_TYPES),
   minimumSeverity: "minor",
@@ -67,6 +67,14 @@ const CONFLICTS_QUERY: EventQuery = {
   kinds: new Set(["observed"]),
   windowSeconds: undefined,
 };
+
+/**
+ * Whether the time window does anything: it holds only resolved events, by when they ended
+ * (ADR 36), so without them the sheet greys it out and it counts as no filter.
+ */
+function windowApplies(query: EventQuery): boolean {
+  return query.includeResolved;
+}
 
 /** True when both sets hold the same members. */
 function sameSet<Item>(left: ReadonlySet<Item>, right: ReadonlySet<Item>): boolean {
@@ -100,7 +108,7 @@ const DIFFERS: Readonly<Record<ActiveFilter, (query: EventQuery) => boolean>> = 
   types: (query) => !sameSet(query.types, DEFAULT_QUERY.types),
   severity: (query) => query.minimumSeverity !== DEFAULT_QUERY.minimumSeverity,
   kinds: (query) => !sameSet(query.kinds, DEFAULT_QUERY.kinds),
-  window: (query) => query.windowSeconds !== DEFAULT_QUERY.windowSeconds,
+  window: (query) => windowApplies(query) && query.windowSeconds !== DEFAULT_QUERY.windowSeconds,
   status: (query) => query.includeResolved !== DEFAULT_QUERY.includeResolved,
 };
 
@@ -120,6 +128,11 @@ function activeFilters(query: EventQuery): ActiveFilter[] {
 /** No filter set. The country is a place, not a filter, and doesn't count. */
 function isDefault(query: EventQuery): boolean {
   return activeFilters(query).length === 0;
+}
+
+/** Whether "Reset" has anything to put back: a chip, or a window kept while it is greyed out. */
+function canReset(query: EventQuery): boolean {
+  return !isDefault(query) || query.windowSeconds !== DEFAULT_QUERY.windowSeconds;
 }
 
 /** This query with one dimension back at its default (the chip's ×). */
@@ -217,6 +230,7 @@ export type { ActiveFilter, EventQuery, ListEventsQuery, QuickFilter };
 export {
   ACTIVE_FILTERS,
   activeFilters,
+  canReset,
   CONFLICTS_QUERY,
   DEFAULT_QUERY,
   EVENT_KINDS,
@@ -228,5 +242,6 @@ export {
   toApiQuery,
   toggling,
   WINDOWS,
+  windowApplies,
   windowLabel,
 };

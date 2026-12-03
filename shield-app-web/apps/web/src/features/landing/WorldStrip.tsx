@@ -22,7 +22,7 @@ function WorldStrip(): ReactElement {
       className="w-full max-w-md rounded-md border border-hairline-strong px-4 pt-3 pb-2 text-left shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
     >
       <h2 id="world-heading" className="mb-2 text-micro tracking-[0.08em] text-muted uppercase">
-        Worldwide · past 24 h
+        Worldwide · active now
       </h2>
       <StatStrip cells={cells} />
       <p className="font-mono text-meta text-muted">{status}</p>
