@@ -227,7 +227,7 @@ LIMIT $3`, vnum, rec.SourceID, maxRelated)
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			rel                domain.RelatedEvent
+			rel               domain.RelatedEvent
 			typ, kind, status string
 		)
 		if err := rows.Scan(&rel.ID, &rel.SourceID, &typ, &kind, &status, &rel.Title); err != nil {
