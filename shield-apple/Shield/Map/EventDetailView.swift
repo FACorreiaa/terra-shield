@@ -39,6 +39,9 @@ struct EventDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             KeyFigures(figures: event.keyFigures)
+            if let forecast = event.cycloneForecast {
+                ForecastTrack(forecast: forecast)
+            }
             EventMapSnippet(event: event, geometry: loadedGeometry,
                             isFaded: event.isResolved || isGone || isStale, showOnMap: showOnMap)
             if let showOnMap {
@@ -334,6 +337,62 @@ private struct KeyFigures: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Forecast track
+
+/// An NHC storm's forecast, point by point (ADR 32): when, the wind and the type the advisory
+/// forecasts. The map draws the same points as a line, which VoiceOver can't read; this is it
+/// in words.
+private struct ForecastTrack: View {
+    let forecast: CycloneForecast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ShieldSpace.s2) {
+            Text("FORECAST TRACK")
+                .font(ShieldFont.micro)
+                .tracking(ShieldTracking.micro)
+                .foregroundStyle(Color.faint)
+                .accessibilityAddTraits(.isHeader)
+            if let advisory {
+                Text(advisory)
+                    .font(ShieldFont.meta)
+                    .foregroundStyle(Color.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Grid(alignment: .topLeading, horizontalSpacing: ShieldSpace.s3, verticalSpacing: ShieldSpace.s1) {
+                ForEach(forecast.points) { point in
+                    GridRow {
+                        Text(when(point))
+                            .foregroundStyle(Color.muted)
+                            .monospacedDigit()
+                        Text(point.summary ?? "Position only")
+                            .foregroundStyle(Color.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .font(ShieldFont.meta)
+        }
+    }
+
+    /// "Advisory 006, issued 22 Aug, 03:00 UTC".
+    private var advisory: String? {
+        switch (forecast.advisory, forecast.issuedAt) {
+        case let (number?, issued?): "Advisory \(number), issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
+        case let (number?, nil): "Advisory \(number)"
+        case let (nil, issued?): "Issued \(HazardEvent.utcDay(issued)), \(Freshness.utcClock(issued))"
+        case (nil, nil): nil
+        }
+    }
+
+    /// "22 Aug, 12:00 UTC", or "Forecast hour 12" when the source sent no time: hours count from
+    /// the forecast's own start, some hours ago, so "in 12 h" would be wrong.
+    private func when(_ point: CycloneForecast.Point) -> String {
+        guard let at = point.at else { return "Forecast hour \(point.hoursAhead)" }
+        return "\(HazardEvent.utcDay(at)), \(Freshness.utcClock(at))"
     }
 }
 

@@ -108,6 +108,11 @@ Kind changes the **form** of a mark. Colour stays with severity.
 | **Forecast** | Outline only | No fill, dashed 1.5 px stroke `[6,4]` | `clock.arrow.circlepath` · Forecast (dashed chip border) |
 | **Satellite heat detection** | 3–6 px dot, `detection #F7D774`, no glyph | none | `thermometer.high` · Satellite heat detection |
 
+- A **cyclone forecast's track** (NHC/CPHC, ADR 32) draws with the selected storm over its dashed
+  cone: a solid 2 px line in the severity colour through the forecast points, each marked with a
+  3.5 pt dot on a dark ring, at every zoom. The pin stays the storm's latest centre and is not
+  joined to the track. The detail lists the same points in words ("22 Aug, 12:00 UTC · 50 kt,
+  tropical storm"), which is what VoiceOver reads for the line. (Draft 2026-11-26; owner's verdict pending.)
 - FIRMS detections are their **own layer**, off by default and toggled from the layer
   control. They never merge into hazard clusters (DECISIONS #10).
 - The FIRMS 48 h window holds ~155k points worldwide, so the layer draws **density, not dots**,

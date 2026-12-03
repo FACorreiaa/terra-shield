@@ -65,7 +65,7 @@ struct HazardMapView {
         coordinator.apply(bases: model.bases, selectedID: model.selectedBaseID)
         coordinator.apply(historic: model.historic, chips: model.historicChips, selected: model.selectedHistoricSite)
         coordinator.apply(detections: model.detections)
-        coordinator.apply(area: model.selectedGeometry, of: model.selectedEvent)
+        coordinator.apply(area: model.selectedGeometry, of: model.drawnEvent)
         if fitWorldRequest != coordinator.fitWorldRequest {
             coordinator.fitWorldRequest = fitWorldRequest
             coordinator.fitWorld()
@@ -133,7 +133,7 @@ struct HazardMapView {
         private var appliedHistoric: HistoricLayer?
         private var appliedSelectedSite: HistoricSite?
         private var historicDots: HistoricDotsOverlay?
-        private var area: (geometry: EventGeometry, event: HazardEvent, isStale: Bool, overlay: any MKOverlay)?
+        private var area: (geometry: EventGeometry?, event: HazardEvent, isStale: Bool, overlay: (any MKOverlay)?, track: CycloneTrack?)?
 
         init(model: LiveMapModel) {
             self.model = model
@@ -318,22 +318,32 @@ struct HazardMapView {
             detectionOverlay = overlay
         }
 
-        /// Shows the selected event's footprint under everything else; replaces it when the
-        /// selection or the event changes.
+        /// Shows the selected event's footprint under everything else, and an NHC storm's forecast
+        /// track over its cone; replaces them when the selection or the event changes. The track
+        /// comes from the event, so it shows before the detail (and the cone) loads.
         func apply(area geometry: EventGeometry?, of event: HazardEvent?) {
             guard let map else { return }
             let stale = event.map { staleSources.contains($0.source) } ?? false
             if let area, area.geometry == geometry, area.event == event, area.isStale == stale { return }
             if let old = area?.overlay { map.removeOverlay(old) }
+            if let old = area?.track { map.removeOverlay(old) }
             area = nil
-            guard let geometry, let event, let overlay = EventArea.overlay(for: geometry) else { return }
+            guard let event else { return }
+            let overlay = geometry.flatMap(EventArea.overlay(for:))
+            let track = EventArea.track(for: event)
+            guard overlay != nil || track != nil else { return }
             // Recorded first: MapKit asks for the renderer during the insert, and caches it.
-            area = (geometry, event, stale, overlay)
-            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid.
-            if let historicDots {
-                map.insertOverlay(overlay, above: historicDots)
-            } else {
-                map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            area = (geometry, event, stale, overlay, track)
+            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid; the
+            // track just above the cone.
+            var below: (any MKOverlay)? = historicDots
+            for shape in [overlay, track].compactMap({ $0 }) {
+                if let below {
+                    map.insertOverlay(shape, above: below)
+                } else {
+                    map.insertOverlay(shape, at: 0, level: .aboveRoads)
+                }
+                below = shape
             }
         }
 
@@ -500,7 +510,9 @@ struct HazardMapView {
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
             if let overlay = overlay as? DetectionOverlay { return DetectionRenderer(overlay) }
             if let overlay = overlay as? HistoricDotsOverlay { return HistoricDotsRenderer(overlay) }
-            if let area, overlay === area.overlay { return EventArea.renderer(for: overlay, event: area.event, isStale: staleSources.contains(area.event.source)) }
+            if let area, overlay === area.overlay || overlay === area.track {
+                return EventArea.renderer(for: overlay, event: area.event, isStale: staleSources.contains(area.event.source))
+            }
             return MKOverlayRenderer(overlay: overlay)
         }
 
