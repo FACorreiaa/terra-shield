@@ -236,6 +236,10 @@
       4. The clients, Apple first (mobile first).
       5. The Gemini and OpenAI adapters, plus failover.
       6. MCP.
+    - **Citations do not depend on the model alone** (owner, 2026-12-03). In the first live eval some answers named events without calling `events_highlight`, and follow-ups that opened an event from an earlier turn cited nothing.
+      - A conversation stores the last 200 events its tools returned, and any later turn can cite them, also after a hand-off to a new conversation.
+      - When the model points at no event, the server cites the ones the answer names: by place (with the magnitude for an earthquake and the day for an attack) or by both of the event's times. More than 12 matches cite nothing.
+      - It only chooses among events a tool returned, so a citation can be a neighboring event but never an invented one.
     - **Number.** Planned as ADR 39; replay merged under that number first (#92), so this is ADR 40.
     - **Gate.** No key exists (product first), so every adapter test runs on stub servers whose streams are hand-built from each provider's docs. A stub accepts any request, so it cannot prove the provider would. Each provider stays off until a live check with the owner's key passes: about 20 scripted questions, run once, with the cost approved first. The live streams then become the fixtures.
 41. **Related events: one volcano's reports linked, never merged** (owner, 2026-12-02: "Related links, no merge"; BACKLOG item 5; ADR 40 is the AI agent's). `GET /v1/events/{id}` gains `related`: the other sources' events for the same volcano, each `{id, source, type, kind, status, title}`, official warnings first, then by source, then active first; at most 10; an empty list for every other type. Lists, replay, counts and the stream are unchanged, so another source's change never moves a list ETag and ash stays opt-in. Each id opens through the detail endpoint like any other, an opt-in type included.

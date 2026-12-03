@@ -70,9 +70,15 @@ Each event is an SSE `event:` name with a JSON `data:` line. A comment heartbeat
 | `done` | `{citations: [eventId], provider}` | Ends the turn. Citations become taps to the event (`?event=<id>` on web). |
 | `error` | `{code, message}` | Ends the turn with the message. `code` is `unavailable` (every provider failed), `steps` (too many lookups), `timeout` (90 s) or `internal`. |
 
-- **Citations** are the events the model pointed at: highlighted (`events_highlight`), opened (`event_open`) or read in
-  full (`get_event`), and only ones a data tool returned in that turn. Answers never contain event ids; a client shows
-  citations under the answer.
+- **Citations** are the events the answer is about. Answers never contain event ids; a client shows the citations under
+  the answer.
+  - They are the events the model pointed at: highlighted (`events_highlight`), opened (`event_open`) or read in full
+    (`get_event`).
+  - When it pointed at none, the server cites the events the answer names, by place or by their times. This is a match on
+    text, so it can include a neighboring event. It sends no `events.highlight` action: ring the citations only if the
+    user taps one.
+  - Only events a data tool returned in this conversation can be cited, from this turn or an earlier one. An answer may
+    have none.
 
 - Stop is the client closing the request (`AbortController` on web, cancelling the task on Apple).
 - An interrupted turn is rolled back: the next message continues from the last completed answer.
@@ -145,6 +151,7 @@ to every answer in both apps.
 | Turns per IP | 1 at a time; about 20 an hour, about 60 a day (`AGENT_TURNS_PER_HOUR`, `AGENT_TURNS_PER_DAY`) |
 | Tool steps per turn | 8 (`AGENT_MAX_STEPS`) |
 | Turn deadline | 90 seconds |
+| Citable events | the last 200 the tools returned in the conversation |
 | Conversation | kept 24 hours after its last turn; past about 30 turns it continues in a new conversation with a summary |
 | Spend | `AGENT_DAILY_BUDGET_USD` across all providers; when reached, `GET /v1/agent` and new turns answer 503 until 00:00 UTC |
 
