@@ -89,7 +89,10 @@ an official warning feed covers the country (`coverage`).
   coverage line, and the states "choose a country", "no live data" (a build without an API host;
   never sample data), "not covered", "can't reach". A failed fetch shows the last good answer of
   the same country, kept in the extension's own defaults, with "Couldn't refresh". The age line
-  is a date-relative `Text`, so it stays true between reloads. The widget gallery's preview shows
+  is a date-relative `Text` counting from the last check that got an answer (not the summary's
+  `generatedAt`, which a 304 leaves at the cached body's), so it stays true between reloads. With
+  nothing active the small size says "From covered sources" or "Limited coverage", and each row of
+  the medium size carries its kind word. The widget gallery's preview shows
   "choose a country", not an invented country.
 - **Debug only:** the app's Beta and Release configurations leave `ShieldWidgets.appex` out of the
   embed phase (`EXCLUDED_SOURCE_FILE_NAMES`); a Release simulator build has no `PlugIns`. The

@@ -27,7 +27,7 @@ struct CountryWidgetView: View {
         case .unknownCountry:
             message("Not covered", "Aegis Terra has no data for this country.")
         case .unavailable:
-            message("Can’t reach Aegis Terra", "It tries again in 30 minutes.")
+            message("Can’t reach Aegis Terra", "It will try again later.")
         }
     }
 
@@ -38,9 +38,11 @@ struct CountryWidgetView: View {
             countryName(glance)
             Spacer(minLength: 0)
             lead(glance)
-            Text(glance.active == 1 ? "1 active" : "\(glance.active) active")
+            Text(glance.detailLine)
                 .font(ShieldFont.body)
                 .foregroundStyle(Color.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             age(glance, refreshFailed: refreshFailed)
         }
@@ -53,13 +55,15 @@ struct CountryWidgetView: View {
             HStack(alignment: .firstTextBaseline) {
                 countryName(glance)
                 Spacer(minLength: ShieldSpace.s2)
-                Text(glance.headline)
-                    .font(ShieldFont.meta)
-                    .foregroundStyle(Color.muted)
-                    .lineLimit(1)
+                if glance.highest != nil {
+                    Text(glance.headline)
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(1)
+                }
             }
-            if glance.top.isEmpty {
-                Text("Nothing active")
+            if glance.highest == nil {
+                Text("Nothing active from covered sources")
                     .font(ShieldFont.body)
                     .foregroundStyle(Color.ink)
             }
@@ -67,12 +71,19 @@ struct CountryWidgetView: View {
                 HStack(alignment: .firstTextBaseline, spacing: ShieldSpace.s2) {
                     Image(systemName: line.severity.sfSymbol)
                         .foregroundStyle(line.severity.color)
-                        .accessibilityLabel(line.severity.rawValue.capitalized)
                     Text(line.title)
                         .font(ShieldFont.body)
                         .foregroundStyle(Color.ink)
                         .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(line.kind.label)
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(1)
+                        .layoutPriority(1)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(line.spoken)
             }
             Spacer(minLength: 0)
             Text(glance.coverageLine)
@@ -86,7 +97,8 @@ struct CountryWidgetView: View {
     }
 
     private func countryName(_ glance: CountryGlance) -> some View {
-        Text(glance.name.uppercased())
+        Text(glance.name)
+            .textCase(.uppercase)
             .font(ShieldFont.micro)
             .tracking(ShieldTracking.micro)
             .foregroundStyle(Color.faint)
@@ -96,7 +108,7 @@ struct CountryWidgetView: View {
     @ViewBuilder private func lead(_ glance: CountryGlance) -> some View {
         if let highest = glance.highest {
             Label {
-                Text(highest.rawValue.capitalized)
+                Text(highest.label)
             } icon: {
                 Image(systemName: highest.sfSymbol)
             }
@@ -109,10 +121,10 @@ struct CountryWidgetView: View {
         }
     }
 
-    /// "Updated 12 min ago", counting from the server's answer, so it stays true between
+    /// "Updated 12 min ago", counting from the last check that got an answer, so it stays true between
     /// reloads; "Couldn't refresh" in front when this is the last good answer.
     private func age(_ glance: CountryGlance, refreshFailed: Bool) -> some View {
-        Text("\(refreshFailed ? "Couldn’t refresh · " : "")Updated \(Text(glance.generatedAt, style: .relative)) ago")
+        Text("\(refreshFailed ? "Couldn’t refresh · " : "")Updated \(Text(glance.checkedAt, style: .relative)) ago")
             .font(ShieldFont.meta)
             .foregroundStyle(refreshFailed ? Color.warning : Color.muted)
             .lineLimit(2)

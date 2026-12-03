@@ -131,7 +131,7 @@ struct ComponentGallery: View {
             .task {
                 var glances: [CountryGlance] = []
                 for iso2 in ["PT", "CL"] {
-                    if let summary = try? await provider.countrySummary(iso2: iso2) { glances.append(CountryGlance(summary)) }
+                    if let summary = try? await provider.countrySummary(iso2: iso2) { glances.append(CountryGlance(summary, checkedAt: .now)) }
                 }
                 widgetGlances = glances
             }

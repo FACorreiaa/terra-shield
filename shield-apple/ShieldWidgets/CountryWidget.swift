@@ -49,7 +49,7 @@ struct CountryTimelineProvider: AppIntentTimelineProvider {
         if let iso2, let api {
             do {
                 if let summary = try await api.countrySummary(iso2: iso2) {
-                    let glance = CountryGlance(summary)
+                    let glance = CountryGlance(summary, checkedAt: .now)
                     LastGlance.save(glance)
                     fetched = .answered(glance)
                 } else {
