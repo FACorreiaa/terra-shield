@@ -33,7 +33,7 @@ interface Alert {
   /** When this tab heard it, ISO 8601; for a replayed change, when the source last updated it. */
   at: string;
   read: boolean;
-  /** Heard while the stream caught up after a gap: "While you were away". */
+  /** Heard while the stream caught up after a real absence, not a short drop: "While you were away". */
   replayed: boolean;
 }
 
@@ -67,7 +67,7 @@ interface Heard {
   /** `created` is a new event; anything else is the event's latest state. */
   created: boolean;
   event: HazardEvent;
-  /** The stream is still replaying what was missed. */
+  /** The stream is replaying what was missed in a real absence (a short drop's replay counts as live). */
   replayed: boolean;
   now: Date;
 }

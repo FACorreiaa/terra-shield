@@ -38,12 +38,16 @@ function updated(event: HazardEvent): LiveUpdate {
   return { change: { kind: "upsert", event }, cursor: "2" };
 }
 
+const HEARTBEAT: LiveUpdate = { change: undefined, cursor: undefined };
 const RESET: LiveUpdate = { change: { kind: "reset" }, cursor: undefined };
+
+const NOON = Date.parse("2026-12-02T12:00:00Z");
+const MINUTE_MS = 60_000;
 
 interface Harness {
   env: WatchEnv;
   alerts: Alert[];
-  state: { baseline: Baseline; leading: boolean; ready: boolean; regions: Region[] };
+  state: { baseline: Baseline; leading: boolean; ready: boolean; regions: Region[]; now: number };
   loads: { fresh: boolean }[];
   /** Ends the oldest load still waiting, with `events` (complete unless said). */
   finish: (events: readonly HazardEvent[], complete?: boolean) => void;
@@ -52,7 +56,7 @@ interface Harness {
 /** Loads wait until the test ends them, so a test can say what happens meanwhile. */
 function harness(): Harness {
   const alerts: Alert[] = [];
-  const state = { baseline: {} as Baseline, leading: true, ready: true, regions: [HOME] };
+  const state = { baseline: {} as Baseline, leading: true, ready: true, regions: [HOME], now: NOON };
   const loads: { fresh: boolean }[] = [];
   const waiting: ((loaded: Loaded) => void)[] = [];
   const env: WatchEnv = {
@@ -78,7 +82,7 @@ function harness(): Harness {
       });
     },
     announce: vi.fn<(alert: Alert, region: Region) => void>(),
-    now: () => new Date("2026-12-02T12:00:00Z"),
+    now: () => new Date(state.now),
   };
   const finish = (events: readonly HazardEvent[], complete = true): void => {
     waiting.shift()?.({ events, complete });
@@ -133,12 +137,39 @@ describe(alertWatcher, () => {
     expect(loads).toStrictEqual([]);
   });
 
-  it("marks what the stream replays before it is ready", async () => {
+  it("marks what a page just opened replays before it is ready", async () => {
     expect.hasAssertions();
     const { watcher, alerts, state } = await seededWith([]);
     state.ready = false;
     watcher.hear(created(lisbon()));
     expect(alerts).toMatchObject([{ replayed: true }]);
+  });
+
+  it("takes what a short drop replays as live, and what a long one does as missed", async () => {
+    expect.hasAssertions();
+    const { watcher, alerts, state } = await seededWith([]);
+    watcher.hear(HEARTBEAT);
+    state.ready = false;
+    state.now += 5 * MINUTE_MS;
+    watcher.hear(created(lisbon({ id: "short" })));
+    state.now += MINUTE_MS;
+    watcher.hear(created(lisbon({ id: "long" })));
+    expect(alerts).toMatchObject([
+      { eventId: "short", replayed: false },
+      { eventId: "long", replayed: true },
+    ]);
+  });
+
+  it("knows how long the gap was in a tab that only now takes the stream", async () => {
+    expect.hasAssertions();
+    const { watcher, alerts, state } = await seededWith([]);
+    state.leading = false;
+    watcher.hear(HEARTBEAT);
+    state.leading = true;
+    state.ready = false;
+    state.now += MINUTE_MS;
+    watcher.hear(created(lisbon()));
+    expect(alerts).toMatchObject([{ replayed: false }]);
   });
 
   it("after a reset, notes the gap and reseeds from a fresh load before trusting updates", async () => {

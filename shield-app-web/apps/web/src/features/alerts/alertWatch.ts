@@ -30,6 +30,9 @@ interface WatchEnv {
   now: () => Date;
 }
 
+/** A drop shorter than this is not an absence: what it replays is as good as live, and notifies. */
+const SHORT_DROP_MS = 300_000;
+
 interface Watcher {
   /** One step of the stream. */
   hear: (update: LiveUpdate) => void;
@@ -143,6 +146,13 @@ function announceAll(env: WatchEnv, alerts: readonly Alert[]): void {
  */
 function alertWatcher(env: WatchEnv): Watcher {
   const seeds = seeder(env);
+  /** When this tab last heard a caught-up stream (its own or relayed; a heartbeat counts). */
+  let lastLive: number | undefined = undefined;
+
+  /** The stream is replaying after a real absence: a page just opened, a sleep, a long drop. */
+  function away(): boolean {
+    return !env.ready() && (lastLive === undefined || env.now().getTime() - lastLive > SHORT_DROP_MS);
+  }
 
   function judge(event: HazardEvent, created: boolean): void {
     seeds.heard(event.id);
@@ -151,7 +161,7 @@ function alertWatcher(env: WatchEnv): Watcher {
       update(env, (before) => forgetEvent(before, event.id));
       return;
     }
-    const heard = { created, event, replayed: !env.ready(), now: env.now() };
+    const heard = { created, event, replayed: away(), now: env.now() };
     let found: readonly Alert[] = [];
     update(env, (before) => {
       const { alerts, baseline } = deriveAlerts(env.regions(), before, heard);
@@ -162,6 +172,11 @@ function alertWatcher(env: WatchEnv): Watcher {
   }
 
   function hear({ change }: LiveUpdate): void {
+    // Followers too: the next one to take the stream knows how long it was gone. A quiet stream's
+    // heartbeats repeat a cursor and reach only the leader, so a follower can overstate the gap, never understate it.
+    if (env.ready()) {
+      lastLive = env.now().getTime();
+    }
     if (!env.leading() || env.regions().length === 0) {
       return;
     }
