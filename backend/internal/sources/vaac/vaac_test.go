@@ -406,3 +406,11 @@ func TestPollFailsOnRefusal(t *testing.T) {
 		t.Fatalf("refusal: %v, ended %v, stored %v", err, store.ended, store.got)
 	}
 }
+
+// The source stays off until NOAA confirms its terms in writing (owner,
+// 2026-12-03; ADR 38): turning it on is a license decision, not a fix.
+func TestOffUntilLicenseConfirmed(t *testing.T) {
+	if info := New(nil, nil, nil).Info(); info.Enabled || !info.NonHazard {
+		t.Fatalf("enabled %v, non-hazard %v", info.Enabled, info.NonHazard)
+	}
+}
