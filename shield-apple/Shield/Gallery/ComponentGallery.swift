@@ -9,6 +9,7 @@ struct ComponentGallery: View {
     @State private var events: [HazardEvent] = []
     @State private var sources: [String: Source] = [:]
     @State private var selected: HazardEvent.ID?
+    @State private var widgetGlances: [CountryGlance] = []
 
     var body: some View {
         ScrollView {
@@ -21,6 +22,7 @@ struct ComponentGallery: View {
                 case "tsunami": section("Tsunami detail") { tsunamiDetails }
                 case "sources": section("Sources") { sourceStates }
                 case "empty": section("Empty states") { emptyStates }
+                case "widgets": section("Watched-country widget") { widgetStates }
                 default: EmptyView()
                 }
                 // Two columns when there is room (macOS, iPad landscape), one on iPhone.
@@ -121,6 +123,49 @@ struct ComponentGallery: View {
     }
 
     /// DESIGN.md §11: the Sentinel beside the words of an empty list or country.
+    /// The Watched-country widget's states at the iPhone's small and medium sizes (W1), on the
+    /// gallery's sample countries: a full one, an empty one, a failed refresh, and the messages.
+    private var widgetStates: some View {
+        // Scrolls sideways: a medium widget beside a small one is wider than an iPhone.
+        ScrollView(.horizontal) { widgetGrid }
+            .task {
+                var glances: [CountryGlance] = []
+                for iso2 in ["PT", "CL"] {
+                    if let summary = try? await provider.countrySummary(iso2: iso2) { glances.append(CountryGlance(summary, checkedAt: .now)) }
+                }
+                widgetGlances = glances
+            }
+    }
+
+    private var widgetGrid: some View {
+        VStack(alignment: .leading, spacing: ShieldSpace.s4) {
+            ForEach(Array(widgetGlances.enumerated()), id: \.offset) { index, glance in
+                HStack(alignment: .top, spacing: ShieldSpace.s4) {
+                    widgetFrame(.glance(glance, refreshFailed: index == 1), isMedium: false)
+                    if index == 0 { widgetFrame(.glance(glance, refreshFailed: false), isMedium: true) }
+                }
+            }
+            HStack(spacing: ShieldSpace.s4) {
+                widgetFrame(.chooseCountry, isMedium: false)
+                widgetFrame(.noAPI, isMedium: false)
+            }
+            HStack(spacing: ShieldSpace.s4) {
+                widgetFrame(.unavailable, isMedium: false)
+                widgetFrame(.unknownCountry, isMedium: false)
+            }
+        }
+    }
+
+    /// The iPhone's widget sizes (small 170 pt, medium 364 × 170 pt), padded as WidgetKit pads.
+    private func widgetFrame(_ content: CountryWidgetContent, isMedium: Bool) -> some View {
+        CountryWidgetView(content: content, isMedium: isMedium)
+            .padding(ShieldSpace.s4)
+            .frame(width: isMedium ? 364 : 170, height: 170)
+            .background(Color.canvas, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
+    }
+
     private var emptyStates: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s5) {
             EmptyState {

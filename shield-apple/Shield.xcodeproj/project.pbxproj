@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		5A1E1D0000000000000A0014 /* ShieldCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0015 /* ShieldCore */; };
 		5A1E1D0000000000000A0017 /* ShieldAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0018 /* ShieldAPI */; };
+		5A1E1D0000000000000A006C /* ShieldWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A1E1D0000000000000A0060 /* ShieldWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A1E1D0000000000000A006E /* ShieldCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0070 /* ShieldCore */; };
+		5A1E1D0000000000000A006F /* ShieldAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0071 /* ShieldAPI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,7 +29,28 @@
 			remoteGlobalIDString = 5A1E1D0000000000000A0010;
 			remoteInfo = Shield;
 		};
+		5A1E1D0000000000000A0067 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A1E1D0000000000000A0001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A1E1D0000000000000A0062;
+			remoteInfo = ShieldWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5A1E1D0000000000000A006D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5A1E1D0000000000000A006C /* ShieldWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5A1E1D0000000000000A0006 /* Shield.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shield.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -37,11 +61,40 @@
 		5A1E1D0000000000000A000B /* Shield-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Shield-Info.plist"; sourceTree = "<group>"; };
 		5A1E1D0000000000000A0040 /* ShieldTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShieldTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A1E1D0000000000000A0050 /* ShieldUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShieldUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A1E1D0000000000000A0060 /* ShieldWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShieldWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5A1E1D0000000000000A0072 /* Exceptions for "Shield" folder in "ShieldWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				Design/Tokens.gen.swift,
+			);
+			target = 5A1E1D0000000000000A0062 /* ShieldWidgets */;
+		};
+		5A1E1D0000000000000A0073 /* Exceptions for "ShieldWidgets" folder in "ShieldWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5A1E1D0000000000000A0062 /* ShieldWidgets */;
+		};
+		5A1E1D0000000000000A0074 /* Exceptions for "ShieldWidgets" folder in "Shield" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				CountryWidgetView.swift,
+			);
+			target = 5A1E1D0000000000000A0010 /* Shield */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5A1E1D0000000000000A0005 /* Shield */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A1E1D0000000000000A0072 /* Exceptions for "Shield" folder in "ShieldWidgets" target */,
+			);
 			path = Shield;
 			sourceTree = "<group>";
 		};
@@ -53,6 +106,15 @@
 		5A1E1D0000000000000A0051 /* ShieldUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ShieldUITests;
+			sourceTree = "<group>";
+		};
+		5A1E1D0000000000000A0061 /* ShieldWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A1E1D0000000000000A0073 /* Exceptions for "ShieldWidgets" folder in "ShieldWidgets" target */,
+				5A1E1D0000000000000A0074 /* Exceptions for "ShieldWidgets" folder in "Shield" target */,
+			);
+			path = ShieldWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +143,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A1E1D0000000000000A0064 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A1E1D0000000000000A006E /* ShieldCore in Frameworks */,
+				5A1E1D0000000000000A006F /* ShieldAPI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -90,6 +161,7 @@
 				5A1E1D0000000000000A0005 /* Shield */,
 				5A1E1D0000000000000A0041 /* ShieldTests */,
 				5A1E1D0000000000000A0051 /* ShieldUITests */,
+				5A1E1D0000000000000A0061 /* ShieldWidgets */,
 				5A1E1D0000000000000A0003 /* Config */,
 				5A1E1D0000000000000A0004 /* Products */,
 			);
@@ -113,6 +185,7 @@
 				5A1E1D0000000000000A0006 /* Shield.app */,
 				5A1E1D0000000000000A0040 /* ShieldTests.xctest */,
 				5A1E1D0000000000000A0050 /* ShieldUITests.xctest */,
+				5A1E1D0000000000000A0060 /* ShieldWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,10 +200,12 @@
 				5A1E1D0000000000000A0011 /* Sources */,
 				5A1E1D0000000000000A0012 /* Frameworks */,
 				5A1E1D0000000000000A0013 /* Resources */,
+				5A1E1D0000000000000A006D /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5A1E1D0000000000000A0066 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5A1E1D0000000000000A0005 /* Shield */,
@@ -186,6 +261,30 @@
 			productReference = 5A1E1D0000000000000A0050 /* ShieldUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		5A1E1D0000000000000A0062 /* ShieldWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A1E1D0000000000000A0068 /* Build configuration list for PBXNativeTarget "ShieldWidgets" */;
+			buildPhases = (
+				5A1E1D0000000000000A0063 /* Sources */,
+				5A1E1D0000000000000A0064 /* Frameworks */,
+				5A1E1D0000000000000A0065 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A1E1D0000000000000A0061 /* ShieldWidgets */,
+			);
+			name = ShieldWidgets;
+			packageProductDependencies = (
+				5A1E1D0000000000000A0070 /* ShieldCore */,
+				5A1E1D0000000000000A0071 /* ShieldAPI */,
+			);
+			productName = ShieldWidgets;
+			productReference = 5A1E1D0000000000000A0060 /* ShieldWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -206,6 +305,9 @@
 					5A1E1D0000000000000A0052 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 5A1E1D0000000000000A0010;
+					};
+					5A1E1D0000000000000A0062 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -230,6 +332,7 @@
 				5A1E1D0000000000000A0010 /* Shield */,
 				5A1E1D0000000000000A0042 /* ShieldTests */,
 				5A1E1D0000000000000A0052 /* ShieldUITests */,
+				5A1E1D0000000000000A0062 /* ShieldWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -250,6 +353,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5A1E1D0000000000000A0055 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1E1D0000000000000A0065 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -280,6 +390,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A1E1D0000000000000A0063 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -292,6 +409,11 @@
 			isa = PBXTargetDependency;
 			target = 5A1E1D0000000000000A0010 /* Shield */;
 			targetProxy = 5A1E1D0000000000000A0057 /* PBXContainerItemProxy */;
+		};
+		5A1E1D0000000000000A0066 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A1E1D0000000000000A0062 /* ShieldWidgets */;
+			targetProxy = 5A1E1D0000000000000A0067 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -431,6 +553,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5A1E1D0000000000000A0009 /* Beta.xcconfig */;
 			buildSettings = {
+				// W1 is Debug-only until the API has a host (ADR 22, docs/widgets.md).
+				EXCLUDED_SOURCE_FILE_NAMES = ShieldWidgets.appex;
 				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -475,6 +599,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5A1E1D0000000000000A000A /* Release.xcconfig */;
 			buildSettings = {
+				// W1 is Debug-only until the API has a host (ADR 22, docs/widgets.md).
+				EXCLUDED_SOURCE_FILE_NAMES = ShieldWidgets.appex;
 				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -620,6 +746,123 @@
 			};
 			name = Release;
 		};
+		5A1E1D0000000000000A0069 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E1D0000000000000A0008 /* Debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShieldWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		5A1E1D0000000000000A006A /* Beta */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E1D0000000000000A0009 /* Beta.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShieldWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Beta;
+		};
+		5A1E1D0000000000000A006B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1E1D0000000000000A000A /* Release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShieldWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -663,6 +906,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		5A1E1D0000000000000A0068 /* Build configuration list for PBXNativeTarget "ShieldWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1E1D0000000000000A0069 /* Debug */,
+				5A1E1D0000000000000A006A /* Beta */,
+				5A1E1D0000000000000A006B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -682,6 +935,14 @@
 			productName = ShieldCore;
 		};
 		5A1E1D0000000000000A0018 /* ShieldAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShieldAPI;
+		};
+		5A1E1D0000000000000A0070 /* ShieldCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShieldCore;
+		};
+		5A1E1D0000000000000A0071 /* ShieldAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ShieldAPI;
 		};

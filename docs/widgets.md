@@ -1,7 +1,7 @@
 # Widgets: plan (draft, 2026-11-25)
 
-Status: **plan only, nothing built.** The owner asked (2026-11-25) to "at least start planning for
-some widgets" on iOS and macOS. Everything below marked *proposal* is Claude's call, for the owner
+Status: **W1 built, Debug only (2026-11-26, owner: "do it").** The rest is plan. The owner asked
+(2026-11-25) to "at least start planning for some widgets" on iOS and macOS. Everything below marked *proposal* is Claude's call, for the owner
 to correct; nothing here is decided until the owner says so.
 
 ## 1. What a glance should answer
@@ -51,8 +51,10 @@ an official warning feed covers the country (`coverage`).
   in `shield-core`, unit-tested like `LiveMapModel`.
 - **Configuration through App Intents, not an App Group.** The country is a parameter of the widget
   (`WidgetConfigurationIntent` with a country `AppEntity` whose query reads `/v1/countries`), set in
-  the widget's own edit sheet. That needs no data shared with the app, so no App Group, no
-  entitlement change and no new portal capability for W1 and W2. An App Group (to follow the app's
+  the widget's own edit sheet. That needs no data shared with the app, so no App Group and no
+  new portal capability for W1 and W2. (Correction, 2026-11-26: the Mac extension does need the
+  App Sandbox and outgoing-network entitlements, or it never loads. They come from build settings,
+  `ENABLE_APP_SANDBOX` and `ENABLE_OUTGOING_NETWORK_CONNECTIONS`, as for the app; no portal step.) An App Group (to follow the app's
   saved filters or a "watched" list) is a later choice and the owner's: it needs a capability on
   the Apple Developer portal and Khepri's fastlane profiles updated.
 - **Refresh:** a timeline entry every 30 minutes (`.after`), well inside WidgetKit's daily reload
@@ -75,6 +77,37 @@ an official warning feed covers the country (`coverage`).
    (`com.fernandocorreia.shield.beta.widgets`) and provisioning profile in Khepri's fastlane
    setup. The owner decides when (no accounts or infrastructure until the owner says so).
 3. **Strangers count is 0:** widgets are supply-side polish; the owner's rule is to flag that.
+
+## 4a. W1 as built (2026-11-26)
+
+- `shield-apple/ShieldWidgets/`: the `ShieldWidgets` extension target (iOS and macOS, bundle
+  `$(APP_BUNDLE_ID).widgets`), `SelectCountryIntent` with a `CountryEntity` that resolves its ISO
+  code offline (the system's English name until the API's name is known), suggestions from
+  `/v1/countries` or, when the API is down, the system's region list.
+- What it shows is `CountryGlance` and `CountryWidgetContent.resolve` in `shield-core`, tested
+  there: the highest severity and its count, the active count, the two most severe events, the
+  coverage line, and the states "choose a country", "no live data" (a build without an API host;
+  never sample data), "not covered", "can't reach". A failed fetch shows the last good answer of
+  the same country, kept in the extension's own defaults, with "Couldn't refresh". The age line
+  is a date-relative `Text` counting from the last check that got an answer (not the summary's
+  `generatedAt`, which a 304 leaves at the cached body's), so it stays true between reloads. With
+  nothing active the small size says "From covered sources" or "Limited coverage", and each row of
+  the medium size carries its kind word. The widget gallery's preview shows
+  "choose a country", not an invented country.
+- **Debug only:** the app's Beta and Release configurations leave `ShieldWidgets.appex` out of the
+  embed phase (`EXCLUDED_SOURCE_FILE_NAMES`); a Release simulator build has no `PlugIns`. The
+  extension target itself still builds in every configuration, so the signing step at S3.9 needs
+  either its profile or the target dropped from the Release build. A Debug build for a real iPhone signs the extension
+  with the team's wildcard development profile (`84X9WYBF36.*`, checked 2026-11-26), so running it
+  on a device registers no new App ID.
+- It shares the app's `Tokens.gen.swift` and `Assets.xcassets` (synchronized-folder membership),
+  so it carries the catalog's images too (about 3.5 MB): fine for Debug, to trim before shipping.
+- Its face, `CountryWidgetView`, is also compiled into the app for the component gallery:
+  `SHIELD_GALLERY=widgets` shows every state at the iPhone's small and medium sizes.
+- **Not yet seen:** the widget on a real Home Screen or the Mac's desktop, its edit sheet's country
+  picker, and the Mac extension loading under the sandbox. The age line reads "Updated 12 min,
+  3 sec ago" style (the system's relative format, which ticks); whether that is too busy is the
+  owner's call.
 
 ## 5. Proposed order
 
