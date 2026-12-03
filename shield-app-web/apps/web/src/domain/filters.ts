@@ -68,6 +68,14 @@ const CONFLICTS_QUERY: EventQuery = {
   windowSeconds: undefined,
 };
 
+/**
+ * Whether the time window does anything: it holds only resolved events, by when they ended
+ * (ADR 36), so without them the sheet greys it out and it counts as no filter.
+ */
+function windowApplies(query: EventQuery): boolean {
+  return query.includeResolved;
+}
+
 /** True when both sets hold the same members. */
 function sameSet<Item>(left: ReadonlySet<Item>, right: ReadonlySet<Item>): boolean {
   return left.size === right.size && [...left].every((item) => right.has(item));
@@ -100,7 +108,7 @@ const DIFFERS: Readonly<Record<ActiveFilter, (query: EventQuery) => boolean>> = 
   types: (query) => !sameSet(query.types, DEFAULT_QUERY.types),
   severity: (query) => query.minimumSeverity !== DEFAULT_QUERY.minimumSeverity,
   kinds: (query) => !sameSet(query.kinds, DEFAULT_QUERY.kinds),
-  window: (query) => query.windowSeconds !== DEFAULT_QUERY.windowSeconds,
+  window: (query) => windowApplies(query) && query.windowSeconds !== DEFAULT_QUERY.windowSeconds,
   status: (query) => query.includeResolved !== DEFAULT_QUERY.includeResolved,
 };
 
@@ -228,5 +236,6 @@ export {
   toApiQuery,
   toggling,
   WINDOWS,
+  windowApplies,
   windowLabel,
 };

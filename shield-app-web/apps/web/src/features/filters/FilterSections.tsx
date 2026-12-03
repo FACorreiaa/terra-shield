@@ -7,7 +7,7 @@ import { Icon } from "@/design/icons.ts";
 import { KIND_ICONS } from "@/design/kindIcons.ts";
 import { hazardTypeTokens, kindTokens, severityTokens } from "@/design/tokens.gen.ts";
 import type { EventQuery } from "@/domain/filters.ts";
-import { EVENT_KINDS, WINDOWS, windowLabel } from "@/domain/filters.ts";
+import { EVENT_KINDS, WINDOWS, windowApplies, windowLabel } from "@/domain/filters.ts";
 import type { EventType } from "@/domain/taxonomy.ts";
 import { HAZARD_TYPES, isAtLeast } from "@/domain/taxonomy.ts";
 import { cn } from "@/lib/utils.ts";
@@ -220,8 +220,11 @@ function KindSection({ query, onChange, detections = true }: SectionProps & { de
   );
 }
 
+/** Only resolved events are windowed (ADR 36): greyed out without them (owner, 2026-12-03), as in the apps. */
 function WindowSection({ query, onChange }: SectionProps): ReactElement {
   const name = useId();
+  const hint = useId();
+  const applies = windowApplies(query);
   const choose = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       onChange({ ...query, windowSeconds: Number(event.target.value) });
@@ -229,8 +232,8 @@ function WindowSection({ query, onChange }: SectionProps): ReactElement {
     [query, onChange],
   );
   return (
-    <Section title="Updated in the last">
-      <div className="grid grid-cols-4 gap-1 rounded-md bg-ink/5 p-1">
+    <Section title="Ended in the last">
+      <div className={cn("grid grid-cols-4 gap-1 rounded-md bg-ink/5 p-1", !applies && "opacity-50")}>
         {WINDOWS.map((seconds) => {
           const selected = query.windowSeconds === seconds;
           return (
@@ -238,7 +241,8 @@ function WindowSection({ query, onChange }: SectionProps): ReactElement {
               key={seconds}
               className={cn(
                 TILE,
-                "min-h-11 cursor-pointer border-transparent text-meta",
+                "min-h-11 border-transparent text-meta",
+                applies ? "cursor-pointer" : "cursor-default",
                 selected ? "bg-raised font-semibold text-ink" : "text-muted",
               )}
             >
@@ -247,6 +251,8 @@ function WindowSection({ query, onChange }: SectionProps): ReactElement {
                 name={name}
                 value={seconds}
                 checked={selected}
+                disabled={!applies}
+                aria-describedby={hint}
                 onChange={choose}
                 className="sr-only"
               />
@@ -255,6 +261,11 @@ function WindowSection({ query, onChange }: SectionProps): ReactElement {
           );
         })}
       </div>
+      <p id={hint} className="text-meta text-muted">
+        {applies
+          ? "Events still going on always show."
+          : "Turn on Include resolved to use this. Events still going on always show."}
+      </p>
     </Section>
   );
 }

@@ -66,6 +66,24 @@ test.describe("monitor states", () => {
     await expect(page.getByText("No active events in this view from covered sources.")).toBeVisible();
   });
 
+  test("greys out the time window until resolved events are included (ADR 36)", async ({ page }) => {
+    await serve(page, (route) => route.fulfill({ json: list([quake]) }));
+    await page.goto("/map");
+    await page.getByRole("button", { name: /^Filters/u }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await expect(sheet.getByText("Ended in the last")).toBeVisible();
+    const week = sheet.getByRole("radio", { name: "7 d" });
+    await expect(week).toBeDisabled();
+    await expect(week).toHaveAccessibleDescription(/Turn on Include resolved to use this/u);
+    expect(await seriousViolations(page, "dialog")).toStrictEqual([]);
+
+    await sheet.getByLabel("Include resolved").click();
+    await expect(week).toBeEnabled();
+    await sheet.getByText("7 d", { exact: true }).click();
+    await expect(week).toBeChecked();
+    expect(await seriousViolations(page, "dialog")).toStrictEqual([]);
+  });
+
   test("keeps the events on screen when a later load fails, with a banner and Retry", async ({ page }) => {
     const answers = { fail: false };
     await serve(page, (route) =>
