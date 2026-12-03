@@ -74,4 +74,4 @@ function useDisplayed(shown: EventList | undefined): {
   return { list, clusters: shown?.clusters ?? NO_CLUSTERS };
 }
 
-export { useDisplayed, useShownEvents };
+export { useDisplayed, useOnline, useShownEvents };

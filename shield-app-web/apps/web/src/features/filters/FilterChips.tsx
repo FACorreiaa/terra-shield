@@ -4,6 +4,8 @@ import { useCallback, useRef } from "react";
 
 import type { ActiveFilter, EventQuery } from "@/domain/filters.ts";
 import { activeFilters, filterLabel, removing } from "@/domain/filters.ts";
+import { inReplay } from "@/domain/replay.ts";
+import { useReplay } from "@/features/replay/replayContext.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { FilterSheet } from "./FilterSheet.tsx";
@@ -49,7 +51,8 @@ function FilterChips({ query, onChange }: FilterChipsProps): ReactElement {
   const open = useCallback(() => {
     dialog.current?.showModal();
   }, []);
-  const active = activeFilters(query);
+  const replaying = useReplay().at !== undefined;
+  const active = activeFilters(replaying ? inReplay(query) : query);
   return (
     <>
       {/* Padded so focus rings and shadows aren't clipped by the scroller. */}

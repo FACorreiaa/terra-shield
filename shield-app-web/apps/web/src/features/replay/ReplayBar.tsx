@@ -1,0 +1,174 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ChangeEvent, ReactElement } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+
+import { relative } from "@/domain/freshness.ts";
+import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
+import { clamped, frameAt, REPLAY_RANGES, replayTime } from "@/domain/replay.ts";
+import { cn } from "@/lib/utils.ts";
+
+import { useReplay } from "./replayContext.ts";
+
+/** The bar's height in px (its own `h-[140px]`), for the shells' insets. */
+const REPLAY_BAR_HEIGHT = 140;
+/** A scrub asks for a frame once it has paused this long, not for each one it passes. */
+const SCRUB_MS = 250;
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-accent";
+const STEP_BUTTON = `flex size-11 shrink-0 items-center justify-center rounded-sm text-ink hover:bg-ink/8 disabled:text-faint ${FOCUS}`;
+
+/** Where the thumb is: at once as it moves, and passed on once it pauses. */
+function useScrub(bar: ReplayPosition, show: (position: number) => void): [number, (position: number) => void] {
+  const [draft, setDraft] = useState<number>();
+  useEffect(() => {
+    if (draft === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      show(draft);
+      setDraft(undefined);
+    }, SCRUB_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [draft, show]);
+  return [draft ?? bar.position, setDraft];
+}
+
+function RangeOption({ range, name, checked }: { range: ReplayRange; name: string; checked: boolean }): ReactElement {
+  const { setRange } = useReplay();
+  const choose = useCallback(() => {
+    setRange(range);
+  }, [setRange, range]);
+  return (
+    <label
+      className={cn(
+        "flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm px-2 text-meta has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
+        checked ? "bg-raised font-semibold text-ink" : "text-muted hover:bg-ink/5",
+      )}
+    >
+      <input type="radio" name={name} checked={checked} onChange={choose} className="sr-only" />
+      {range.label}
+    </label>
+  );
+}
+
+/** After "Back to live" takes the bar away, focus goes to the button that opened it. */
+function focusReplayButton(): void {
+  document.querySelector<HTMLElement>("button[aria-label='Replay']")?.focus();
+}
+
+function BarTop({ bar }: { bar: ReplayPosition }): ReactElement {
+  const { close } = useReplay();
+  const name = useId();
+  const leave = useCallback(() => {
+    close();
+    focusReplayButton();
+  }, [close]);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div role="radiogroup" aria-label="Replay range" className="flex">
+        {REPLAY_RANGES.map((range) => (
+          <RangeOption key={range.id} range={range} name={name} checked={range.id === bar.range.id} />
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={leave}
+        className={`h-11 shrink-0 rounded-sm px-3 text-body font-semibold text-accent hover:bg-ink/8 ${FOCUS}`}
+      >
+        Back to live
+      </button>
+    </div>
+  );
+}
+
+function Scrubber({
+  bar,
+  position,
+  onMove,
+  words,
+}: {
+  bar: ReplayPosition;
+  position: number;
+  onMove: (position: number) => void;
+  words: string;
+}): ReactElement {
+  const { range } = bar;
+  const slide = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      onMove(Number(event.target.value));
+    },
+    [onMove],
+  );
+  const earlier = useCallback(() => {
+    onMove(clamped(range, position - 1));
+  }, [onMove, range, position]);
+  const later = useCallback(() => {
+    onMove(clamped(range, position + 1));
+  }, [onMove, range, position]);
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label={`${range.step} earlier`}
+        title={`${range.step} earlier`}
+        disabled={position === 0}
+        onClick={earlier}
+        className={STEP_BUTTON}
+      >
+        <ChevronLeft className="size-5" aria-hidden />
+      </button>
+      <input
+        type="range"
+        aria-label="Replay time"
+        aria-valuetext={words}
+        min={0}
+        max={range.steps}
+        value={position}
+        onChange={slide}
+        className={`h-11 min-w-0 flex-1 cursor-pointer rounded-sm accent-warning ${FOCUS}`}
+      />
+      <button
+        type="button"
+        aria-label={`${range.step} later`}
+        title={`${range.step} later`}
+        disabled={position === range.steps}
+        onClick={later}
+        className={STEP_BUTTON}
+      >
+        <ChevronRight className="size-5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+function OpenBar({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+  const { show } = useReplay();
+  const [position, move] = useScrub(bar, show);
+  const at = frameAt({ ...bar, position });
+  const time = replayTime(at);
+  const ago = relative(at, now);
+  return (
+    <section
+      aria-label="Replay controls"
+      className="flex h-[140px] w-full max-w-[30rem] flex-col rounded-lg border border-hairline-strong px-2 py-1 shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
+    >
+      <BarTop bar={bar} />
+      <Scrubber bar={bar} position={position} onMove={move} words={`${time}, ${ago}`} />
+      <p className="flex flex-1 flex-col items-center justify-center px-2 text-center text-meta leading-tight">
+        <span className="font-mono text-ink">{`${time} · ${ago}`}</span>
+        <span className="text-muted">Areas are shown as they are now.</span>
+      </p>
+    </section>
+  );
+}
+
+/** The time bar (ADR 39), while replaying: the range, the time, and the way back to live. */
+function ReplayBar({ now }: { now: Date }): ReactElement | undefined {
+  const { bar } = useReplay();
+  // A new range starts the scrubber over: a thumb still in flight was a position in the old one.
+  return bar === undefined ? undefined : <OpenBar key={bar.range.id} bar={bar} now={now} />;
+}
+
+export { REPLAY_BAR_HEIGHT, ReplayBar };

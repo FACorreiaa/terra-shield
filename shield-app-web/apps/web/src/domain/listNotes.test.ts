@@ -23,6 +23,9 @@ describe(listFootnote, () => {
 describe(emptyWords, () => {
   it("blames the filters first when they are on", () => {
     expect(emptyWords(true).title).toBe("No events in this view match your filters.");
+    expect(emptyWords(true, "1 Dec, 14:00 UTC").title).toBe(
+      "No events in this view match your filters at 1 Dec, 14:00 UTC.",
+    );
     expect(emptyWords(false).title).toBe("No active events in this view from covered sources.");
   });
 });
