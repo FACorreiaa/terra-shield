@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -39,8 +40,11 @@ type Store interface {
 	Acquire(ctx context.Context, id uuid.UUID, lease time.Duration) (Conversation, error)
 	// Release ends a lease without saving.
 	Release(ctx context.Context, id uuid.UUID) error
-	// Save creates or updates a conversation and ends its lease.
-	Save(ctx context.Context, c *Conversation) error
+	// Save creates or updates a conversation and ends its lease. replaces
+	// is the one c continues in a new conversation, or nil: it is deleted
+	// with the save, so clearing c leaves nothing behind, and when the user
+	// cleared it during the turn, c is not kept either.
+	Save(ctx context.Context, c *Conversation, replaces *uuid.UUID) error
 	// Delete removes a conversation; a missing one is not an error.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// AddUsage records spend.
@@ -123,10 +127,22 @@ func New(providers []llm.Provider, reg *tools.Registry, store Store, cfg Config,
 		s.def = s.order[0]
 	}
 	if cfg.BudgetMicros > 0 {
+		prices := maps.Clone(cfg.Prices)
+		s.cfg.Prices = prices
 		for _, id := range s.order {
-			if p := cfg.Prices[id]; p.Input <= 0 || p.Output <= 0 {
+			p := cfg.Prices[id]
+			if p.Input <= 0 || p.Output <= 0 {
 				return nil, fmt.Errorf("agent: provider %q has no price, so the daily budget could not count it", id)
 			}
+			// Without their own price, cached tokens count as plain input:
+			// most input is cached, and free would hide it from the budget.
+			if p.CacheRead <= 0 {
+				p.CacheRead = p.Input
+			}
+			if p.CacheWrite <= 0 {
+				p.CacheWrite = p.Input
+			}
+			prices[id] = p
 		}
 	}
 	if s.cfg.MaxSteps <= 0 {
@@ -271,16 +287,19 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.TurnTimeout)
 	defer cancel()
 
-	// Actions already applied by the client are not sent twice when a
-	// second provider repeats them after a failover.
-	sent := map[string]bool{}
+	// Actions the client already applied are not sent again when a second
+	// provider repeats them after a failover. Within one attempt a repeat
+	// is meant: a layer set on, off and on again.
+	applied, sent := map[string]int{}, map[string]int{}
 	act := func(a tools.Action) error {
 		ev := actionEvent(a.Type, a.Fields)
-		key, _ := json.Marshal(ev.Data)
-		if sent[string(key)] {
+		b, _ := json.Marshal(ev.Data)
+		key := string(b)
+		if applied[key] > 0 {
+			applied[key]--
 			return nil
 		}
-		sent[string(key)] = true
+		sent[key]++
 		return emit(ev)
 	}
 
@@ -323,6 +342,10 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 			if emit(noticeEvent(next.ID())) != nil {
 				return
 			}
+			for k, n := range sent {
+				applied[k] += n
+			}
+			clear(sent)
 			r.earlier = r.conv.Summary
 			r.provider, r.conv = next, newConversation(next, r.earlier, r.conv.Events)
 		default:
@@ -360,12 +383,21 @@ func (r *Run) attempt(ctx context.Context, act func(tools.Action) error, emit Em
 	c.Summary = appendSummary(c.Summary, r.req.Message, res.Text)
 	c.ContextTokens = res.lastContext
 	c.Events = turn.Events()
-	if err := s.store.Save(ctx, &c); err != nil {
+	// A client that left rolls the turn back. One that has the whole answer
+	// keeps it, also when the deadline passes during the save.
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return res, ctx.Err()
+	}
+	replaces := r.held
+	if replaces != nil && *replaces == c.ID {
+		replaces = nil
+	}
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
+	defer cancel()
+	if err := s.store.Save(sctx, &c, replaces); err != nil {
 		return res, fmt.Errorf("agent: save: %w", err)
 	}
-	if r.held != nil && *r.held == c.ID {
-		r.held = nil // Save ended the lease
-	}
+	r.held = nil // Save ended the lease, or deleted the one it replaces
 	r.conv = c
 	// Saved: a client that left at the very end changes nothing.
 	_ = emit(doneEvent(turn.Citations(res.Text), r.provider.ID()))

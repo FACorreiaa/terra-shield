@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -27,6 +28,20 @@ type client struct {
 
 func newLimiter(perHour, perDay int) *limiter {
 	return &limiter{perHour: perHour, perDay: perDay, now: time.Now, clients: map[string]*client{}}
+}
+
+// clientKey is what the limits count by: the address, or for IPv6 its /64,
+// which one client holds whole.
+func clientKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, err := a.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
 }
 
 // verdict is why a turn may not start, and when to retry.

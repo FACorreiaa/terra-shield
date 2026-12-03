@@ -24,10 +24,10 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	if _, err := repo.Acquire(ctx, id, time.Minute); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("acquire missing = %v", err)
 	}
-	c := domain.AgentConversation{ID: id, Provider: "anthropic", Model: "claude-haiku-5-5", Native: json.RawMessage(`[{"role":"user"}]`), Summary: "User: hi\nAsk: hello\n\n", Turns: 1, ContextTokens: 1234}
+	c := domain.AgentConversation{ID: id, Provider: "anthropic", Model: "claude-haiku-5-5", Native: json.RawMessage(`[{"role":"user","a":1.0,"z":"\u0000"}]`), Summary: "User: hi\nAsk: hello\n\n", Turns: 1, ContextTokens: 1234}
 	started := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 	c.Events = []domain.AgentEvent{{ID: "e1", Type: domain.TypeFlood, Title: "Flood Warning: Tokyo", StartedAt: &started, UpdatedAt: started}}
-	if err := repo.Save(ctx, &c); err != nil {
+	if err := repo.Save(ctx, &c, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -35,7 +35,7 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Provider != "anthropic" || got.Turns != 1 || got.ContextTokens != 1234 || got.Summary != c.Summary || string(got.Native) != `[{"role": "user"}]` {
+	if got.Provider != "anthropic" || got.Turns != 1 || got.ContextTokens != 1234 || got.Summary != c.Summary || string(got.Native) != string(c.Native) {
 		t.Errorf("round trip = %+v (native %s)", got, got.Native)
 	}
 	if !reflect.DeepEqual(got.Events, c.Events) {
@@ -52,7 +52,7 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	}
 	// Save ends the lease.
 	c.Turns, c.Events = 2, append(c.Events, domain.AgentEvent{ID: "e2", UpdatedAt: started})
-	if err := repo.Save(ctx, &c); err != nil {
+	if err := repo.Save(ctx, &c, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := repo.Acquire(ctx, id, time.Minute); err != nil || got.Turns != 2 || len(got.Events) != 2 {
@@ -75,11 +75,44 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	// A turn that finishes after the user cleared the conversation does
 	// not bring it back.
 	c.Turns = 3
-	if err := repo.Save(ctx, &c); err != nil {
+	if err := repo.Save(ctx, &c, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.Acquire(ctx, id, time.Minute); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("cleared conversation came back: %v", err)
+	}
+}
+
+func TestAgentHandOffReplacesTheOldOne(t *testing.T) {
+	pool := testutil.DB(t)
+	ctx := context.Background()
+	repo := store.NewAgentRepository(pool)
+	conv := func(turns int) domain.AgentConversation {
+		return domain.AgentConversation{ID: uuid.New(), Provider: "anthropic", Model: "m", Native: json.RawMessage(`[]`), Turns: turns}
+	}
+	old, next := conv(1), conv(1)
+	if err := repo.Save(ctx, &old, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(ctx, &next, &old.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Acquire(ctx, old.ID, time.Minute); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("old conversation: %v", err)
+	}
+	if _, err := repo.Acquire(ctx, next.ID, time.Minute); err != nil {
+		t.Errorf("new conversation: %v", err)
+	}
+	// Cleared during the turn that would have replaced it.
+	if err := repo.Delete(ctx, next.ID); err != nil {
+		t.Fatal(err)
+	}
+	last := conv(1)
+	if err := repo.Save(ctx, &last, &next.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Acquire(ctx, last.ID, time.Minute); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a cleared conversation came back as a new one: %v", err)
 	}
 }
 
@@ -89,7 +122,7 @@ func TestAgentRetention(t *testing.T) {
 	repo := store.NewAgentRepository(pool)
 	old, held, fresh := uuid.New(), uuid.New(), uuid.New()
 	for _, id := range []uuid.UUID{old, held, fresh} {
-		if err := repo.Save(ctx, &domain.AgentConversation{ID: id, Provider: "anthropic", Model: "m", Native: json.RawMessage(`[]`)}); err != nil {
+		if err := repo.Save(ctx, &domain.AgentConversation{ID: id, Provider: "anthropic", Model: "m", Native: json.RawMessage(`[]`)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

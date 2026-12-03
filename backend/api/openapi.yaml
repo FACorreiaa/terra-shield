@@ -553,6 +553,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: The body is not `application/json` (code `unsupported_media_type`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "503":
           description: Ask is off (`agent_off`) or resting (`agent_resting`).

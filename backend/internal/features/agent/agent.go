@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -166,6 +167,11 @@ func parseMessage(c *echo.Context) (agent.Request, error) {
 	if err := dec.Decode(&in); err != nil {
 		return agent.Request{}, httpx.BadRequest("body must be a JSON message: " + err.Error())
 	}
+	// Also reads the body to its end, which lets the server notice a client
+	// that leaves during the turn.
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return agent.Request{}, httpx.BadRequest("body must be one JSON message")
+	}
 	var req agent.Request
 	if in.ConversationID != nil && *in.ConversationID != "" {
 		id, err := uuid.Parse(*in.ConversationID)
@@ -180,7 +186,12 @@ func parseMessage(c *echo.Context) (agent.Request, error) {
 		}
 		req.Provider = *in.Provider
 	}
-	msg := strings.TrimSpace(in.Message)
+	msg := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\n' && r != '\t' {
+			return -1 // control characters say nothing, and the store refuses NUL
+		}
+		return r
+	}, in.Message))
 	if n := utf8.RuneCountInString(msg); n == 0 || n > maxMessageChars || !utf8.ValidString(msg) {
 		return req, httpx.BadRequest("message must be 1 to " + strconv.Itoa(maxMessageChars) + " characters")
 	}
@@ -222,7 +233,7 @@ func (f *Feature) messages(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ip := c.RealIP()
+	ip := clientKey(c.RealIP())
 	switch v, wait := f.limiter.take(ip); v {
 	case busy:
 		return tooMany(c, "turn_running", "one question at a time: wait for the answer, or stop it", wait)
@@ -232,7 +243,8 @@ func (f *Feature) messages(c *echo.Context) error {
 		return tooMany(c, "turn_limit", "too many questions today; try again tomorrow", wait)
 	}
 
-	ctx := c.Request().Context()
+	ctx, cancel := context.WithCancel(c.Request().Context())
+	defer cancel()
 	run, err := f.svc.Start(ctx, req)
 	if err != nil {
 		f.limiter.refund(ip)
@@ -266,6 +278,7 @@ func (f *Feature) messages(c *echo.Context) error {
 				return
 			case <-t.C:
 				if sse.Comment("ping") != nil {
+					cancel() // the client is gone: stop the turn, and its cost
 					return
 				}
 			}

@@ -52,9 +52,23 @@ func (m *memStore) Release(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (m *memStore) Save(_ context.Context, c *Conversation) error {
+func (m *memStore) Save(ctx context.Context, c *Conversation, replaces *uuid.UUID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	must := c.ID // the row a later turn updates, or a hand-off replaces
+	if replaces != nil {
+		must = *replaces
+	}
+	if _, ok := m.convs[must]; !ok && (c.Turns > 1 || replaces != nil) {
+		return nil // cleared during the turn
+	}
+	if replaces != nil {
+		delete(m.convs, *replaces)
+		delete(m.leased, *replaces)
+	}
 	m.convs[c.ID] = *c
 	delete(m.leased, c.ID)
 	m.saves++
@@ -434,12 +448,164 @@ func TestClientGoneRollsBack(t *testing.T) {
 	}
 }
 
+// A client that leaves during a later turn leaves the conversation as it
+// was, free for the next message, whenever it leaves.
+func TestClientLeavingKeepsTheLastTurn(t *testing.T) {
+	for _, leaveAt := range []string{"tool", "text"} {
+		p := llmtest.New("anthropic", llmtest.Reply{Text: "One."},
+			llmtest.Reply{Calls: []llm.ToolCall{call("search_events", `{}`)}}, llmtest.Reply{Text: "Two."})
+		store := newMemStore()
+		s := newService(t, store, Config{}, p)
+		id, _ := uuid.Parse(turn(t, s, Request{Message: "first"}).find("conversation")["id"].(string))
+		before := store.convs[id]
+		run, err := s.Start(context.Background(), Request{ConversationID: &id, Message: "second"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, leave := context.WithCancel(context.Background())
+		rec := &recorder{}
+		run.Stream(ctx, func(e Event) error {
+			if e.Name == leaveAt {
+				leave()
+			}
+			return rec.emit(e)
+		})
+		if got := store.convs[id]; got.Turns != 1 || string(got.Native) != string(before.Native) || store.leased[id] {
+			t.Errorf("left at %s: %d turns, leased %v", leaveAt, got.Turns, store.leased[id])
+		}
+		if rec.find("done") != nil || rec.find("error") != nil {
+			t.Errorf("left at %s: events %s", leaveAt, rec.names())
+		}
+	}
+}
+
+// The whole answer reached the user: the deadline does not lose it.
+func TestAnswerAtTheDeadlineIsKept(t *testing.T) {
+	p := llmtest.New("anthropic", llmtest.Reply{Text: "Just in time."})
+	store := newMemStore()
+	s := newService(t, store, Config{TurnTimeout: 50 * time.Millisecond}, p)
+	run, err := s.Start(context.Background(), Request{Message: "q"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	run.Stream(context.Background(), func(e Event) error {
+		if e.Name == "text" {
+			time.Sleep(40 * time.Millisecond) // two deltas: past the deadline
+		}
+		return rec.emit(e)
+	})
+	if rec.find("done") == nil || store.saves != 1 {
+		t.Errorf("saves %d, events %s", store.saves, rec.names())
+	}
+}
+
+// Clearing a conversation clears what it continued, too.
+func TestHandOffLeavesNothingBehind(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		a, g []llmtest.Reply
+		cfg  Config
+	}{
+		{"growth cap", []llmtest.Reply{{Text: "One."}, {Text: "Two."}}, nil, Config{MaxTurns: 1}},
+		{"failover", []llmtest.Reply{{Text: "One."}, {Err: llm.ErrUnavailable}}, []llmtest.Reply{{Text: "Two."}}, Config{}},
+	} {
+		store := newMemStore()
+		s := newService(t, store, c.cfg, llmtest.New("anthropic", c.a...), llmtest.New("gemini", c.g...))
+		id, _ := uuid.Parse(turn(t, s, Request{Message: "first"}).find("conversation")["id"].(string))
+		if rec := turn(t, s, Request{ConversationID: &id, Message: "second"}); rec.find("done") == nil {
+			t.Fatalf("%s: events %s", c.name, rec.names())
+		}
+		if _, old := store.convs[id]; old || len(store.convs) != 1 {
+			t.Errorf("%s: %d conversations kept, the old one: %v", c.name, len(store.convs), old)
+		}
+	}
+}
+
+// A failed hand-off keeps the conversation it would have continued.
+func TestFailedHandOffKeepsTheOldOne(t *testing.T) {
+	store := newMemStore()
+	s := newService(t, store, Config{}, llmtest.New("anthropic", llmtest.Reply{Text: "One."}, llmtest.Reply{Err: llm.ErrUnavailable}), llmtest.New("gemini", llmtest.Reply{Err: llm.ErrUnavailable}))
+	id, _ := uuid.Parse(turn(t, s, Request{Message: "first"}).find("conversation")["id"].(string))
+	turn(t, s, Request{ConversationID: &id, Message: "second"})
+	if c, ok := store.convs[id]; !ok || c.Turns != 1 || store.leased[id] {
+		t.Errorf("kept %v, %d turns, leased %v", ok, c.Turns, store.leased[id])
+	}
+}
+
+func TestAnswersWithoutLastWords(t *testing.T) {
+	fit, search := call("map_fit", `{"bbox":[-10,38,-9,39]}`), call("search_events", `{}`)
+	highlight := call("events_highlight", `{"ids":["`+eventID+`"]}`)
+	for _, c := range []struct {
+		name    string
+		replies []llmtest.Reply
+		caps    []string
+		done    bool
+	}{
+		{"only an action", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}}, allCaps, true},
+		{"an action this app lacks", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}}, nil, false},
+		{"the answer came with its highlight", []llmtest.Reply{{Calls: []llm.ToolCall{search}}, {Text: "One quake.", Calls: []llm.ToolCall{highlight}}, {}}, nil, true},
+		{"silence after a lookup", []llmtest.Reply{{Text: "Let me check.", Calls: []llm.ToolCall{search}}, {}}, allCaps, false},
+		{"silence after an action and a lookup", []llmtest.Reply{{Calls: []llm.ToolCall{fit, search}}, {}}, allCaps, false},
+		{"silence", []llmtest.Reply{{}}, allCaps, false},
+	} {
+		store := newMemStore()
+		s := newService(t, store, Config{}, llmtest.New("anthropic", c.replies...))
+		rec := turn(t, s, Request{Message: "q", Capabilities: c.caps})
+		if got := rec.find("done") != nil; got != c.done || (store.saves == 1) != c.done {
+			t.Errorf("%s: done %v, saves %d, events %s", c.name, got, store.saves, rec.names())
+		}
+	}
+}
+
+func TestToolCallsPerStepAreCapped(t *testing.T) {
+	var calls []llm.ToolCall
+	for range 50 {
+		calls = append(calls, call("search_events", `{}`))
+	}
+	store := newMemStore()
+	s := newService(t, store, Config{}, llmtest.New("anthropic", llmtest.Reply{Calls: calls}, llmtest.Reply{Text: "Done."}))
+	rec := turn(t, s, Request{Message: "q"})
+	if n := strings.Count(rec.names(), "tool"); n != 2*maxCallsPerStep {
+		t.Errorf("%d tool events, want %d", n, 2*maxCallsPerStep)
+	}
+	var msgs []llmtest.Message
+	for _, c := range store.convs {
+		_ = json.Unmarshal(c.Native, &msgs)
+	}
+	// Every call still has its result: providers refuse a transcript without.
+	if res := msgs[2].Results; len(res) != 50 || res[7].IsError || !res[8].IsError || !res[49].IsError {
+		t.Errorf("%d results", len(res))
+	}
+}
+
+func TestRepeatedActionsAreSent(t *testing.T) {
+	on, off := call("layer_set", `{"layer":"flights","on":true}`), call("layer_set", `{"layer":"flights","on":false}`)
+	s := newService(t, newMemStore(), Config{}, llmtest.New("anthropic", llmtest.Reply{Calls: []llm.ToolCall{on, off, on}}, llmtest.Reply{Text: "Done."}))
+	if rec := turn(t, s, Request{Message: "q", Capabilities: allCaps}); strings.Count(rec.names(), "action") != 3 {
+		t.Errorf("events %s", rec.names())
+	}
+}
+
+func TestCachedTokensAlwaysCost(t *testing.T) {
+	p := llmtest.New("anthropic", llmtest.Reply{Text: "One.", Usage: llm.Usage{InputTokens: 1, CacheReadTokens: 10, CacheWriteTokens: 100}})
+	store := newMemStore()
+	s := newService(t, store, Config{BudgetMicros: 1000, Prices: map[string]Price{"anthropic": {Input: 1, Output: 5}}}, p)
+	turn(t, s, Request{Message: "q"})
+	if store.usage[0].CostMicros != 111 {
+		t.Errorf("cost %d, want 111", store.usage[0].CostMicros)
+	}
+}
+
 func TestTimeout(t *testing.T) {
 	p := llmtest.New("anthropic", llmtest.Reply{Wait: true})
 	store := newMemStore()
 	s := newService(t, store, Config{TurnTimeout: 50 * time.Millisecond}, p)
 	if e := turn(t, s, Request{Message: "q"}).find("error"); e["code"] != CodeTimeout {
 		t.Errorf("error = %v", e)
+	}
+	if store.saves != 0 {
+		t.Error("a turn that timed out was saved")
 	}
 }
 

@@ -191,6 +191,51 @@ func (q *Queries) ReleaseConversation(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const replaceConversation = `-- name: ReplaceConversation :execrows
+WITH old AS (
+    DELETE FROM agent_conversations AS o WHERE o.id = $10 RETURNING o.id
+)
+INSERT INTO agent_conversations (id, provider, model, native, summary_text, events, turns, context_tokens, created_at, updated_at)
+SELECT $1, $2, $3, $4, $5,
+       $6, $7, $8, $9, $9
+FROM old
+ON CONFLICT (id) DO NOTHING
+`
+
+type ReplaceConversationParams struct {
+	ID            uuid.UUID
+	Provider      string
+	Model         string
+	Native        []byte
+	SummaryText   string
+	Events        []byte
+	Turns         int32
+	ContextTokens int64
+	Now           time.Time
+	Replaces      uuid.UUID
+}
+
+// The first turn of one that continues another, which goes with it. No row:
+// the user cleared the old one during the turn, and the new one is not kept.
+func (q *Queries) ReplaceConversation(ctx context.Context, arg ReplaceConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceConversation,
+		arg.ID,
+		arg.Provider,
+		arg.Model,
+		arg.Native,
+		arg.SummaryText,
+		arg.Events,
+		arg.Turns,
+		arg.ContextTokens,
+		arg.Now,
+		arg.Replaces,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const spentMicros = `-- name: SpentMicros :one
 SELECT COALESCE(sum(cost_micros), 0)::bigint FROM agent_usage WHERE day = $1
 `

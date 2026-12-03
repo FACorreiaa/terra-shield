@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"shield/internal/agent/llm"
@@ -21,6 +22,10 @@ var (
 	// errEmpty: the model finished without a word.
 	errEmpty = errors.New("agent: empty answer")
 )
+
+// maxCallsPerStep bounds the tool calls of one model reply: the step limit
+// alone would let one reply run any number of queries.
+const maxCallsPerStep = 8
 
 // loopResult is what a turn produced, complete or not. Usage counts every
 // step sent, whatever happened after: the budget pays for all of them.
@@ -56,6 +61,7 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 		res.Streamed = true
 	}
 	specs := reg.Specs()
+	acting := false // the last step only drove the client's map and filters
 
 	for step := 0; step < maxSteps; step++ {
 		out, err := sess.Step(ctx, specs, onText)
@@ -71,7 +77,10 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 			return res, err
 		}
 		if out.Stop != llm.StopToolUse || len(out.Calls) == 0 {
-			if strings.TrimSpace(res.Text) == "" {
+			// A model may end on its actions: "zoom to Lisbon" needs no
+			// words, and an answer can come with its highlight. Ending in
+			// silence after a lookup is no answer, whatever came before it.
+			if strings.TrimSpace(out.Text) == "" && (!acting || !turn.Acted() && strings.TrimSpace(res.Text) == "") {
 				return res, errEmpty
 			}
 			return res, nil
@@ -80,8 +89,14 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 			return res, errSteps
 		}
 
+		acting = true
 		results := make([]llm.ToolResult, 0, len(out.Calls))
-		for _, call := range out.Calls {
+		for i, call := range out.Calls {
+			acting = acting && reg.IsAction(call.Name)
+			if i >= maxCallsPerStep {
+				results = append(results, tools.Refuse(call, fmt.Sprintf("not run: at most %d tool calls at a time", maxCallsPerStep)))
+				continue
+			}
 			if err := emit(toolEvent(call.Name, "started")); err != nil {
 				return res, errors.Join(errClient, err)
 			}

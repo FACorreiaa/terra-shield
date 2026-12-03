@@ -272,23 +272,25 @@ func fold(s string) string {
 	if err != nil {
 		return strings.ToLower(s)
 	}
-	return strings.NewReplacer("ł", "l", "ø", "o", "ß", "ss", "æ", "ae", "đ", "d", "ı", "i").Replace(out)
+	return letters.Replace(out)
 }
 
 // find is the index, at from or after it, where words has every word of
-// name within a short run, or -1.
+// name within a short run, or -1. One of them must be capitalized: a place
+// is, and "orange alert" does not name Orange County.
 func find(words []word, name []string, from int) int {
 	for i := from; i < len(words); i++ {
 		if !sameName(words[i], name[0]) {
 			continue
 		}
-		next := 1
+		next, upper := 1, words[i].upper
 		for j := i + 1; j < len(words) && j <= i+3*len(name) && next < len(name); j++ {
 			if sameName(words[j], name[next]) {
 				next++
+				upper = upper || words[j].upper
 			}
 		}
-		if next == len(name) {
+		if next == len(name) && upper {
 			return i
 		}
 	}
@@ -302,16 +304,19 @@ func sameName(w word, name string) bool {
 	if w.text == name {
 		return true
 	}
-	if !w.upper || len(name) < 5 || len(w.text) < 5 {
+	if d := len(w.text) - len(name); !w.upper || len(name) < 5 || len(w.text) < 5 || d < -1 || d > 1 { // Niger, Nigeria
 		return false
 	}
 	a, b := phonetic(w.text), phonetic(name)
 	return consonants(a) == consonants(b) && len(consonants(a)) >= 3 && distance(a, b) <= 2
 }
 
-func phonetic(s string) string {
-	return strings.NewReplacer("ph", "f", "ch", "k", "c", "k", "q", "k", "y", "i", "w", "v").Replace(s)
-}
+var (
+	sounds  = strings.NewReplacer("ph", "f", "ch", "k", "c", "k", "q", "k", "y", "i", "w", "v")
+	letters = strings.NewReplacer("ł", "l", "ø", "o", "ß", "ss", "æ", "ae", "đ", "d", "ı", "i")
+)
+
+func phonetic(s string) string { return sounds.Replace(s) }
 
 func consonants(s string) string {
 	return strings.Map(func(r rune) rune {

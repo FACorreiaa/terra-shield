@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -55,7 +56,7 @@ func (m *memStore) Release(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (m *memStore) Save(_ context.Context, c *domain.AgentConversation) error {
+func (m *memStore) Save(_ context.Context, c *domain.AgentConversation, _ *uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.convs[c.ID] = *c
@@ -235,6 +236,8 @@ func TestBadMessages(t *testing.T) {
 		"context array":   `{"message":"hi","context":[1]}`,
 		"context too big": `{"message":"hi","context":{"x":"` + strings.Repeat("a", 17*1024) + `"}}`,
 		"not json":        `message=hi`,
+		"two messages":    `{"message":"hi"}{"message":"hi"}`,
+		"only controls":   `{"message":"\u0000\u0007"}`,
 	} {
 		if w := h.do(t, http.MethodPost, "/v1/agent/messages", body); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
@@ -245,6 +248,59 @@ func TestBadMessages(t *testing.T) {
 	}
 	if h.fake.Left() != 0 || len(h.fake.Offered) != 0 {
 		t.Error("a refused request reached the model")
+	}
+}
+
+func TestControlCharactersAreDropped(t *testing.T) {
+	h := newHarness(t, agent.Config{}, Limits{}, llmtest.Reply{Text: "One."})
+	h.do(t, http.MethodPost, "/v1/agent/messages", `{"message":"a\u0000b\nc"}`)
+	for _, c := range h.store.convs {
+		if !strings.Contains(c.Summary, "User: ab\nc\n") {
+			t.Errorf("summary %q", c.Summary)
+		}
+	}
+	if len(h.store.convs) != 1 {
+		t.Error("not answered")
+	}
+}
+
+// brokenWriter fails once the stream's first event is out.
+type brokenWriter struct {
+	*httptest.ResponseRecorder
+	writes int
+}
+
+func (w *brokenWriter) Write(b []byte) (int, error) {
+	if w.writes++; w.writes > 1 {
+		return 0, io.ErrClosedPipe
+	}
+	return w.ResponseRecorder.Write(b)
+}
+
+func TestFailedHeartbeatStopsTheTurn(t *testing.T) {
+	h := newHarness(t, agent.Config{TurnTimeout: 10 * time.Second}, Limits{}, llmtest.Reply{Wait: true})
+	h.feat.heartbeat = 10 * time.Millisecond
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/agent/messages", strings.NewReader(`{"message":"slow"}`))
+	req.Header.Set("Content-Type", "application/json")
+	start := time.Now()
+	h.srv.ServeHTTP(&brokenWriter{ResponseRecorder: httptest.NewRecorder()}, req)
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("the turn ran on for %s", d)
+	}
+}
+
+func TestClientKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"203.0.113.7":          "203.0.113.7",
+		"::ffff:203.0.113.7":   "::ffff:203.0.113.7",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
+		"2001:db8:1:2:ffff::1": "2001:db8:1:2::/64",
+		"fe80::1%eth0":         "fe80::/64",
+		"not an address":       "not an address",
+	} {
+		if got := clientKey(in); got != want {
+			t.Errorf("clientKey(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

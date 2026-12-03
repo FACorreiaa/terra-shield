@@ -59,6 +59,7 @@ type Turn struct {
 	mu       sync.Mutex
 	returned []domain.AgentEvent
 	pointed  []string
+	acted    bool  // an action reached the client
 	failed   error // the action that could not reach the client
 }
 
@@ -101,7 +102,7 @@ func remember(events []domain.AgentEvent, e domain.AgentEvent) []domain.AgentEve
 }
 
 // point records event ids the model pointed at: highlighted, opened or
-// read in full.
+// read in full. The caller has checked that a tool returned them.
 func (t *Turn) point(ids ...string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -119,18 +120,7 @@ func (t *Turn) point(ids ...string) {
 func (t *Turn) Citations(answer string) []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	known := map[string]bool{}
-	for _, events := range [][]domain.AgentEvent{t.earlier, t.returned} {
-		for i := range events {
-			known[events[i].ID] = true
-		}
-	}
-	out := []string{}
-	for _, id := range t.pointed {
-		if known[id] {
-			out = append(out, id)
-		}
-	}
+	out := append([]string{}, t.pointed...)
 	if len(out) == 0 {
 		out = append(out, mentions(answer, t.returned)...)
 	}
@@ -153,6 +143,27 @@ func (t *Turn) Events() []domain.AgentEvent {
 		out = remember(out, t.returned[i])
 	}
 	return out[max(0, len(out)-maxRemembered):]
+}
+
+// known are the ids of ids that a data tool returned in this conversation.
+func (t *Turn) known(ids ...string) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, id := range ids {
+		is := func(e domain.AgentEvent) bool { return e.ID == id }
+		if slices.ContainsFunc(t.returned, is) || slices.ContainsFunc(t.earlier, is) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// Acted reports whether an action reached the client this turn.
+func (t *Turn) Acted() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.acted
 }
 
 // Err is the error that stopped an action reaching the client: the turn
@@ -238,6 +249,17 @@ func (r *Registry) Names() []string {
 		out = append(out, r.tools[i].Name)
 	}
 	return out
+}
+
+// IsAction reports whether name is a tool that drives the client.
+func (r *Registry) IsAction(name string) bool {
+	t, ok := r.byName[name]
+	return ok && t.Kind == KindAction
+}
+
+// Refuse answers a call without running it.
+func Refuse(call llm.ToolCall, reason string) llm.ToolResult {
+	return errorResult(llm.ToolResult{CallID: call.ID, Name: call.Name}, reason)
 }
 
 // Run runs one call. A tool error becomes an error result the model can

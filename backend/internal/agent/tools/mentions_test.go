@@ -53,6 +53,7 @@ func TestMentions(t *testing.T) {
 		ev("nc", domain.TypeFlood, "Flood Warning: Greene, NC, Lenoir, NC, Pitt, NC", "02 01:23", "03 00:41"),
 		ev("namur", domain.TypeHeavyRain, "Yellow warning for rain in Belgium - Namur", "02 10:00", "02 09:00"),
 	}
+	orange := []domain.AgentEvent{ev("orange", domain.TypeFlood, "Flood Warning: Orange, FL", "02 10:00", "02 09:00")}
 	for _, c := range []struct {
 		name, answer string
 		events       []domain.AgentEvent
@@ -69,6 +70,9 @@ func TestMentions(t *testing.T) {
 		{"a country names no event", "Indonesia and Sudan have several active events.", others, ""},
 		{"a cyclone by name", "Typhoon Kalmaegi is east of Luzon.", others, "kalmaegi"},
 		{"order of the answer", "Rain in Namur. Flooding in Lenoir County.", others, "namur nc"},
+		{"a color is not a county", "An orange alert is in force.", orange, ""},
+		{"the county", "Flooding in Orange County.", orange, "orange"},
+		{"another country's name", "Floods across Nigeria.", []domain.AgentEvent{ev("niger", domain.TypeFlood, "Flooding · Niger", "01 00:00", "01 01:00")}, ""},
 		{"nothing", "I can only help with hazards and the map.", slices.Concat(greece, quakes, attacks, others), ""},
 	} {
 		if got := strings.Join(mentions(c.answer, c.events), " "); got != c.want {

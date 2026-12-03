@@ -59,7 +59,11 @@ func userMessage(now time.Time, context json.RawMessage, earlier, message string
 // appendSummary adds a completed turn to the plain history and keeps its
 // newest part within maxSummaryChars, cut at a turn boundary.
 func appendSummary(summary, message, answer string) string {
+	if strings.TrimSpace(answer) == "" {
+		answer = "(changed the map, without words)"
+	}
 	s := summary + "User: " + strings.TrimSpace(message) + "\nAsk: " + strings.TrimSpace(answer) + "\n\n"
+	s = strings.ReplaceAll(s, "\x00", "") // Postgres text cannot hold it
 	if len(s) <= maxSummaryChars {
 		return s
 	}

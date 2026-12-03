@@ -171,6 +171,9 @@ func ActionTools() []Tool {
 				if err != nil {
 					return nil, inputErr("id must be an event id")
 				}
+				if len(t.known(id.String())) == 0 {
+					return nil, inputErr("no tool returned that event: look it up with get_event first")
+				}
 				t.point(id.String())
 				return t.send("event.open", map[string]any{"id": id.String()})
 			},
@@ -221,6 +224,9 @@ func ActionTools() []Tool {
 					}
 					ids = append(ids, id.String())
 				}
+				if ids = t.known(ids...); len(ids) == 0 {
+					return nil, inputErr("no tool returned these events: search for them first")
+				}
 				t.point(ids...)
 				res, err := t.send("events.highlight", map[string]any{"ids": ids})
 				if err == nil && isNotAvailable(res) {
@@ -256,6 +262,9 @@ func (t *Turn) sendAs(capability, typ string, fields map[string]any) (any, error
 			return nil, err
 		}
 	}
+	t.mu.Lock()
+	t.acted = true
+	t.mu.Unlock()
 	return map[string]string{"result": "done"}, nil
 }
 

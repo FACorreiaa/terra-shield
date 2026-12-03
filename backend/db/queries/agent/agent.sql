@@ -22,6 +22,18 @@ VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(model), sqlc.arg(native), sql
         sqlc.arg(events), sqlc.arg(turns), sqlc.arg(context_tokens), sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (id) DO NOTHING;
 
+-- name: ReplaceConversation :execrows
+-- The first turn of one that continues another, which goes with it. No row:
+-- the user cleared the old one during the turn, and the new one is not kept.
+WITH old AS (
+    DELETE FROM agent_conversations AS o WHERE o.id = sqlc.arg(replaces) RETURNING o.id
+)
+INSERT INTO agent_conversations (id, provider, model, native, summary_text, events, turns, context_tokens, created_at, updated_at)
+SELECT sqlc.arg(id), sqlc.arg(provider), sqlc.arg(model), sqlc.arg(native), sqlc.arg(summary_text),
+       sqlc.arg(events), sqlc.arg(turns), sqlc.arg(context_tokens), sqlc.arg(now), sqlc.arg(now)
+FROM old
+ON CONFLICT (id) DO NOTHING;
+
 -- name: UpdateConversation :execrows
 -- A later turn. No row: the user cleared it during the turn, and it stays
 -- cleared.

@@ -240,9 +240,18 @@ func TestCitationsArePointedAndReturned(t *testing.T) {
 	other := "7d1c2f9a-1111-4222-8333-944455566677"
 	s := &stubs{events: []domain.EventRecord{{ID: id, SourceID: "usgs"}}}
 	r := newRegistry(t, s)
-	turn := NewTurn([]string{"events.highlight"}, func(Action) error { return nil })
+	var sent []Action
+	turn := NewTurn([]string{"events.highlight", "event.open"}, func(a Action) error { sent = append(sent, a); return nil })
 	run(t, r, turn, "search_events", `{}`)
+	for _, c := range [][2]string{{"events_highlight", `{"ids":["` + other + `"]}`}, {"event_open", `{"id":"` + other + `"}`}} {
+		if res := run(t, r, turn, c[0], c[1]); !res.IsError {
+			t.Errorf("%s took an id no tool returned: %s", c[0], res.Content)
+		}
+	}
 	run(t, r, turn, "events_highlight", `{"ids":["`+id+`","`+other+`"]}`)
+	if len(sent) != 1 || len(sent[0].Fields["ids"].([]string)) != 1 {
+		t.Errorf("the app was sent %+v, want only the returned id", sent)
+	}
 	got := turn.Citations("")
 	if len(got) != 1 || got[0] != id {
 		t.Errorf("citations = %v, want only the returned id", got)
@@ -276,7 +285,7 @@ func TestActionsFollowCapabilities(t *testing.T) {
 	}
 
 	// A client that cannot ring events still gets them as citations.
-	plain := NewTurn(nil, nil)
+	plain := NewTurn(nil, nil, domain.AgentEvent{ID: "0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"})
 	if res := run(t, r, plain, "events_highlight", `{"ids":["0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11"]}`); !strings.Contains(res.Content, "listed under the answer") {
 		t.Errorf("highlight without the capability: %s", res.Content)
 	}
@@ -350,6 +359,17 @@ func TestGetEventTrimsLargeAttrs(t *testing.T) {
 	}
 	if !strings.Contains(res.Content, `"attrsOmitted":["areas"]`) || !strings.Contains(res.Content, `"track"`) || !strings.Contains(res.Content, `"class":"TY"`) {
 		t.Errorf("trim kept the wrong attrs: %.300s", res.Content)
+	}
+}
+
+func TestGetEventDropsOldChangesToFit(t *testing.T) {
+	s := &stubs{detail: domain.EventDetail{EventRecord: domain.EventRecord{ID: uuid.NewString(), SourceID: "nws"}}}
+	for range 5 {
+		s.detail.Revisions = append(s.detail.Revisions, domain.Revision{Changes: map[string]any{"summary": strings.Repeat("x", 4000)}})
+	}
+	res := run(t, newRegistry(t, s), nil, "get_event", `{"id":"`+s.detail.ID+`"}`)
+	if n := strings.Count(res.Content, `"changes"`); res.IsError || n < 1 || n > 2 {
+		t.Errorf("%d changes, error %v, %d bytes", n, res.IsError, len(res.Content))
 	}
 }
 

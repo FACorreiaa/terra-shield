@@ -65,8 +65,9 @@ func (r *AgentRepository) Release(ctx context.Context, id uuid.UUID) error {
 
 // Save stores a conversation after a completed turn and ends its lease:
 // the first turn creates it; a later one updates it only if it still
-// exists, so one the user cleared during the turn stays cleared.
-func (r *AgentRepository) Save(ctx context.Context, c *domain.AgentConversation) error {
+// exists, so one the user cleared during the turn stays cleared. replaces
+// is the conversation c continues in a new one, or nil: it is deleted.
+func (r *AgentRepository) Save(ctx context.Context, c *domain.AgentConversation, replaces *uuid.UUID) error {
 	turns := int32(min(c.Turns, 1<<30))
 	events := []byte("[]")
 	if len(c.Events) > 0 {
@@ -74,6 +75,13 @@ func (r *AgentRepository) Save(ctx context.Context, c *domain.AgentConversation)
 		if events, err = json.Marshal(c.Events); err != nil {
 			return fmt.Errorf("conversation events: %w", err)
 		}
+	}
+	if replaces != nil {
+		_, err := r.q.ReplaceConversation(ctx, agentdb.ReplaceConversationParams{
+			Replaces: *replaces, ID: c.ID, Provider: c.Provider, Model: c.Model, Native: c.Native, SummaryText: c.Summary,
+			Events: events, Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
+		})
+		return err
 	}
 	if c.Turns <= 1 {
 		return r.q.InsertConversation(ctx, agentdb.InsertConversationParams{

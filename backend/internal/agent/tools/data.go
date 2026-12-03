@@ -413,14 +413,24 @@ func (x *data) getEvent() Tool {
 			}
 			t.cite(e.citable())
 			t.point(e.ID)
-			return struct {
-				Event         event      `json:"event"`
-				Attrs         any        `json:"attrs,omitempty"`
-				AttrsOmitted  []string   `json:"attrsOmitted,omitempty"`
-				RecentChanges []revision `json:"recentChanges,omitempty"`
-				Related       []related  `json:"related,omitempty"`
-				Credits       []credit   `json:"credits"`
-			}{e, attrs, omitted, revs, rel, x.credits(ctx, srcs...)}, nil
+			// The newest changes that fit: there is no narrower query to ask for.
+			changes := func(items []revision) any {
+				return struct {
+					Event         event      `json:"event"`
+					Attrs         any        `json:"attrs,omitempty"`
+					AttrsOmitted  []string   `json:"attrsOmitted,omitempty"`
+					RecentChanges []revision `json:"recentChanges,omitempty"`
+					Related       []related  `json:"related,omitempty"`
+					Credits       []credit   `json:"credits"`
+				}{e, attrs, omitted, items, rel, x.credits(ctx, srcs...)}
+			}
+			for {
+				out := changes(revs)
+				if b, err := json.Marshal(out); err != nil || len(b) <= MaxResultBytes || len(revs) == 0 {
+					return out, err
+				}
+				revs = revs[:len(revs)-1]
+			}
 		},
 	}
 }
