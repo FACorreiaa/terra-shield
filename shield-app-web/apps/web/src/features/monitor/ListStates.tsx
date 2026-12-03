@@ -1,7 +1,10 @@
 import type { ReactElement } from "react";
 
 import { EmptyState } from "@/components/EmptyState.tsx";
+import type { EventQuery } from "@/domain/filters.ts";
+import { isDefault } from "@/domain/filters.ts";
 import { emptyWords } from "@/domain/listNotes.ts";
+import { inReplay, replayTime } from "@/domain/replay.ts";
 
 const LINK_BUTTON =
   "min-h-11 rounded-sm text-body font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent";
@@ -41,14 +44,17 @@ function NothingLoaded({ message, onRetry }: { message: string; onRetry: () => v
 }
 
 interface EmptyViewProps {
-  filtered: boolean;
+  query: EventQuery;
+  /** The minute replayed; undefined while live. */
+  asOf: string | undefined;
   onReset: () => void;
   onZoomOut: () => void;
 }
 
 /** *Empty view:* says what isn't covered instead of implying safety (DECISIONS #7). */
-function EmptyView({ filtered, onReset, onZoomOut }: EmptyViewProps): ReactElement {
-  const words = emptyWords(filtered);
+function EmptyView({ query, asOf, onReset, onZoomOut }: EmptyViewProps): ReactElement {
+  const filtered = !isDefault(asOf === undefined ? query : inReplay(query));
+  const words = emptyWords(filtered, asOf === undefined ? undefined : replayTime(new Date(asOf)));
   return (
     <EmptyState>
       <p className="text-body text-ink">{words.title}</p>

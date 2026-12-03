@@ -1,12 +1,15 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import type { ReactElement } from "react";
+import { useCallback } from "react";
 import { z } from "zod";
 
 import { AppFrame } from "@/app/shell/AppFrame.tsx";
 import { LiveMapProvider } from "@/app/shell/LiveMapProvider.tsx";
 import { MapSearchProvider } from "@/app/shell/MapSearchProvider.tsx";
+import { usePage } from "@/app/shell/usePage.ts";
 import { AlertAnnouncer } from "@/features/alerts/AlertAnnouncer.tsx";
 import { useAlertWatch } from "@/features/alerts/useAlertWatch.ts";
+import { ReplayProvider } from "@/features/replay/ReplayProvider.tsx";
 
 /**
  * The app's pathless layout. Every map-backed section (`/map`, later `/c/$iso2`, `/sources`, …)
@@ -14,15 +17,22 @@ import { useAlertWatch } from "@/features/alerts/useAlertWatch.ts";
  */
 function AppLayout(): ReactElement {
   useAlertWatch();
+  const { onMap } = usePage();
+  const navigate = useNavigate();
+  const goToMap = useCallback(() => {
+    void navigate({ to: "/map", search: (previous) => ({ event: previous.event }) });
+  }, [navigate]);
   return (
-    <LiveMapProvider>
-      <MapSearchProvider>
-        <AppFrame>
-          <Outlet />
-        </AppFrame>
-        <AlertAnnouncer />
-      </MapSearchProvider>
-    </LiveMapProvider>
+    <ReplayProvider onMap={onMap} goToMap={goToMap}>
+      <LiveMapProvider>
+        <MapSearchProvider>
+          <AppFrame>
+            <Outlet />
+          </AppFrame>
+          <AlertAnnouncer />
+        </MapSearchProvider>
+      </LiveMapProvider>
+    </ReplayProvider>
   );
 }
 

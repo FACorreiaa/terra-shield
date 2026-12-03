@@ -40,6 +40,15 @@ interface ConflictLayer {
   events: readonly HazardEvent[];
 }
 
+interface MapLists {
+  /** What the map and the list show, in display order. */
+  list: readonly HazardEvent[];
+  /** The events as they are now. */
+  current: readonly HazardEvent[];
+  /** The map shows a past minute (ADR 39). */
+  replaying: boolean;
+}
+
 interface Selection {
   selected: HazardEvent | undefined;
   detail: ReturnType<typeof useSelectedEvent>["detail"];
@@ -50,19 +59,20 @@ interface Selection {
 
 /**
  * The selection, looked up among hazards and conflicts alike (LiveMapModel `selectedEvent`), and
- * what the map draws with it.
+ * what the map draws with it. In replay the selection's page is today's, so its copy is too, and the
+ * map draws only what was there then.
  */
 function useLayerSelection(
   { selectedId, chosen }: { selectedId: string | undefined; chosen: HazardEvent | undefined },
-  list: readonly HazardEvent[],
+  { list, current, replaying }: MapLists,
   conflicts: ConflictLayer,
 ): Selection {
   const known = useMemo(() => knownEvents(list, conflicts.events), [list, conflicts.events]);
-  const { selected, detail, selectedShape } = useSelectedEvent(selectedId, known, chosen);
+  const { selected, detail, selectedShape } = useSelectedEvent(selectedId, replaying ? current : known, chosen);
   const gone = detail?.kind === "gone";
   const drawn = useMemo(
-    () => drawnEvents(known, selected, { gone, conflictsShown: conflicts.shown }),
-    [known, selected, gone, conflicts.shown],
+    () => (replaying ? known : drawnEvents(known, selected, { gone, conflictsShown: conflicts.shown })),
+    [replaying, known, selected, gone, conflicts.shown],
   );
   return { selected, detail, selectedShape, known, drawn };
 }

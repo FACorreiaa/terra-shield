@@ -86,6 +86,29 @@ liveTest.describe("arrivals", () => {
     await expect(page.locator("img.arrive")).toHaveCount(0);
   });
 
+  liveTest("an arrival during replay waits on the live map, unannounced", async ({ page, server }) => {
+    const served = await serveEvents(page);
+    const past = { events: [], clusters: [], truncated: false, generatedAt: new Date().toISOString() };
+    await page.route("**/v1/replay?**", (route) =>
+      route.fulfill({ json: { ...past, asOf: new URL(route.request().url()).searchParams.get("at") } }),
+    );
+    await page.goto("/map");
+    await expect.poll(() => server.open()).toBe(1);
+    await goLive(page, server, served);
+    await page.getByRole("button", { name: "Replay", exact: true }).click();
+    await expect(page.getByText(/^No active events in this view from covered sources at /u)).toBeVisible();
+
+    served.add("M 6.1 - Arrived");
+    server.send(created(served, { cursor: 47, title: "M 6.1 - Arrived" }));
+    // A moment for what must not happen; the event then proves the change was heard.
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole("button", { name: /^New ·/u })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /M 6\.1 - Arrived/u })).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to live" }).click();
+    await expect(page.getByRole("button", { name: /M 6\.1 - Arrived/u })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^New ·/u })).toHaveCount(0);
+  });
+
   liveTest("a moderate arrival gets no toast; a dismissed toast goes", async ({ page, server }) => {
     const served = await serveEvents(page);
     await page.goto("/map");

@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
 import { MonitorBody } from "@/app/shell/MonitorBody.tsx";
 import { useIsWide } from "@/app/shell/useBreakpoint.ts";
+import { useReplay } from "@/features/replay/replayContext.ts";
 
 /**
  * Monitor (DESIGN.md §10.1): the events in view, most severe first. It is the sidebar's body on a
@@ -11,13 +12,14 @@ import { useIsWide } from "@/app/shell/useBreakpoint.ts";
  */
 function MonitorSection(): ReactElement {
   const { shown, list } = useLiveMap();
+  const title = useReplay().at === undefined ? "Live events" : "Replay";
   const wide = useIsWide();
   const count = shown === undefined ? "–" : `${list.length}${shown.truncated ? "+" : ""}`;
   return (
-    <section aria-label="Live events">
+    <section aria-label={title}>
       {wide ? (
         <div className="flex items-baseline justify-between px-4 py-3">
-          <h1 className="text-title text-ink">Live events</h1>
+          <h1 className="text-title text-ink">{title}</h1>
           <span className="font-mono text-meta text-muted">{count}</span>
         </div>
       ) : undefined}

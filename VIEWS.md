@@ -715,6 +715,35 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Back returns:** following a link adds a history step, unlike choosing another event in the
        list, which replaces it. Each report opens at its top, Back included, with focus on its
        title. Closing the second report replaces its step, so Back after Close opens the first one.
+   - **W10, part 3: Replay** (ADR 39; design approved by the owner 2026-12-03), the map at one past
+     minute. New words and calls, for the owner's verdict:
+     - **Opening it:** a clock button, "Replay", second in the map's controls, or `t`. The time bar
+       sits at the map's bottom on a desktop and under the capsule on a phone: "24 h", "7 d" (the
+       default) and "90 d", in steps of 10 minutes, 1 hour and 6 hours; a slider, with a step
+       button on each side ("1 hour earlier" / "1 hour later"); the time chosen and how long ago it
+       was; "Areas are shown as they are now."; and "Back to live". Another range keeps the time
+       where it can.
+     - **Never mistaken for live:** the status reads "Replay · 1 Dec, 14:00 UTC" in `warning`, dated
+       by the answer on the map and not by the slider, so it changes when the map does. Offline it
+       is "Offline · 1 Dec, 14:00 UTC". The list's title is "Replay". On a phone the capsule drops
+       the wordmark to fit the time; at 320 px its end is still cut, and the bar has it whole.
+     - **Reload is live.** Nothing about replay is saved or in the link. The other sections show
+       today; coming back to the Monitor picks replay up where it was.
+     - **Hidden:** flights, heat detections and conflicts with their switches and keys (`a`, `h`,
+       `c`), and new-event toasts. The layers come back as they were. Alerts go on. Nothing fades
+       for a source that is stale today.
+     - **Filters:** type, severity and kind apply. Resolved events, the "Ended in the last" window
+       and the heat switch don't, so their chips go and the sheet reads "Replay lists the events
+       that were active then. Resolved events and the heat layer are on the live map."
+     - **An event's page is today's,** with a box at the top: "Replay · {time}", its severity and
+       source level then, and "Its severity then. The rest of this page is as it is now." With no
+       copy in the frame (inside a cluster, filtered out, not begun): "This page shows the event as
+       it is now."
+     - **"Updated" in a replayed row** is the last change Shield had recorded by then; the event's
+       page gives the source's own time (ADR 39), so the two can differ.
+     - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
+     - **Empty:** "No active events in this view from covered sources at {time}." **Too far back:**
+       "Replay goes back 90 days." A frame that fails to load leaves the last one up, with its time.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

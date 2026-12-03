@@ -3,6 +3,7 @@ import { useCallback } from "react";
 
 import type { EventQuery } from "@/domain/filters.ts";
 import { canReset, DEFAULT_QUERY } from "@/domain/filters.ts";
+import { useReplay } from "@/features/replay/replayContext.ts";
 
 import { resetFilters, useSavedFilters } from "./filterPrefs.ts";
 import { KindSection, SeveritySection, StatusSection, TypeSection, WindowSection } from "./FilterSections.tsx";
@@ -23,6 +24,7 @@ const HEADER_BUTTON =
  */
 function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElement {
   const { showsDetections } = useSavedFilters();
+  const replaying = useReplay().at !== undefined;
   // As the apps: Reset also turns the heat layer off, and shows while it is on.
   const reset = useCallback(() => {
     resetFilters({ ...DEFAULT_QUERY, country: query.country });
@@ -56,10 +58,18 @@ function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElemen
       <div className="flex flex-col gap-6 p-5">
         <TypeSection query={query} onChange={onChange} />
         <SeveritySection query={query} onChange={onChange} />
-        <KindSection query={query} onChange={onChange} />
-        {/* Above the window: it switches the window on. */}
-        <StatusSection query={query} onChange={onChange} />
-        <WindowSection query={query} onChange={onChange} />
+        <KindSection query={query} onChange={onChange} detections={!replaying} />
+        {replaying ? (
+          <p className="text-meta text-muted">
+            Replay lists the events that were active then. Resolved events and the heat layer are on the live map.
+          </p>
+        ) : (
+          <>
+            {/* Above the window: it switches the window on. */}
+            <StatusSection query={query} onChange={onChange} />
+            <WindowSection query={query} onChange={onChange} />
+          </>
+        )}
       </div>
     </dialog>
   );

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { use } from "react";
 
 import { CompactStatStrip } from "@/features/monitor/StatStrip.tsx";
+import { useReplay } from "@/features/replay/replayContext.ts";
 
 import { MapSearchBox } from "./MapSearchBox.tsx";
 import { useMapSearch } from "./mapSearchContext.ts";
@@ -12,9 +13,9 @@ import type { Page } from "./usePage.ts";
 import { usePage } from "./usePage.ts";
 
 /** The section's name, for screen readers: the field and the numbers say it on screen. */
-function title({ onMap, regionId }: Page): string {
+function title({ onMap, regionId }: Page, replaying: boolean): string {
   if (onMap) {
-    return "Live events";
+    return replaying ? "Replay" : "Live events";
   }
   return regionId === undefined ? "Countries" : "Saved regions";
 }
@@ -29,11 +30,12 @@ function SheetHeader(): ReactElement {
   const { active } = useMapSearch();
   const cells = useCells();
   const page = usePage();
+  const replaying = useReplay().at !== undefined;
   return (
     <div className="flex flex-col gap-2 px-4 pb-3">
       {/* Sources and Settings show their own title, with Done, where the field would be. */}
       {page.sheetPage === undefined ? (
-        <h1 className="sr-only">{title(page)}</h1>
+        <h1 className="sr-only">{title(page, replaying)}</h1>
       ) : (
         <SheetPageTitle page={page.sheetPage} />
       )}

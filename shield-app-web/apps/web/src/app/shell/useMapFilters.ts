@@ -15,11 +15,14 @@ interface MapFilters {
   conflicts: Conflicts;
 }
 
-/** What the person chose to see (`shield.filters`): the events' filters, the heat and conflicts layers. */
-function useMapFilters(view: View): MapFilters {
+/**
+ * What the person chose to see (`shield.filters`): the events' filters, the heat and conflicts layers.
+ * The layers aren't part of the replayed past, so replay hides them and leaves the choices as they are.
+ */
+function useMapFilters(view: View, replaying: boolean): MapFilters {
   const { query, showsDetections, showsConflicts } = useSavedFilters();
-  const detections = useDetections(view, showsDetections);
-  const conflicts = useConflicts(view, showsConflicts);
+  const detections = useDetections(view, showsDetections && !replaying);
+  const conflicts = useConflicts(view, showsConflicts && !replaying);
   return { query, setQuery, detections, conflicts };
 }
 

@@ -1,16 +1,15 @@
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useState } from "react";
 
 import { BottomSheet } from "./BottomSheet.tsx";
 import type { Insets } from "./insets.ts";
-import { MAP_CONTROLS, PHONE_TOP_INSET } from "./insets.ts";
 import { useLiveMap } from "./liveMapContext.ts";
 import { PhoneTopStack } from "./PhoneParts.tsx";
 import { SheetBody } from "./SheetBody.tsx";
-import type { Detent, Heights } from "./sheetDetents.ts";
+import type { Detent } from "./sheetDetents.ts";
 import { RestingDetent, SheetDetentSetter } from "./sheetDetents.ts";
 import { SheetHeader } from "./SheetHeader.tsx";
-import { StatusCapsule } from "./StatusCapsule.tsx";
+import { usePhoneInsets } from "./usePhoneInsets.ts";
 import { useSearchDetent } from "./useSearchDetent.ts";
 
 interface MobileChromeProps {
@@ -41,28 +40,11 @@ function MobileChrome({ children, onInsets }: MobileChromeProps): ReactElement {
   }
   useSearchDetent(detent, setDetent, selectedId);
 
-  // The top inset holds from the start; the sheet's arrives once it has measured itself.
-  useLayoutEffect(() => {
-    onInsets({ top: PHONE_TOP_INSET, right: 0, bottom: 0, left: 0, controls: MAP_CONTROLS });
-  }, [onInsets]);
-  const rest = useCallback(
-    (height: number, heights: Heights) => {
-      // Past medium the map is mostly covered; centring in the sliver left would fling it about.
-      onInsets({
-        top: PHONE_TOP_INSET,
-        right: 0,
-        bottom: Math.min(height, heights.medium),
-        left: 0,
-        controls: MAP_CONTROLS,
-      });
-    },
-    [onInsets],
-  );
+  const rest = usePhoneInsets(onInsets);
 
   return (
     <RestingDetent value={detent}>
       <SheetDetentSetter value={setDetent}>
-        <StatusCapsule />
         <PhoneTopStack />
         <BottomSheet label="Events" Header={SheetHeader} detent={detent} onDetentChange={setDetent} onRest={rest}>
           <SheetBody>{children}</SheetBody>

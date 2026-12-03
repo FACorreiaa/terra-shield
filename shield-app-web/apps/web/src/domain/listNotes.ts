@@ -28,12 +28,16 @@ function listFootnote({
   return lines;
 }
 
-/** The empty view's words: with filters on, the filters may be what hides events (DESIGN.md §15). */
-function emptyWords(filtered: boolean): { title: string; note: string } {
+/**
+ * The empty view's words: with filters on, the filters may be what hides events (DESIGN.md §15).
+ * `then` is the minute replayed ("1 Dec, 14:00 UTC"); undefined while live.
+ */
+function emptyWords(filtered: boolean, then?: string): { title: string; note: string } {
+  const when = then === undefined ? "" : ` at ${then}`;
   return {
     title: filtered
-      ? "No events in this view match your filters."
-      : "No active events in this view from covered sources.",
+      ? `No events in this view match your filters${when}.`
+      : `No active events in this view from covered sources${when}.`,
     note: "Absence of data is not safety. Official warnings come from national services.",
   };
 }

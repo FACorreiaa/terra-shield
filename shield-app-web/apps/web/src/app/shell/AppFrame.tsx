@@ -18,7 +18,7 @@ import { useSelectionUpkeep } from "./useDetailFocus.ts";
  */
 function AppFrame({ children }: { children: ReactNode }): ReactElement {
   const wide = useIsWide();
-  const { drawn, clusters, selectedId, selectedShape, staleSources, setView, select, setMap } = useLiveMap();
+  const { drawn, clusters, selectedId, selectedShape, setView, select, setMap } = useLiveMap();
   const { aircraftHex, selectAircraft, inspecting } = useLiveMap();
   const { arrivals, started, arrived, detections, conflicts } = useLiveMap();
   const arrival = useMemo(() => ({ onStarted: started, onArrived: arrived }), [started, arrived]);
@@ -41,7 +41,6 @@ function AppFrame({ children }: { children: ReactNode }): ReactElement {
             events={drawn}
             clusters={clusters}
             conflictClusters={conflicts.clusters}
-            staleSources={staleSources}
             selectedId={selectedId}
             selectedShape={selectedShape}
             onViewChange={setView}
