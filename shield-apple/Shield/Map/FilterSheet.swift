@@ -138,7 +138,7 @@ struct FilterSheet: View {
                 ), disabled: on && model.query.kinds.count == 1)
                 Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             }
-            // The FIRMS layer, the same switch as the map's ⌥⌘H control. Off by default (§5).
+            // The FIRMS layer, the same switch as the map's ⌥⌘E control. Off by default (§5).
             kindRow(.detection, isOn: $model.showsDetections, disabled: false)
         }
         .padding(.horizontal, ShieldSpace.s3)

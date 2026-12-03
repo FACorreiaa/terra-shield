@@ -254,6 +254,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 | ⌘L | Open official source of selected event |
 | ⌘R | Refresh now |
 | ⌘0 | Fit world |
+| ⌥⌘A · ⌥⌘B · ⌥⌘C · ⌥⌘E · ⌥⌘L | Layers: flights · bases · conflicts · heat detections · historic sites (not ⌥⌘H, the app menu's Hide Others; avoid ⌥⌘D, which shows and hides the Dock everywhere) |
 | ↑ / ↓ | Previous / next event in list |
 | Esc | Clear selection |
 | ⌘, | Settings |
@@ -377,7 +378,7 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
 - Filters persist locally (S3.3). Active filters show as removable chips on the map. "Reset"
   appears when anything differs from the default.
 - The kind toggle "Satellite heat detection" is the FIRMS layer, the same switch as the map's
-  heat control (⌥⌘H). Status is one switch, "Include resolved", with the line "Adds events that
+  heat control (⌥⌘E; not ⌥⌘H, which is the system's Hide Others on the Mac and in browsers). Status is one switch, "Include resolved", with the line "Adds events that
   ended or were cancelled in the window, shown faded."; its chip reads "With resolved". The window
   applies to when a resolved event ended (else its last update) and to an active event's last
   update, as the server does (PR #23).
