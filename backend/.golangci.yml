@@ -58,5 +58,3 @@ formatters:
       module-path: shield
   exclusions:
     generated: lax
-    paths:
-      - internal/store/.*\.go$

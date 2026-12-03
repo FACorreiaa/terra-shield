@@ -89,8 +89,8 @@ func TestEventRelated(t *testing.T) {
 
 	for id, want := range map[string][]string{
 		"kilauea-eonet":  {"usgs-volcano/warning", "vaac/observed"},
-		"kilauea-ash": {"usgs-volcano/warning", "eonet/observed", "eonet/observed"},
-		"kilauea-usgs": {"eonet/observed", "eonet/observed", "vaac/observed"},
+		"kilauea-ash":    {"usgs-volcano/warning", "eonet/observed", "eonet/observed"},
+		"kilauea-usgs":   {"eonet/observed", "eonet/observed", "vaac/observed"},
 		"other-eonet":    {},
 		"nameless-eonet": {},
 		"clash":          {},
