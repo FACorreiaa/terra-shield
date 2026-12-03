@@ -587,6 +587,18 @@ func TestRepeatedActionsAreSent(t *testing.T) {
 	}
 }
 
+// The second provider goes elsewhere first, then back to where the failed
+// one had gone: the map must end there.
+func TestRepeatAfterAnotherActionIsSentAfterAFailover(t *testing.T) {
+	x, y := call("map_fit", `{"bbox":[-10,38,-9,39]}`), call("map_fit", `{"bbox":[138,34,141,37]}`)
+	s := newService(t, newMemStore(), Config{},
+		llmtest.New("anthropic", llmtest.Reply{Calls: []llm.ToolCall{x}}, llmtest.Reply{Err: llm.ErrUnavailable}),
+		llmtest.New("gemini", llmtest.Reply{Calls: []llm.ToolCall{y, x}}, llmtest.Reply{Text: "Done."}))
+	if rec := turn(t, s, Request{Message: "q", Capabilities: allCaps}); strings.Count(rec.names(), "action") != 3 {
+		t.Errorf("events %s", rec.names())
+	}
+}
+
 func TestCachedTokensAlwaysCost(t *testing.T) {
 	p := llmtest.New("anthropic", llmtest.Reply{Text: "One.", Usage: llm.Usage{InputTokens: 1, CacheReadTokens: 10, CacheWriteTokens: 100}})
 	store := newMemStore()

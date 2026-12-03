@@ -288,8 +288,9 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 	defer cancel()
 
 	// Actions the client already applied are not sent again when a second
-	// provider repeats them after a failover. Within one attempt a repeat
-	// is meant: a layer set on, off and on again.
+	// provider repeats them after a failover, until it does something else:
+	// from then on the client's state is its own. Within one attempt a
+	// repeat is meant: a layer set on, off and on again.
 	applied, sent := map[string]int{}, map[string]int{}
 	act := func(a tools.Action) error {
 		ev := actionEvent(a.Type, a.Fields)
@@ -299,6 +300,7 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 			applied[key]--
 			return nil
 		}
+		clear(applied)
 		sent[key]++
 		return emit(ev)
 	}
