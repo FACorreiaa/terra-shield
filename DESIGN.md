@@ -391,6 +391,8 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
   unless "Include resolved" is on; while greyed out, the window is no chip and isn't counted, but
   its value is kept and "Reset" clears it (owner, 2026-12-03, apps and web). Status sits above it.
 - Resolved markers never join a local cluster, and give way to active markers when they collide.
+- The selected event never stays inside a local cluster: its marker comes out of it, and goes back
+  when another is selected or the detail closes.
 
 ### 10.7 Sources & attribution
 - **Data:** `GET /v1/sources`.
