@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Connection, Following } from "./connect.ts";
 import { connect, follow, streamBackoff, StreamRefusedError } from "./connect.ts";
@@ -16,6 +16,25 @@ function body(text: string): ReadableStream<Uint8Array> {
   });
 }
 
+/** One word per read, so a test can act between them. */
+function wordByWord(words: readonly string[]): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder();
+  const left = [...words];
+  return new ReadableStream(
+    {
+      pull(controller) {
+        const word = left.shift();
+        if (word === undefined) {
+          controller.close();
+        } else {
+          controller.enqueue(bytes.encode(word));
+        }
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
 interface Seen {
   headers: Headers[];
 }
@@ -31,6 +50,29 @@ function fetcher(seen: Seen, answers: readonly Response[]): typeof fetch {
 }
 
 describe(connect, () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("drops a word that comes after a sleep, and the connection with it", async () => {
+    expect.hasAssertions();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const updates: LiveUpdate[] = [];
+    const stream = wordByWord(["id: 8\n\n", "id: 9\n\n"]);
+    const attempt = connect({
+      cursor: "7",
+      signal: new AbortController().signal,
+      onUpdate: (update) => {
+        updates.push(update);
+        // The laptop sleeps two hours: the clock moves on, the watchdog's timer doesn't.
+        vi.setSystemTime(Date.now() + 7_200_000);
+      },
+      fetcher: fetcher({ headers: [] }, [new Response(stream)]),
+    });
+    await expect(attempt).rejects.toThrow("The stream went silent");
+    expect(updates).toStrictEqual([{ change: undefined, cursor: "8" }]);
+  });
+
   it("sends the cursor and reads changes and heartbeats", async () => {
     expect.hasAssertions();
     const seen: Seen = { headers: [] };

@@ -59,14 +59,25 @@ function update(output: SSEOutput): LiveUpdate {
     : { change: liveChange(output.message), cursor: output.message.id };
 }
 
-/** Ends the connection when nothing, not even a heartbeat, has come for `SILENCE_MS`. */
+/**
+ * Ends the connection when nothing, not even a heartbeat, has come for `SILENCE_MS`. Timers stop
+ * while a laptop sleeps, so each word also checks the clock: one that comes too late is dropped with
+ * the connection, and the next replays it as what it is, missed.
+ */
 function watchdog(controller: AbortController): { poke: () => void; stop: () => void } {
   const silent = (): void => {
     controller.abort(new Error("The stream went silent"));
   };
   let timer = setTimeout(silent, SILENCE_MS);
+  let last = Date.now();
   return {
     poke: () => {
+      const now = Date.now();
+      if (now - last > SILENCE_MS) {
+        silent();
+        return;
+      }
+      last = now;
       clearTimeout(timer);
       timer = setTimeout(silent, SILENCE_MS);
     },
@@ -109,6 +120,7 @@ async function read(body: ReadableStream<Uint8Array>, { cursor, own, onUpdate, p
       return;
     }
     poke();
+    own.signal.throwIfAborted();
     for (const output of decoder.feed(text.decode(value, { stream: true }))) {
       onUpdate(update(output));
     }
