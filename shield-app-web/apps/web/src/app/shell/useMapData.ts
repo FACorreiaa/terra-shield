@@ -21,6 +21,7 @@ interface MapDataInput {
 /** What the map, the list and the detail show: live, or the past minute being replayed. */
 type MapData = Pick<
   LiveMap,
+  | "ash"
   | "clusters"
   | "conflicts"
   | "detail"
@@ -44,11 +45,11 @@ type MapData = Pick<
 function useMapData({ view, selection, now, onArrival }: MapDataInput): { data: MapData; lookup: SourceLookup } {
   const { at } = useReplay();
   const replaying = at !== undefined;
-  const { query, setQuery, detections, conflicts } = useMapFilters(view, replaying);
+  const { query, setQuery, detections, conflicts, ash } = useMapFilters(view, replaying);
   const { selectedId } = selection;
   const map = useMapEvents({ view, query, selectedId, now, onArrival, at });
   const { events, shown, list, clusters, status, failure, current } = map;
-  const layers = useLayerSelection(selection, { list, current, replaying }, conflicts);
+  const layers = useLayerSelection(selection, { list, current, replaying }, { conflicts, ash });
   const { selected, detail, selectedShape, known, drawn } = layers;
   const { sources, staleSources, lookup } = useSourceHealth(now, replaying);
   const what = useMemo(
@@ -60,8 +61,8 @@ function useMapData({ view, selection, now, onArrival }: MapDataInput): { data: 
     [selected, detail, selectedShape, known, drawn],
   );
   const data = useMemo(
-    () => ({ ...what, ...chosen, query, setQuery, detections, conflicts, sources, staleSources }),
-    [what, chosen, query, setQuery, detections, conflicts, sources, staleSources],
+    () => ({ ...what, ...chosen, query, setQuery, detections, conflicts, ash, sources, staleSources }),
+    [what, chosen, query, setQuery, detections, conflicts, ash, sources, staleSources],
   );
   return { data, lookup };
 }

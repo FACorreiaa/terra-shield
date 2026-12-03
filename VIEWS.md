@@ -598,9 +598,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **On this device:** "Your saved regions and their alerts, filters, the heat and conflict
        layers and the map projection are kept in this browser only, and nowhere else." and "Clear
        saved settings", which asks in place first ("Clear your saved regions and their alerts,
-       filters, the heat and conflict layers and the map projection in this browser? This can’t be
+       filters, the heat, conflict and ash layers and the map projection in this browser? This can’t be
        undone.", Clear / Cancel, focus on Cancel) and then says "Cleared. Saved regions and alerts
-       are gone; filters, the heat and conflict layers and the map projection are back to their
+       are gone; filters, the heat, conflict and ash layers and the map projection are back to their
        defaults." until a choice changes again (saved regions since W9 part 2, alerts since part
        3). Flights are never saved (ADR 28), so Clear leaves them as they are; the live stream's
        place is the app's own and stays.
@@ -764,6 +764,25 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      hazard data (nothing goes to the sources). A provider added later, such as Ask's model or
      analytics, is named on this page in the same change that turns it on (ADR 40). The share image is
      a 1200×630 PNG: the lockup and the promise on Orbital Earth.
+   - **W11: volcanic ash** (ADR 38; the owner turned the source on, 2026-12-12). An opt-in layer
+     like the conflicts': its own `GET /v1/events?type=volcanic_ash&kind=warning` for the view,
+     asked at zoom 6 or closer so the server never groups the few advisories and their clouds show.
+     Never in the hazards' strip, list, clusters, toasts or alerts; not streamed, so it asks again
+     every 10 minutes, as the source is read; `r` asks at once. Off by default and saved with the
+     filters (`showsAsh`); a switch "Volcanic ash" (cloud-fog) after "Armed conflicts" in the
+     controls, and `v` (Apple has no ash layer yet; its key is the owner's). Hidden in replay, like
+     the other layers. New words, for the owner's verdict:
+     - **Key:** "Volcanic ash · 2 advisories in this view" ("1 advisory", "none in this view",
+       "loading…", "Volcanic ash didn’t load"), always over "Aviation advisories from the
+       Washington VAAC (the Americas): ash in the air, not a hazard on the ground."
+     - **List:** its own section after the conflicts', "Volcanic ash · aviation advisories", with
+       "Ash in the air, from the Washington VAAC. The volcano itself is listed with the hazards."
+     - **Detail reads as ash:** "Volcanic ash" with the cloud-fog glyph, and for figures "Ash top" in
+       feet (the source's flight levels stay beside the badge), "Ash base", "Moving" ("SW at 10
+       kt"), "Volcano" and "Advisory". With none seen: "Ash: None identifiable in the latest
+       advisory". Its times end with "Next advisory due". The severity note: "Advice for aviation
+       about ash in the air. Advisories carry no severity; every one is shown as moderate." The kind
+       stays the record's own, "Official warning". A volcano's "Also reported by" opens it too.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

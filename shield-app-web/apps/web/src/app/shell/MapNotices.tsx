@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { AshLegend } from "@/features/ash/AshLegend.tsx";
 import { ConflictLegend } from "@/features/conflicts/ConflictLegend.tsx";
 import { DetectionLegend } from "@/features/detections/DetectionLegend.tsx";
 import { useFlightsLayer } from "@/features/flights/flightsContext.ts";
@@ -11,11 +12,11 @@ import { useRetry } from "./useRetry.ts";
 
 /**
  * The notices over the map, in the apps' order (MapScreen.swift): the error banner when a load
- * fails, then the key of each layer that is on: heat, flights, conflicts. `className` goes on each, e.g. to clear the
+ * fails, then the key of each layer that is on: heat, flights, conflicts, ash. `className` goes on each, e.g. to clear the
  * phone's control column.
  */
 function MapNotices({ className }: { className?: string }): ReactElement {
-  const { failure, detections, conflicts, now } = useLiveMap();
+  const { failure, detections, conflicts, ash, now } = useLiveMap();
   const retry = useRetry();
   const flights = useFlightsLayer();
   return (
@@ -38,6 +39,11 @@ function MapNotices({ className }: { className?: string }): ReactElement {
       {conflicts.shown ? (
         <div className={className}>
           <ConflictLegend conflicts={conflicts} />
+        </div>
+      ) : undefined}
+      {ash.shown ? (
+        <div className={className}>
+          <AshLegend ash={ash} />
         </div>
       ) : undefined}
     </>

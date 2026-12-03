@@ -14,9 +14,9 @@ type Source = Schemas["Source"];
 type Severity = Schemas["Severity"];
 type EventKind = Schemas["EventKind"];
 /**
- * Closed set the UI draws glyphs for. The wire type is open (ADR 18): unknown values are `other`.
- * `conflict` (ADR 27) and `volcanic_ash` (ADR 38) are not hazards and have no glyph yet, so they
- * render as `other` until design adds one.
+ * The hazards, a closed set. The wire type is open (ADR 18): unknown values are `other`.
+ * `conflict` (ADR 27) and `volcanic_ash` (ADR 38) are not hazards: each is its own opt-in layer,
+ * kept apart by the app's `eventType`.
  */
 type HazardType = Exclude<Schemas["EventType"], "conflict" | "volcanic_ash">;
 type ShieldClient = Client<paths>;

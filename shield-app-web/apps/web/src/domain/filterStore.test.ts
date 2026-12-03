@@ -21,6 +21,7 @@ describe(encodeFilters, () => {
       }),
       showsDetections: true,
       showsConflicts: true,
+      showsAsh: true,
     } as const;
     expect(decodeFilters(encodeFilters(saved))).toStrictEqual(saved);
   });
@@ -36,6 +37,7 @@ describe(encodeFilters, () => {
       showsDetections: false,
       includeResolved: false,
       showsConflicts: false,
+      showsAsh: false,
     });
     expect(decodeFilters(encodeFilters(DEFAULT_SAVED)).query.types.has("conflict")).toBe(false);
   });

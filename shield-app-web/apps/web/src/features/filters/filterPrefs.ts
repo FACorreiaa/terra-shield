@@ -62,9 +62,20 @@ function toggleShowsConflicts(): void {
   setShowsConflicts(!savedFilters().showsConflicts);
 }
 
+/** Shows or hides volcanic ash (ADR 38): the map control and `v`. */
+function setShowsAsh(showsAsh: boolean): void {
+  if (savedFilters().showsAsh !== showsAsh) {
+    save({ ...savedFilters(), showsAsh });
+  }
+}
+
+function toggleShowsAsh(): void {
+  setShowsAsh(!savedFilters().showsAsh);
+}
+
 /**
  * The sheet's Reset: default filters and the heat layer off (FilterSheet.swift). The conflicts layer
- * stays as it is: the sheet doesn't offer it.
+ * and the ash layer stay as they are: the sheet doesn't offer them.
  */
 function resetFilters(query: EventQuery): void {
   save({ ...savedFilters(), query, showsDetections: false });
@@ -105,9 +116,11 @@ export {
   resetFilters,
   savedFilters,
   setQuery,
+  setShowsAsh,
   setShowsConflicts,
   setShowsDetections,
   subscribeFilters,
+  toggleShowsAsh,
   toggleShowsConflicts,
   toggleShowsDetections,
   useSavedFilters,

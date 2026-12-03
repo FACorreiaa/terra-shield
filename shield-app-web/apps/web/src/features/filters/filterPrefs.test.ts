@@ -71,7 +71,12 @@ describe("filter prefs", () => {
     expect(savedFilters().query.minimumSeverity).toBe("severe");
 
     resetFilters(DEFAULT_QUERY);
-    expect(savedFilters()).toStrictEqual({ query: DEFAULT_QUERY, showsDetections: false, showsConflicts: false });
+    expect(savedFilters()).toStrictEqual({
+      query: DEFAULT_QUERY,
+      showsDetections: false,
+      showsConflicts: false,
+      showsAsh: false,
+    });
     expect(stored()).toMatchObject({ showsDetections: false, minimumSeverity: "minor" });
   });
 

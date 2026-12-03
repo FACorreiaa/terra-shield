@@ -4,7 +4,16 @@ import { SEVERITY_ORDER } from "@shield/api-client";
 import { kindTokens } from "@/design/tokens.gen.ts";
 
 import type { EventType } from "./taxonomy.ts";
-import { CONFLICT, eventType, HAZARD_TYPES, isAtLeast, kindPluralLabel, severityLabel, typeLabel } from "./taxonomy.ts";
+import {
+  ASH,
+  CONFLICT,
+  eventType,
+  HAZARD_TYPES,
+  isAtLeast,
+  kindPluralLabel,
+  severityLabel,
+  typeLabel,
+} from "./taxonomy.ts";
 
 /** What the UI asks for, and the chips that say how it differs from the default (DESIGN.md §10.6). */
 
@@ -65,6 +74,17 @@ const CONFLICTS_QUERY: EventQuery = {
   ...DEFAULT_QUERY,
   types: new Set([CONFLICT]),
   kinds: new Set(["observed"]),
+  windowSeconds: undefined,
+};
+
+/**
+ * The volcanic-ash layer (ADR 38): the advisories in force. Every one is a warning; ended ones go,
+ * as on the live map.
+ */
+const ASH_QUERY: EventQuery = {
+  ...DEFAULT_QUERY,
+  types: new Set([ASH]),
+  kinds: new Set(["warning"]),
   windowSeconds: undefined,
 };
 
@@ -231,6 +251,7 @@ export {
   ACTIVE_FILTERS,
   activeFilters,
   canReset,
+  ASH_QUERY,
   CONFLICTS_QUERY,
   DEFAULT_QUERY,
   EVENT_KINDS,

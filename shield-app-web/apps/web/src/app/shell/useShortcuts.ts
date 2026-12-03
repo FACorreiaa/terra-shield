@@ -51,7 +51,7 @@ function step({ live, search, onMap }: Context, direction: 1 | -1): boolean {
   if (search.active || !onMap) {
     return false;
   }
-  // Hazards, then the conflicts section, as the list shows them.
+  // Hazards, then the conflicts and ash sections, as the list shows them.
   const next = neighbour(live.known, live.selectedId, direction);
   if (next === undefined) {
     return false;
@@ -116,6 +116,7 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
   },
   detections: (context) => toggleLayer(context, context.live.detections.toggle),
   conflicts: (context) => toggleLayer(context, context.live.conflicts.toggle),
+  ash: (context) => toggleLayer(context, context.live.ash.toggle),
   flights: (context) => toggleLayer(context, context.flights.toggle),
   replay: ({ replay }) => {
     replay.toggle();
@@ -125,6 +126,7 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
     void live.events.refetch();
     live.detections.refetch();
     live.conflicts.refetch();
+    live.ash.refetch();
     return true;
   },
   search: ({ search }) => search.focus(),
