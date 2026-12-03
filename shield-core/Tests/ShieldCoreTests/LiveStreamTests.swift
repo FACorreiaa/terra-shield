@@ -262,6 +262,29 @@ private final class TestClock: @unchecked Sendable {
         #expect(m.snapshot?.events.contains { $0.id == old.id } == true)
     }
 
+    /// The server sends "created" for every event it stores first, so a new source's first poll
+    /// brings eruptions weeks old: they show, but they are not announced as new.
+    @Test func anOldEventStoredForTheFirstTimeIsNotAnnouncedAsNew() async throws {
+        let p = StreamingProvider()
+        let europe = GeoBox(minLongitude: -25, minLatitude: 34, maxLongitude: 45, maxLatitude: 72)
+        let m = await loadedModel(p, box: europe)
+        m.apply(.ready)
+        await m.settle()
+        var old = moved(sample(5), to: Coordinate(latitude: 48, longitude: 2), now: now)
+        old.status = .active
+        old.endedAt = nil
+        old.severity = .severe
+        old.updatedAt = now.addingTimeInterval(-21 * 86400)
+        m.apply(.created(old))
+        #expect(m.snapshot?.events.contains { $0.id == old.id } == true)
+        #expect(m.arrivals.isEmpty && m.toast == nil)
+
+        var fresh = old
+        fresh.updatedAt = now.addingTimeInterval(-3600)
+        m.apply(.created(fresh))
+        #expect(m.arrivals == [fresh.id] && m.toast?.event.id == fresh.id)
+    }
+
     @Test func belowZoomSixAChangeInViewReloadsBecauseOfClusters() async throws {
         let p = StreamingProvider()
         p.clusters = [EventCluster(centroid: Coordinate(latitude: 0, longitude: 0), count: 12, maxSeverity: .moderate,
