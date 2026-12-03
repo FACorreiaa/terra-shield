@@ -16,8 +16,6 @@ import (
 const (
 	// summaryEvents bounds the events listed in a country summary.
 	summaryEvents = 100
-	// summaryChanges bounds the recent changes listed in a country summary.
-	summaryChanges = 50
 )
 
 // List returns every country with its active-event stats, by name.
@@ -79,7 +77,7 @@ func (r *CountryRepository) Summary(ctx context.Context, iso2 string, since time
 		return s, err
 	}
 
-	changes, err := q.CountryRecentChanges(ctx, countriesdb.CountryRecentChangesParams{Iso2: iso2, Since: since, MaxRows: summaryChanges})
+	changes, err := q.CountryRecentChanges(ctx, countriesdb.CountryRecentChangesParams{Iso2: iso2, Since: since, MaxRows: domain.MaxCountryChanges})
 	if err != nil {
 		return s, fmt.Errorf("country %s changes: %w", iso2, err)
 	}

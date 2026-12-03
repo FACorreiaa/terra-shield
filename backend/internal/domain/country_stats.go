@@ -39,3 +39,7 @@ type CountrySummary struct {
 	Events        []EventRecord // active, most severe first
 	RecentChanges []EventChange // newest first
 }
+
+// MaxCountryChanges bounds CountrySummary.RecentChanges: a full list means
+// there may be more.
+const MaxCountryChanges = 50

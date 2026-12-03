@@ -19,6 +19,7 @@ var now = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 // stubs answer every repository with fixed rows and remember the last query.
 type stubs struct {
+	ashOn       bool
 	events      []domain.EventRecord
 	more        bool
 	lastEvents  domain.EventQuery
@@ -53,7 +54,7 @@ func (countriesStub) Summary(_ context.Context, iso2 string, _ time.Time) (domai
 	}
 	return domain.CountrySummary{
 		Country:  domain.CountryStats{ISO2: "JP", Name: "Japan"},
-		Counts:   []domain.SeverityCount{{Type: domain.TypeEarthquake, Severity: "severe", Count: 1}},
+		Counts:   []domain.SeverityCount{{Type: domain.TypeEarthquake, Severity: "severe", Count: 1}, {Type: "flood", Severity: "minor", Count: 2}},
 		Coverage: domain.Coverage{OfficialWarnings: true, Sources: []string{"jma"}},
 	}, nil
 }
@@ -71,14 +72,19 @@ func (firesStub) Grid(context.Context, domain.FireQuery, float64) ([]domain.Fire
 	return nil, nil
 }
 
-func (f firesStub) Points(context.Context, domain.FireQuery, int) ([]domain.FireDetection, bool, error) {
-	return f.s.fires, false, nil
+func (f firesStub) Points(_ context.Context, _ domain.FireQuery, limit int) ([]domain.FireDetection, bool, error) {
+	return f.s.fires[:min(limit, len(f.s.fires))], len(f.s.fires) > limit, nil
 }
 
-type sourcesStub struct{}
+type sourcesStub struct{ s *stubs }
 
-func (sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
-	return []domain.SourceStatus{{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}}}, nil
+func (x sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
+	read := now.Add(-12*time.Hour - 7*time.Minute)
+	return []domain.SourceStatus{
+		{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}, LastSuccessAt: &read},
+		{SourceInfo: domain.SourceInfo{ID: "ucdp", Enabled: true}},
+		{SourceInfo: domain.SourceInfo{ID: "vaac-washington", Enabled: x.s.ashOn}},
+	}, nil
 }
 
 type aircraftStub struct{ s *stubs }
@@ -108,7 +114,7 @@ func (historicStub) Points(context.Context, domain.HistoricQuery, int) ([]domain
 func newRegistry(t *testing.T, s *stubs) *Registry {
 	t.Helper()
 	d := Deps{
-		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{},
+		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{s},
 		Aircraft: aircraftStub{s}, Bases: basesStub{}, Historic: historicStub{}, Now: func() time.Time { return now },
 	}
 	r, err := NewRegistry(append(DataTools(d), ActionTools()...)...)
@@ -370,6 +376,159 @@ func TestGetEventDropsOldChangesToFit(t *testing.T) {
 	res := run(t, newRegistry(t, s), nil, "get_event", `{"id":"`+s.detail.ID+`"}`)
 	if n := strings.Count(res.Content, `"changes"`); res.IsError || n < 1 || n > 2 {
 		t.Errorf("%d changes, error %v, %d bytes", n, res.IsError, len(res.Content))
+	}
+}
+
+// "The strongest in the last 24 hours" must not list an older quake that
+// is still active, nor rank by Shield's severity (first live eval).
+func TestSearchEventsStartedSinceAndSort(t *testing.T) {
+	quake := func(id string, age time.Duration, mag float64) domain.EventRecord {
+		at := now.Add(-age)
+		return domain.EventRecord{ID: id, SourceID: "usgs", Event: domain.Event{
+			Type: "earthquake", StartedAt: &at, Attrs: map[string]any{"mag": mag},
+		}}
+	}
+	s := &stubs{events: []domain.EventRecord{
+		quake("old-strong", 33*time.Hour, 6.1),
+		quake("fresh-weak", time.Hour, 4.8),
+		quake("fresh-strong", 16*time.Hour, 5.4),
+		quake("fresh-mid", 20*time.Hour, 5.2),
+	}}
+	r := newRegistry(t, s)
+	ids := func(input string) (got []string, more bool) {
+		t.Helper()
+		res := run(t, r, nil, "search_events", input)
+		if res.IsError {
+			t.Fatal(res.Content)
+		}
+		var out struct {
+			Events []struct {
+				ID string `json:"id"`
+			} `json:"events"`
+			More bool `json:"more"`
+		}
+		if err := json.Unmarshal([]byte(res.Content), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range out.Events {
+			got = append(got, e.ID)
+		}
+		return got, out.More
+	}
+	since := now.Add(-24 * time.Hour).Format(time.RFC3339)
+
+	got, more := ids(`{"types":["earthquake"],"startedSince":"` + since + `","sort":"magnitude","limit":2}`)
+	if strings.Join(got, " ") != "fresh-strong fresh-mid" || !more {
+		t.Errorf("strongest = %v, more %v", got, more)
+	}
+	if s.lastEvents.Limit != scanEvents {
+		t.Errorf("read %d events: picking needs them all", s.lastEvents.Limit)
+	}
+	if got, _ = ids(`{"sort":"newest"}`); strings.Join(got, " ") != "fresh-weak fresh-strong fresh-mid old-strong" {
+		t.Errorf("newest = %v", got)
+	}
+	if ids(`{"limit":5}`); s.lastEvents.Limit != 5 {
+		t.Errorf("a plain search read %d events", s.lastEvents.Limit)
+	}
+	for _, bad := range []string{`{"startedSince":"yesterday"}`, `{"sort":"loudest"}`} {
+		if res := run(t, r, nil, "search_events", bad); !res.IsError {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
+// The model quotes these totals instead of counting lists, which it got
+// wrong in the first live eval.
+func TestTotalsAreGiven(t *testing.T) {
+	r := newRegistry(t, &stubs{fires: []domain.FireDetection{{ISO2: "AO"}, {ISO2: "ZM"}, {ISO2: "AO"}}})
+	if res := run(t, r, nil, "country_summary", `{"iso2":"JP"}`); !strings.Contains(res.Content, `"activeTotal":3`) {
+		t.Errorf("country_summary: %.300s", res.Content)
+	}
+	res := run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4],"hours":null}`)
+	if !strings.Contains(res.Content, `"count":3`) || !strings.Contains(res.Content, `"countByCountry":{"AO":2,"ZM":1}`) {
+		t.Errorf("heat_detections: %.300s", res.Content)
+	}
+}
+
+// "Is there volcanic ash?" was answered "No" while its source was off.
+func TestNoSourceIsNotNoEvents(t *testing.T) {
+	for _, c := range []struct {
+		input string
+		ashOn bool
+		want  bool
+	}{
+		{`{"types":["volcanic_ash"]}`, false, true},
+		{`{"categories":["ash"]}`, false, true},
+		{`{"types":["volcanic_ash"]}`, true, false},
+		{`{"types":["conflict"]}`, false, false},
+		{`{}`, false, false},
+	} {
+		res := run(t, newRegistry(t, &stubs{ashOn: c.ashOn}), nil, "search_events", c.input)
+		if res.IsError || strings.Contains(res.Content, `"notCovered":"Shield has no source switched on for volcanic_ash`) != c.want {
+			t.Errorf("%s with ash on=%v: %s", c.input, c.ashOn, res.Content)
+		}
+	}
+}
+
+func TestDataSourcesGiveTheirAge(t *testing.T) {
+	if res := run(t, newRegistry(t, &stubs{}), nil, "data_sources", `{}`); !strings.Contains(res.Content, `"lastSuccessAgo":"12h7m"`) {
+		t.Errorf("data_sources: %s", res.Content)
+	}
+}
+
+func TestHeatTotalsAreNotTheListsLength(t *testing.T) {
+	s := &stubs{fires: make([]domain.FireDetection, 1234)}
+	for i := range s.fires {
+		s.fires[i].ISO2 = "AO"
+	}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4]}`)
+	if !strings.Contains(res.Content, `"count":1234,"countByCountry":{"AO":1234}`) || strings.Contains(res.Content, "atLeast") || !strings.Contains(res.Content, `"truncated":true`) {
+		t.Errorf("%.200s", res.Content)
+	}
+	s.fires = make([]domain.FireDetection, countDetections+1)
+	if res = run(t, r, nil, "heat_detections", `{"bbox":[11,-19,25,-4]}`); !strings.Contains(res.Content, `"count":25000,"atLeast":true`) {
+		t.Errorf("%.200s", res.Content)
+	}
+}
+
+// NWS warnings carry the time they take effect, often tomorrow.
+func TestAWarningToComeIsNotTheNewest(t *testing.T) {
+	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }
+	s := &stubs{events: []domain.EventRecord{
+		{ID: "issued-long-ago", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-50 * time.Hour)}},
+		{ID: "issued-today", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-3 * time.Hour)}},
+		{ID: "issued-long-ago-began-today", Event: domain.Event{StartedAt: at(-2 * time.Hour), UpdatedAt: *at(-70 * time.Hour)}},
+		{ID: "quake", Event: domain.Event{StartedAt: at(-time.Minute), UpdatedAt: *at(0)}},
+	}}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "search_events", `{"sort":"newest","startedSince":"`+now.Add(-24*time.Hour).Format(time.RFC3339)+`"}`)
+	a, b, c := strings.Index(res.Content, `"quake"`), strings.Index(res.Content, `"issued-long-ago-began-today"`), strings.Index(res.Content, `"issued-today"`)
+	if a < 0 || b < a || c < b || strings.Contains(res.Content, `"issued-long-ago"`) {
+		t.Errorf("%s", res.Content)
+	}
+}
+
+func TestPickingFromACappedReadSaysSo(t *testing.T) {
+	s := &stubs{events: []domain.EventRecord{{ID: "a"}}, more: true}
+	r := newRegistry(t, s)
+	if res := run(t, r, nil, "search_events", `{"sort":"newest"}`); !strings.Contains(res.Content, `"partial":"Only the 1 most severe`) {
+		t.Errorf("%s", res.Content)
+	}
+	if res := run(t, r, nil, "search_events", `{}`); strings.Contains(res.Content, "partial") {
+		t.Errorf("a plain search is in the store's order: %s", res.Content)
+	}
+}
+
+func TestConflictEndIsNotOffered(t *testing.T) {
+	end := now.Add(-time.Hour)
+	rec := domain.EventRecord{ID: "x", Event: domain.Event{Type: domain.TypeConflict, EndedAt: &end}}
+	if e := fromRecord(&rec); e.EndedAt != nil {
+		t.Error("a conflict's endedAt is when its window ran out, not when the fighting ended")
+	}
+	rec.Type = "flood"
+	if e := fromRecord(&rec); e.EndedAt == nil {
+		t.Error("a flood lost its end")
 	}
 }
 

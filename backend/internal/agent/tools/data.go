@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"sort"
@@ -49,7 +50,8 @@ const (
 	defaultEvents   = 20
 	maxEvents       = 50
 	defaultChanges  = 30
-	maxDetections   = 200
+	maxDetections   = 200    // listed
+	countDetections = 25_000 // counted: what the map reads for one view
 	maxPlaces       = 100
 	maxAircraft     = 100
 	summaryChars    = 280
@@ -148,6 +150,11 @@ func fromRecord(r *domain.EventRecord) event {
 		Summary: clip(r.Summary, summaryChars), Source: r.SourceID, Position: pos,
 		DistanceKm: r.DistanceKm, StartedAt: r.StartedAt, UpdatedAt: r.UpdatedAt, EndedAt: r.EndedAt, URL: r.URL,
 	}
+	if r.Type == domain.TypeConflict {
+		// A conflict record ends when Shield stops showing it (its window
+		// ran out), not when the fighting did: never offer that date.
+		e.EndedAt = nil
+	}
 	for _, c := range r.Countries {
 		e.Countries = append(e.Countries, c.ISO2)
 	}
@@ -220,19 +227,21 @@ func (x *data) credits(ctx context.Context, ids ...string) []credit {
 // --- search_events ---
 
 type searchInput struct {
-	Types      []string  `json:"types"`
-	Categories []string  `json:"categories"`
-	Severities []string  `json:"severities"`
-	Kinds      []string  `json:"kinds"`
-	Statuses   []string  `json:"statuses"`
-	Sources    []string  `json:"sources"`
-	Country    *string   `json:"country"`
-	Near       []float64 `json:"near"`
-	RadiusKm   *float64  `json:"radiusKm"`
-	BBox       []float64 `json:"bbox"`
-	Since      *string   `json:"since"`
-	Until      *string   `json:"until"`
-	Limit      *int      `json:"limit"`
+	Types        []string  `json:"types"`
+	Categories   []string  `json:"categories"`
+	Severities   []string  `json:"severities"`
+	Kinds        []string  `json:"kinds"`
+	Statuses     []string  `json:"statuses"`
+	Sources      []string  `json:"sources"`
+	Country      *string   `json:"country"`
+	Near         []float64 `json:"near"`
+	RadiusKm     *float64  `json:"radiusKm"`
+	BBox         []float64 `json:"bbox"`
+	Since        *string   `json:"since"`
+	Until        *string   `json:"until"`
+	StartedSince *string   `json:"startedSince"`
+	Sort         *string   `json:"sort"`
+	Limit        *int      `json:"limit"`
 }
 
 func (x *data) searchEvents() Tool {
@@ -240,7 +249,11 @@ func (x *data) searchEvents() Tool {
 		Name: "search_events",
 		Description: "Find hazard events (earthquakes, storms, floods, warnings, forecasts, ...) by type, severity, kind, place and time. " +
 			"With no types or categories it returns every hazard type, but never armed conflicts or volcanic ash: those are opt-in and must be named in types or categories. " +
-			"Results are most severe first (or nearest first with near), active only unless statuses says otherwise. Each event has an id to cite and to open.",
+			"Results are most severe first (or nearest first with near), active only unless statuses says otherwise. Each event has an id to cite and to open. " +
+			"For events in the last N hours or days use startedSince, not since: since also matches older events that are still active. " +
+			"For the strongest earthquakes sort by magnitude; for the latest or recent events sort by newest. " +
+			"A warning or forecast that has not begun counts from its last update in startedSince and newest. " +
+			"A resolved conflict record is one Shield no longer shows: date it by startedAt, never as ended or resolved on a date.",
 		Kind: KindData,
 		Input: llm.Object(
 			llm.Field("types", llm.Optional(llm.Array("Event types.", llm.String("", allTypes()...)))),
@@ -253,8 +266,10 @@ func (x *data) searchEvents() Tool {
 			llm.Field("near", llm.Optional(llm.Array("A point [lon, lat]; events within radiusKm, nearest first.", llm.Number("")))),
 			llm.Field("radiusKm", llm.Optional(llm.Number("Radius for near, 1 to 1000 km; default 100."))),
 			llm.Field("bbox", llm.Optional(bboxSchema)),
-			llm.Field("since", llm.Optional(llm.String("RFC 3339; events going on at or after this time."))),
+			llm.Field("since", llm.Optional(llm.String("RFC 3339; events going on at or after this time, whenever they started."))),
 			llm.Field("until", llm.Optional(llm.String("RFC 3339; events that started before this time."))),
+			llm.Field("startedSince", llm.Optional(llm.String("RFC 3339; only events that started at or after this time."))),
+			llm.Field("sort", llm.Optional(llm.String("Default severity, or distance with near. magnitude is for earthquakes.", sortNewest, sortMagnitude))),
 			llm.Field("limit", llm.Optional(llm.Integer("1 to 50; default 20."))),
 		),
 		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
@@ -300,7 +315,28 @@ func (x *data) searchEvents() Tool {
 				}
 				limit = *in.Limit
 			}
+			var started *time.Time
+			if in.StartedSince != nil && strings.TrimSpace(*in.StartedSince) != "" {
+				at, err := time.Parse(time.RFC3339, strings.TrimSpace(*in.StartedSince))
+				if err != nil {
+					return nil, inputErr("startedSince must be an RFC 3339 time")
+				}
+				started = &at
+			}
+			order := ""
+			if in.Sort != nil {
+				order = *in.Sort
+			}
+			if order != "" && order != sortNewest && order != sortMagnitude {
+				return nil, inputErr("sort must be %s or %s", sortNewest, sortMagnitude)
+			}
+			// The store neither filters on the start alone nor sorts this
+			// way, so read as much as the API allows and do both here.
+			pick := started != nil || order != ""
 			v.Set("limit", strconv.Itoa(limit))
+			if pick {
+				v.Set("limit", strconv.Itoa(scanEvents))
+			}
 			q, err := events.ParseQuery(v)
 			if err != nil {
 				return nil, err
@@ -309,21 +345,37 @@ func (x *data) searchEvents() Tool {
 			if err != nil {
 				return nil, err
 			}
+			partial := ""
+			if pick {
+				if more {
+					partial = fmt.Sprintf("Only the %d most severe matches were looked through, so others may belong here: narrow the types, the place or the time, or say the list may be incomplete.", len(recs))
+					if in.Near != nil {
+						partial = strings.Replace(partial, "most severe", "nearest", 1)
+					}
+				}
+				recs = pickEvents(recs, started, order, x.d.Now())
+				if len(recs) > limit {
+					recs, more = recs[:limit], true
+				}
+			}
 			out := make([]event, 0, len(recs))
 			var srcIDs []string
 			for i := range recs {
 				out = append(out, fromRecord(&recs[i]))
 				srcIDs = append(srcIDs, recs[i].SourceID)
 			}
+			notCovered := x.notCovered(ctx, q.Types)
 			shown := 0
 			res := fit(out, func(items []event, cut bool) any {
 				shown = len(items)
 				return struct {
-					Events    []event  `json:"events"`
-					More      bool     `json:"more"`
-					Truncated bool     `json:"truncated,omitempty"`
-					Credits   []credit `json:"credits,omitempty"`
-				}{items, more || cut, cut, x.credits(ctx, srcIDs...)}
+					Events     []event  `json:"events"`
+					More       bool     `json:"more"`
+					Truncated  bool     `json:"truncated,omitempty"`
+					Partial    string   `json:"partial,omitempty"`
+					NotCovered string   `json:"notCovered,omitempty"`
+					Credits    []credit `json:"credits,omitempty"`
+				}{items, more || cut, cut, partial, notCovered, x.credits(ctx, srcIDs...)}
 			})
 			for i := range out[:shown] {
 				t.cite(out[i].citable())
@@ -331,6 +383,82 @@ func (x *data) searchEvents() Tool {
 			return res, nil
 		},
 	}
+}
+
+// onlySource are the types a single source feeds. With it off, finding no
+// events of the type says nothing about the world.
+var onlySource = map[domain.EventType]string{
+	domain.TypeVolcanicAsh: "vaac-washington",
+	domain.TypeConflict:    "ucdp",
+}
+
+// notCovered tells the model which of the searched types have no source
+// switched on, or is empty.
+func (x *data) notCovered(ctx context.Context, types []domain.EventType) string {
+	list, byID := x.sources(ctx)
+	if len(list) == 0 {
+		return ""
+	}
+	var off []string
+	for _, t := range types {
+		if id, ok := onlySource[t]; ok && !byID[id].Enabled {
+			off = append(off, string(t))
+		}
+	}
+	if len(off) == 0 {
+		return ""
+	}
+	return "Shield has no source switched on for " + strings.Join(off, ", ") +
+		". It cannot tell whether there is any: say that, and never answer no."
+}
+
+// search_events' orders besides the store's own.
+const (
+	sortNewest    = "newest"
+	sortMagnitude = "magnitude"
+	// scanEvents is the most the events parser reads at once.
+	scanEvents = 2000
+)
+
+// pickEvents keeps the events that started at or after started, when set,
+// and sorts them by order, when set; ties keep the store's order.
+func pickEvents(recs []domain.EventRecord, started *time.Time, order string, now time.Time) []domain.EventRecord {
+	out := make([]domain.EventRecord, 0, len(recs))
+	for i := range recs {
+		if started == nil || !startOf(&recs[i], now).Before(*started) {
+			out = append(out, recs[i])
+		}
+	}
+	switch order {
+	case sortNewest:
+		sort.SliceStable(out, func(i, j int) bool { return startOf(&out[i], now).After(startOf(&out[j], now)) })
+	case sortMagnitude:
+		sort.SliceStable(out, func(i, j int) bool { return magnitude(&out[i]) > magnitude(&out[j]) })
+	}
+	return out
+}
+
+// startOf is when the event began. One that is still to come counts from
+// its source's last update: tomorrow's storm warning is not newer than the
+// quake of a minute ago.
+func startOf(r *domain.EventRecord, now time.Time) time.Time {
+	at := r.ObservedAt
+	if r.StartedAt != nil {
+		at = *r.StartedAt
+	}
+	if at.After(now) && !r.UpdatedAt.IsZero() {
+		return r.UpdatedAt
+	}
+	return at
+}
+
+// magnitude is an earthquake's, as USGS and EMSC give it (docs/attrs.md);
+// anything without one sorts last.
+func magnitude(r *domain.EventRecord) float64 {
+	if m, ok := r.Attrs["mag"].(float64); ok {
+		return m
+	}
+	return math.Inf(-1)
 }
 
 func setList(v url.Values, key string, vals []string) {
@@ -520,7 +648,8 @@ func (x *data) countrySummary() Tool {
 	return Tool{
 		Name: "country_summary",
 		Description: "One country: counts by severity, whether official warnings cover it, its most severe active events " +
-			"and what changed in the last 24 hours.",
+			"and what changed in the last 24 hours. activeTotal and activeCounts are hazards only: armed conflicts and volcanic ash are not in them. " +
+			"With changesAtLeast true there may be more changes than changesLast24h: say \"at least\".",
 		Kind:  KindData,
 		Input: llm.Object(llm.Field("iso2", llm.String("ISO 3166-1 alpha-2 code."))),
 		Run: func(ctx context.Context, t *Turn, input json.RawMessage) (any, error) {
@@ -559,7 +688,9 @@ func (x *data) countrySummary() Tool {
 				Count    int    `json:"count"`
 			}
 			counts := make([]count, 0, len(s.Counts))
+			total := 0
 			for _, c := range s.Counts {
+				total += c.Count
 				counts = append(counts, count{string(c.Type), c.Severity, c.Count})
 			}
 			type coverage struct {
@@ -573,13 +704,15 @@ func (x *data) countrySummary() Tool {
 				return struct {
 					Country       string   `json:"country"`
 					Name          string   `json:"name"`
+					Total         int      `json:"activeTotal"`
 					Counts        []count  `json:"activeCounts"`
 					Coverage      coverage `json:"coverage"`
 					Events        []event  `json:"events"`
 					RecentChanges int      `json:"changesLast24h"`
+					ChangesMore   bool     `json:"changesAtLeast,omitempty"`
 					Truncated     bool     `json:"truncated,omitempty"`
 					Credits       []credit `json:"credits,omitempty"`
-				}{s.Country.ISO2, s.Country.Name, counts, cov, items, len(s.RecentChanges), cut, x.credits(ctx, srcIDs...)}
+				}{s.Country.ISO2, s.Country.Name, total, counts, cov, items, len(s.RecentChanges), len(s.RecentChanges) >= domain.MaxCountryChanges, cut, x.credits(ctx, srcIDs...)}
 			})
 			for i := range evs[:shown] {
 				t.cite(evs[i].citable())
@@ -678,7 +811,8 @@ func (x *data) heatDetections() Tool {
 		Name: "heat_detections",
 		Description: "Satellite heat detections (NASA FIRMS, VIIRS) in an area: hot spots seen from orbit. " +
 			"Always call them satellite heat detections, never fires: many are not fires. Default the last 24 hours, at most 48. " +
-			"Returns up to 200 of the newest, strongest first; more means there were others.",
+			"count and countByCountry cover every detection in the area and time: quote them, do not count the list, which holds only the strongest. " +
+			"With atLeast true there were even more than count: say \"at least\".",
 		Kind: KindData,
 		Input: llm.Object(
 			llm.Field("bbox", bboxSchema),
@@ -707,7 +841,7 @@ func (x *data) heatDetections() Tool {
 				hours = *in.Hours
 			}
 			q := domain.FireQuery{BBox: bb, Since: x.d.Now().Add(-time.Duration(hours) * time.Hour)}
-			pts, more, err := x.d.Fires.Points(ctx, q, maxDetections)
+			pts, more, err := x.d.Fires.Points(ctx, q, countDetections)
 			if err != nil {
 				return nil, err
 			}
@@ -721,18 +855,25 @@ func (x *data) heatDetections() Tool {
 			}
 			// The strongest first: fire radiative power, when known.
 			sort.SliceStable(pts, func(i, j int) bool { return frp(pts[i].FRP) > frp(pts[j].FRP) })
-			out := make([]detection, 0, len(pts))
+			out := make([]detection, 0, min(len(pts), maxDetections))
+			byCountry := map[string]int{}
 			for _, p := range pts {
-				out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
+				if p.ISO2 != "" {
+					byCountry[p.ISO2]++
+				}
+				if len(out) < maxDetections {
+					out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
+				}
 			}
 			return fit(out, func(items []detection, cut bool) any {
 				return struct {
-					Count      int         `json:"count"`
-					More       bool        `json:"more"`
-					Detections []detection `json:"detections"`
-					Truncated  bool        `json:"truncated,omitempty"`
-					Credits    []credit    `json:"credits,omitempty"`
-				}{len(pts), more, items, cut, x.credits(ctx, "firms")}
+					Count      int            `json:"count"`
+					ByCountry  map[string]int `json:"countByCountry,omitempty"`
+					AtLeast    bool           `json:"atLeast,omitempty"`
+					Detections []detection    `json:"detections"`
+					Truncated  bool           `json:"truncated,omitempty"`
+					Credits    []credit       `json:"credits,omitempty"`
+				}{len(pts), byCountry, more, items, cut || len(items) < len(pts), x.credits(ctx, "firms")}
 			}), nil
 		},
 	}
@@ -759,7 +900,8 @@ func (x *data) aircraftInView() Tool {
 	return Tool{
 		Name: "aircraft_in_view",
 		Description: "Live aircraft positions (ADS-B, adsb.lol) in a small area, for questions about flights near a place or hazard. " +
-			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history.",
+			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history. " +
+			"Give callsigns as they are: do not name an airline or nationality from one.",
 		Kind:  KindData,
 		Input: llm.Object(llm.Field("bbox", bboxSchema)),
 		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
@@ -959,6 +1101,7 @@ func (x *data) dataSources() Tool {
 				Official    bool       `json:"officialWarnings,omitempty"`
 				Cadence     string     `json:"cadence,omitempty"`
 				LastSuccess *time.Time `json:"lastSuccessAt,omitempty"`
+				LastAgo     string     `json:"lastSuccessAgo,omitempty"`
 				Failing     bool       `json:"failing,omitempty"`
 				License     string     `json:"license,omitempty"`
 				Attribution string     `json:"attribution,omitempty"`
@@ -970,7 +1113,11 @@ func (x *data) dataSources() Tool {
 					continue
 				}
 				failing := s.LastErrorAt != nil && (s.LastSuccessAt == nil || s.LastErrorAt.After(*s.LastSuccessAt))
-				out = append(out, src{s.ID, s.Name, s.Coverage, s.OfficialWarnings, s.Cadence, s.LastSuccessAt, failing, s.License, s.Attribution})
+				ago := ""
+				if s.LastSuccessAt != nil {
+					ago = strings.TrimSuffix(x.d.Now().Sub(*s.LastSuccessAt).Truncate(time.Minute).String(), "0s")
+				}
+				out = append(out, src{s.ID, s.Name, s.Coverage, s.OfficialWarnings, s.Cadence, s.LastSuccessAt, ago, failing, s.License, s.Attribution})
 			}
 			return fit(out, func(items []src, cut bool) any {
 				return struct {

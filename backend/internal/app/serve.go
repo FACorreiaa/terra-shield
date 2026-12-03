@@ -38,7 +38,11 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 		return fmt.Errorf("register flights source: %w", err)
 	}
 
-	ask, askLimits, err := c.newAgent(flights, nil, nil, logger)
+	providers, prices, err := agentProviders(logger)
+	if err != nil {
+		return err
+	}
+	ask, askLimits, err := c.newAgent(flights, providers, prices, logger)
 	if err != nil {
 		return err
 	}

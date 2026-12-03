@@ -42,7 +42,7 @@ const (
 )
 
 var (
-	clockPattern = regexp.MustCompile(`\b([01]?\d|2[0-3]):([0-5]\d)\b`)
+	clockPattern = regexp.MustCompile(`(?:\b|T)([01]?\d|2[0-3]):([0-5]\d)\b`) // also 2026-12-02T21:59:00Z
 	quakePattern = regexp.MustCompile(`^M (-?\d+(?:\.\d+)?) - (?:\d+ km [NSEW]{1,3} of )?(.+)$`)
 )
 
