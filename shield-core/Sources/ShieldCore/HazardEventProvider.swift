@@ -9,7 +9,7 @@ public struct EventQuery: Sendable, Hashable {
     public var window: TimeInterval?
     public var country: String?
 
-    /// The default view (DESIGN.md §10.6): every type, minor and up, detections off, last 24 h.
+    /// The default view (DESIGN.md §10.6): every type, minor and up, detections off, active only.
     public init(
         types: Set<HazardType> = Set(HazardType.hazards),
         minimumSeverity: Severity = .minor,

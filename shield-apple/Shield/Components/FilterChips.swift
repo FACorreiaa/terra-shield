@@ -85,6 +85,7 @@ private extension View {
             q.minimumSeverity = .severe
             q.kinds = [.warning]
             q.window = 7 * 86400
+            q.includeResolved = true
             return q
         }(), openFilters: {}, remove: { _ in })
     }

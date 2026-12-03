@@ -43,6 +43,7 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         q.window = 3600
         #expect(!q.windowApplies)
         #expect(q.activeFilters.isEmpty && q.isDefault)
+        #expect(q.canReset && !EventQuery(country: "PT").canReset) // the sheet's Reset still clears it
         q.includeResolved = true
         #expect(q.windowApplies)
         #expect(q.activeFilters == [.window, .status])
