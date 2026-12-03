@@ -14,6 +14,7 @@ type Shortcut =
         | "detections"
         | "conflicts"
         | "flights"
+        | "replay"
         | "next"
         | "previous"
         | "clear"
@@ -49,6 +50,7 @@ const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "h", does: "Show or hide satellite heat detections" },
   { keys: "a", does: "Show or hide live flights" },
   { keys: "c", does: "Show or hide armed conflicts" },
+  { keys: "t", does: "Start replay, or go back to live" },
   { keys: "r", does: "Refresh now" },
   { keys: ",", does: "Settings" },
   { keys: "?", does: "These shortcuts" },
@@ -62,6 +64,7 @@ const SINGLE = new Map<string, Shortcut>([
   ["h", { action: "detections" }],
   ["a", { action: "flights" }],
   ["c", { action: "conflicts" }],
+  ["t", { action: "replay" }],
   ["ArrowDown", { action: "next" }],
   ["ArrowUp", { action: "previous" }],
   ["Escape", { action: "clear" }],
@@ -70,7 +73,7 @@ const SINGLE = new Map<string, Shortcut>([
   [",", { action: "settings" }],
 ]);
 const SECTION_KEYS = new Set(["1", "2", "3", "4", "5"]);
-const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "flights"]);
+const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "flights", "replay"]);
 /**
  * Typing here, or keys these already use: radios move with arrows, and a dialog closes on Escape
  * without also clearing the selection behind it.

@@ -9,6 +9,8 @@ import { DetailHeader } from "./DetailHeader.tsx";
 import { DetailRecord } from "./DetailRecord.tsx";
 import type { DetailState } from "./detailState.ts";
 import { EventMapBlock } from "./EventMapSnippet.tsx";
+import type { ReplayedEvent } from "./ReplayNote.tsx";
+import { ReplayNote } from "./ReplayNote.tsx";
 
 interface EventDetailViewProps {
   event: HazardEvent;
@@ -18,6 +20,8 @@ interface EventDetailViewProps {
   /** The event's source has missed three polls. */
   stale: boolean;
   shape: EventShape | undefined;
+  /** While the map replays a past minute (ADR 39): the event then. */
+  replayed: ReplayedEvent | undefined;
   now: Date;
   onClose: () => void;
   onShowOnMap: () => void;
@@ -29,12 +33,13 @@ interface EventDetailViewProps {
  * and what changed. The inspector shows it on a wide screen, the sheet from half height on a phone.
  */
 function EventDetailView(props: EventDetailViewProps): ReactElement {
-  const { event, state, source, stale, shape, now, onClose, onShowOnMap } = props;
+  const { event, state, source, stale, shape, replayed, now, onClose, onShowOnMap } = props;
   const gone = state.kind === "gone";
   const resolved = event.status === "resolved";
   return (
     <article aria-label={event.title} className="flex flex-col gap-5 p-4">
       <DetailHeader event={event} stale={stale} gone={gone} onClose={onClose} />
+      {replayed === undefined ? undefined : <ReplayNote replayed={replayed} />}
       {gone ? <GoneBanner sourceName={source?.name} /> : undefined}
       {!gone && stale && !resolved ? (
         <StaleBanner lastUpdate={new Date(source?.lastSuccessAt ?? event.fetchedAt)} now={now} />

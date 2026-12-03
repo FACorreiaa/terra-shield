@@ -257,6 +257,33 @@ private final class CountryProvider: HazardEventProvider, @unchecked Sendable {
         await o.refresh(ifOlderThan: 60)
         #expect(o.summary?.country.name == "two")
     }
+
+    /// An unchanged summary comes back as a 304 with the time it was first made: it was still
+    /// checked just now, so it is neither old nor due again.
+    @Test func anUnchangedSummaryCountsAsCheckedWhenItLoads() async {
+        let made = now.addingTimeInterval(-2 * 86_400)
+        let p = CountryProvider([(.zero, .success(summary("one", generatedAt: made))),
+                                 (.zero, .success(summary("two", generatedAt: made))),
+                                 (.zero, .failure(URLError(.notConnectedToInternet)))])
+        let clock = Clock(now)
+        let o = CountryOverview(iso2: "PT", provider: p, now: { clock.now })!
+        #expect(o.checkedAt == nil)
+        await o.load()
+        #expect(o.checkedAt == now)
+        clock.now = now.addingTimeInterval(30)
+        await o.refresh(ifOlderThan: 60)
+        #expect(o.summary?.country.name == "one")
+        let later = now.addingTimeInterval(90)
+        clock.now = later
+        await o.refresh(ifOlderThan: 60)
+        #expect(o.summary?.country.name == "two")
+        #expect(o.checkedAt == later)
+        // A failed load confirms nothing: the age stays that of the last answer.
+        clock.now = now.addingTimeInterval(300)
+        await o.load()
+        #expect(o.phase == .failed(.offline))
+        #expect(o.checkedAt == later)
+    }
 }
 
 private final class Clock: @unchecked Sendable {

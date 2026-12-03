@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useCallback } from "react";
 
@@ -10,18 +9,17 @@ import { SelectedAircraft } from "@/features/flights/SelectedAircraft.tsx";
 
 import { useLiveMap } from "./liveMapContext.ts";
 import { useFocusOnOpen, useTopOnReplace } from "./useDetailFocus.ts";
+import { useDetailRetry, useReplayedSelection } from "./useDetailParts.ts";
 import { useShowOnMap } from "./useShowOnMap.ts";
 
 function SelectedEvent(): ReactElement | undefined {
-  const { selectedId, selected, detail, selectedShape, sources, staleSources, select, now } = useLiveMap();
+  const { selected, detail, selectedShape, sources, staleSources, select, now } = useLiveMap();
   const close = useCallback(() => {
     select(undefined);
   }, [select]);
-  const client = useQueryClient();
-  const retry = useCallback(() => {
-    void client.refetchQueries({ queryKey: ["event", selectedId] });
-  }, [client, selectedId]);
+  const retry = useDetailRetry();
   const showOnMap = useShowOnMap();
+  const replayed = useReplayedSelection();
   if (detail === undefined) {
     return undefined;
   }
@@ -37,6 +35,7 @@ function SelectedEvent(): ReactElement | undefined {
       // A conflict is a monthly estimate, never stale (EventRow.swift).
       stale={selected.type !== CONFLICT && staleSources.has(selected.source)}
       shape={selectedShape}
+      replayed={replayed}
       now={now}
       onClose={close}
       onShowOnMap={showOnMap}

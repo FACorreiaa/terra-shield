@@ -64,8 +64,8 @@ struct MapScreen: View {
                         ?? country.country?.mapBox(for: []) else { return }
                 focus = MapFocus(region: MKCoordinateRegion(box))
             }
-            // The map refreshed (poll or stream): an overview older than a minute follows it.
-            .onChange(of: model.snapshot?.generatedAt) {
+            // The map refreshed, changed or not: an overview older than a minute follows it.
+            .onChange(of: model.lastSuccess) {
                 Task { await country?.refresh(ifOlderThan: 60) }
             }
             // The list arrives late or failed: try again when someone starts typing.

@@ -105,6 +105,24 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(selected.frame.width, Self.minimumTarget)
     }
 
+    /// Beside the Filters button there is only map: a touch there reaches it. The chips' scroll view
+    /// used to cover that strip, so a marker in it couldn't be tapped.
+    func testTheMapTakesTouchesBesideTheFiltersButton() throws {
+        let app = launch(["SHIELD_REGION": "50,10,30,40"])
+        let clusters = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cluster,'"))
+        XCTAssertTrue(clusters.firstMatch.waitForExistence(timeout: 30))
+        sleep(2) // the rest of the answer's markers
+        func places() -> [CGRect] { clusters.allElementsBoundByIndex.map(\.frame.integral) }
+        let before = places()
+        XCTAssertEqual(places(), before, "the map is still moving")
+        let filters = app.buttons["Filters"].frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let from = CGVector(dx: filters.maxX + 40, dy: filters.midY)
+        origin.withOffset(from).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: from.dx, dy: from.dy + 200)))
+        sleep(2)
+        XCTAssertNotEqual(places(), before, "a drag from beside the Filters button didn't move the map")
+    }
+
     func testAircraftAreButtonsThatSelect() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SHIELD_UITEST_FLIGHTS"] == "1",
                           "Flights only on the replay: set TEST_RUNNER_SHIELD_UITEST_FLIGHTS=1 (see the class comment).")

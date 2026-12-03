@@ -76,12 +76,14 @@ struct CountryView: View {
                 switch overview.phase {
                 case .loading where overview.summary == nil:
                     Text("Loading…")
-                case .failed(let failure) where overview.summary != nil:
-                    Text("\(failure.message) Showing data from \(Freshness.relative(overview.summary!.generatedAt, now: context.date)).")
-                        .foregroundStyle(Color.warning)
+                case .failed(let failure):
+                    if let checkedAt = overview.checkedAt {
+                        Text("\(failure.message) Showing data from \(Freshness.relative(checkedAt, now: context.date)).")
+                            .foregroundStyle(Color.warning)
+                    }
                 default:
-                    if let summary = overview.summary {
-                        Text("Updated \(Freshness.relative(summary.generatedAt, now: context.date))")
+                    if let checkedAt = overview.checkedAt {
+                        Text("Updated \(Freshness.relative(checkedAt, now: context.date))")
                     }
                 }
             }

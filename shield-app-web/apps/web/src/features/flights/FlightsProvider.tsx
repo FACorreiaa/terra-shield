@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { View } from "@/domain/viewport.ts";
+import { useReplay } from "@/features/replay/replayContext.ts";
 
 import type { FlightsLayer } from "./flightsContext.ts";
 import { FlightsContext } from "./flightsContext.ts";
@@ -33,10 +34,13 @@ function useLastSeen(list: readonly Aircraft[] | undefined, hex: string | undefi
  * feed. Turning the layer off or zooming out past what the server serves drops the selected aircraft.
  */
 function FlightsProvider({ view, aircraftHex, selectAircraft, children }: FlightsProviderProps): ReactElement {
-  const [shown, setShown] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  // Replaying, the layer hides; it comes back with the live map.
+  const replaying = useReplay().at !== undefined;
+  const shown = wanted && !replaying;
   const flights = useFlights(view, shown);
   const toggle = useCallback(() => {
-    setShown((was) => !was);
+    setWanted((was) => !was);
   }, []);
   const selected = useLastSeen(flights.list?.aircraft, aircraftHex);
   const gone = !shown || flights.needsZoom;

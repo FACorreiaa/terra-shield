@@ -1,63 +1,20 @@
-import { Crosshair, Plane, Thermometer } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ReactElement } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { use, useCallback, useState } from "react";
 
-import { toggleShowsConflicts, toggleShowsDetections, useSavedFilters } from "@/features/filters/filterPrefs.ts";
-import { useFlightsLayer } from "@/features/flights/flightsContext.ts";
+import { SourceLookupContext } from "@/features/events/sourceLookup.ts";
 
 import type { HazardMapProps } from "./HazardMap.tsx";
 import { HazardMap } from "./HazardMap.tsx";
-import type { LayerSwitch } from "./LayerToggle.tsx";
 import { MapControls } from "./MapControls.tsx";
 import { setProjection, useMapPrefs } from "./mapPrefs.ts";
 import { useOverlayLayers } from "./overlayLayers.tsx";
+import { useSwitches } from "./useSwitches.ts";
 
-interface LiveMapProps extends Omit<HazardMapProps, "projection" | "layers"> {
+interface LiveMapProps extends Omit<HazardMapProps, "layers" | "projection" | "staleSources"> {
   /** The selected aircraft (live flights), and selecting one by pointer. */
   aircraftHex: string | undefined;
   onSelectAircraft: (hex: string) => void;
-}
-
-const ACCENT_PRESSED = "bg-accent/14 text-accent hover:bg-accent/20";
-const DETECTION_PRESSED = "bg-kind-detection/14 text-kind-detection hover:bg-kind-detection/20";
-
-/** The layers' switches, top to bottom as in the apps' control stack: flights, conflicts, heat. */
-function useLayerSwitches(): readonly LayerSwitch[] {
-  const { showsDetections, showsConflicts } = useSavedFilters();
-  const { shown: showsFlights, toggle: toggleFlights } = useFlightsLayer();
-  return useMemo(
-    () => [
-      // Live flights (ADR 28): off at every load, never saved.
-      {
-        id: "flights",
-        label: "Live flights",
-        icon: Plane,
-        pressed: showsFlights,
-        pressedClass: ACCENT_PRESSED,
-        onToggle: toggleFlights,
-      },
-      // Armed conflicts (ADR 27): a layer beside hazards, off by default.
-      {
-        id: "conflicts",
-        label: "Armed conflicts",
-        icon: Crosshair,
-        pressed: showsConflicts,
-        pressedClass: ACCENT_PRESSED,
-        onToggle: toggleShowsConflicts,
-      },
-      // Off by default (DESIGN.md §5). The word is "heat detections", never "fires".
-      {
-        id: "detections",
-        label: "Satellite heat detections",
-        icon: Thermometer,
-        pressed: showsDetections,
-        pressedClass: DETECTION_PRESSED,
-        onToggle: toggleShowsDetections,
-      },
-    ],
-    [showsFlights, toggleFlights, showsConflicts, showsDetections],
-  );
 }
 
 /**
@@ -74,8 +31,9 @@ function LiveMap(props: LiveMapProps): ReactElement {
     },
     [onMap],
   );
+  const { stale } = use(SourceLookupContext);
   const { projection } = useMapPrefs();
-  const layers = useLayerSwitches();
+  const layers = useSwitches();
   const overlays = useOverlayLayers(aircraftHex, onSelectAircraft);
   return (
     <>
@@ -83,7 +41,7 @@ function LiveMap(props: LiveMapProps): ReactElement {
         events={shown.events}
         clusters={shown.clusters}
         conflictClusters={shown.conflictClusters}
-        staleSources={shown.staleSources}
+        staleSources={stale}
         selectedId={shown.selectedId}
         selectedShape={shown.selectedShape}
         projection={projection}

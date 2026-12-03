@@ -1,0 +1,131 @@
+/**
+ * Replay (ADR 39): the map as it was at a past minute. A range is a fixed grid of frames in UTC, so
+ * everyone scrubbing over the same days asks for the same minutes and the server's cache answers.
+ */
+import type { paths } from "@shield/api-client";
+
+import type { EventQuery } from "./filters.ts";
+import { DEFAULT_QUERY, toApiQuery } from "./filters.ts";
+import { utcClock, utcDay } from "./freshness.ts";
+import type { LiveStatus } from "./liveStatus.ts";
+
+type ReplayQuery = Omit<NonNullable<paths["/v1/replay"]["get"]["parameters"]["query"]>, "at">;
+
+interface ReplayRange {
+  id: "day" | "week" | "quarter";
+  /** "24 h", "7 d", "90 d". */
+  label: string;
+  stepMs: number;
+  /** One step in words, for the buttons: "10 minutes". */
+  step: string;
+  /** Steps from the oldest frame to the newest. */
+  steps: number;
+}
+
+const MINUTE_MS = 60_000;
+const TEN_MINUTES_MS = 600_000;
+const HOUR_MS = 3_600_000;
+const SIX_HOURS_MS = 21_600_000;
+
+const DAY: ReplayRange = { id: "day", label: "24 h", stepMs: TEN_MINUTES_MS, step: "10 minutes", steps: 144 };
+const WEEK: ReplayRange = { id: "week", label: "7 d", stepMs: HOUR_MS, step: "1 hour", steps: 168 };
+/** Two steps short of 90 days: the server refuses older, and the edge moves while the bar is open. */
+const QUARTER: ReplayRange = { id: "quarter", label: "90 d", stepMs: SIX_HOURS_MS, step: "6 hours", steps: 358 };
+const REPLAY_RANGES: readonly ReplayRange[] = [DAY, WEEK, QUARTER];
+
+/** Where the bar stands: `position` counts steps from the range's oldest frame, 0, to its newest. */
+interface ReplayPosition {
+  range: ReplayRange;
+  /** The newest frame, ms since the epoch: fixed while the bar is open, so positions hold still. */
+  newest: number;
+  position: number;
+}
+
+function newestFrame(range: ReplayRange, now: Date): number {
+  return Math.floor(now.getTime() / range.stepMs) * range.stepMs;
+}
+
+/** `position`, kept within the range. */
+function clamped(range: ReplayRange, position: number): number {
+  return Math.min(range.steps, Math.max(0, position));
+}
+
+/** Opens on the last 7 days, at the newest frame. */
+function startReplay(now: Date): ReplayPosition {
+  return { range: WEEK, newest: newestFrame(WEEK, now), position: WEEK.steps };
+}
+
+/** The minute `position` stands for. */
+function frameAt({ range, newest, position }: ReplayPosition): Date {
+  return new Date(newest - (range.steps - position) * range.stepMs);
+}
+
+/** Another range, at the frame nearest the one shown, or its oldest when that is further back. */
+function withRange(from: ReplayPosition, range: ReplayRange, now: Date): ReplayPosition {
+  const newest = newestFrame(range, now);
+  const back = Math.round((newest - frameAt(from).getTime()) / range.stepMs);
+  return { range, newest, position: clamped(range, range.steps - back) };
+}
+
+/** "1 Dec, 14:00 UTC". */
+function replayTime(at: Date): string {
+  return `${utcDay(at)}, ${utcClock(at)}`;
+}
+
+/**
+ * The filters as `/v1/replay` takes them. Every event it lists was active then, so the resolved
+ * switch and its window mean nothing here: the server refuses the one and ignores the other.
+ */
+function toReplayQuery(query: EventQuery): ReplayQuery {
+  const { status: _active, since: _window, ...filters } = toApiQuery(query);
+  return filters;
+}
+
+/** The filters that count in replay: those, without the resolved switch and its window. */
+function inReplay(query: EventQuery): EventQuery {
+  const { includeResolved, windowSeconds } = DEFAULT_QUERY;
+  return { ...query, includeResolved, windowSeconds };
+}
+
+/** The server's clock, to the minute, from its `Date` header: for a browser whose clock runs ahead. */
+function serverMinute(header: string | null): Date | undefined {
+  const at = header === null ? Number.NaN : Date.parse(header);
+  return Number.isNaN(at) ? undefined : new Date(Math.floor(at / MINUTE_MS) * MINUTE_MS);
+}
+
+interface ReplayLoad {
+  /** The minute the map shows, from the answer itself; undefined before the first one. */
+  asOf: string | undefined;
+  loading: boolean;
+  offline: boolean;
+}
+
+function replayWords({ asOf, loading, offline }: ReplayLoad): string {
+  const time = asOf === undefined ? undefined : replayTime(new Date(asOf));
+  if (offline) {
+    return time === undefined ? "Offline" : `Offline · ${time}`;
+  }
+  if (time !== undefined) {
+    return `Replay · ${time}`;
+  }
+  return loading ? "Loading replay…" : "Replay · no data yet";
+}
+
+/** The status capsule while replaying: always in `warning`, never live, dated by what the map shows. */
+function replayStatus(load: ReplayLoad): LiveStatus {
+  return { text: replayWords(load), dot: "warning", warns: true, retry: load.offline, live: false };
+}
+
+export type { ReplayPosition, ReplayQuery, ReplayRange };
+export {
+  clamped,
+  frameAt,
+  inReplay,
+  REPLAY_RANGES,
+  replayStatus,
+  replayTime,
+  serverMinute,
+  startReplay,
+  toReplayQuery,
+  withRange,
+};

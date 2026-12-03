@@ -38,7 +38,7 @@ enum EventArea {
         }
     }
 
-    /// An NHC storm's forecast track (ADR 32) as one line through its forecast points, or nil
+    /// An NHC or JMA storm's forecast track (ADR 32, 37) as one line through its forecast points, or nil
     /// when the event has none (any other source) or a single point. From the event's attrs, so
     /// it draws before the detail and its cone load. Unwrapped like the cone across ±180°.
     static func track(for event: HazardEvent) -> CycloneTrack? {
@@ -103,7 +103,7 @@ enum EventArea {
     }
 }
 
-/// An NHC storm's forecast track (`EventArea.track(for:)`); its own type so the map tells it
+/// A storm's forecast track (`EventArea.track(for:)`); its own type so the map tells it
 /// from the cone.
 final class CycloneTrack: MKPolyline {
     /// The line's bounds with room for the dots at its ends: MapKit draws only the tiles that

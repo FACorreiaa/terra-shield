@@ -21,6 +21,8 @@ interface ShortcutTargets {
   help: RefObject<HTMLDialogElement | null>;
   /** The live flights layer: `a` turns it on or off. Refresh leaves it to its minute (Flights.swift). */
   flights: { toggle: () => void };
+  /** `t` starts replay, or ends it. */
+  replay: { at: Date | undefined; toggle: () => void };
 }
 
 interface Context extends ShortcutTargets {
@@ -56,6 +58,15 @@ function step({ live, search, onMap }: Context, direction: 1 | -1): boolean {
   }
   live.select(next.id);
   revealSelected(next.id);
+  return true;
+}
+
+/** Turns a layer on or off; in replay the layers are away, and their choices stay as they are. */
+function toggleLayer({ replay }: Context, toggle: () => void): boolean {
+  if (replay.at !== undefined) {
+    return false;
+  }
+  toggle();
   return true;
 }
 
@@ -103,16 +114,11 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
     }
     return map !== undefined;
   },
-  detections: ({ live }) => {
-    live.detections.toggle();
-    return true;
-  },
-  conflicts: ({ live }) => {
-    live.conflicts.toggle();
-    return true;
-  },
-  flights: ({ flights }) => {
-    flights.toggle();
+  detections: (context) => toggleLayer(context, context.live.detections.toggle),
+  conflicts: (context) => toggleLayer(context, context.live.conflicts.toggle),
+  flights: (context) => toggleLayer(context, context.flights.toggle),
+  replay: ({ replay }) => {
+    replay.toggle();
     return true;
   },
   refresh: ({ live }) => {

@@ -318,7 +318,7 @@ struct HazardMapView {
             detectionOverlay = overlay
         }
 
-        /// Shows the selected event's footprint under everything else, and an NHC storm's forecast
+        /// Shows the selected event's footprint under everything else, and a storm's forecast
         /// track over its cone; replaces them when the selection or the event changes. The track
         /// comes from the event, so it shows before the detail (and the cone) loads.
         func apply(area geometry: EventGeometry?, of event: HazardEvent?) {
