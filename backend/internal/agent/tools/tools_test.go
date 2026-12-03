@@ -498,11 +498,13 @@ func TestAWarningToComeIsNotTheNewest(t *testing.T) {
 	s := &stubs{events: []domain.EventRecord{
 		{ID: "issued-long-ago", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-50 * time.Hour)}},
 		{ID: "issued-today", Event: domain.Event{StartedAt: at(20 * time.Hour), UpdatedAt: *at(-3 * time.Hour)}},
+		{ID: "issued-long-ago-began-today", Event: domain.Event{StartedAt: at(-2 * time.Hour), UpdatedAt: *at(-70 * time.Hour)}},
 		{ID: "quake", Event: domain.Event{StartedAt: at(-time.Minute), UpdatedAt: *at(0)}},
 	}}
 	r := newRegistry(t, s)
 	res := run(t, r, nil, "search_events", `{"sort":"newest","startedSince":"`+now.Add(-24*time.Hour).Format(time.RFC3339)+`"}`)
-	if a, b := strings.Index(res.Content, `"quake"`), strings.Index(res.Content, `"issued-today"`); a < 0 || b < a || strings.Contains(res.Content, "issued-long-ago") {
+	a, b, c := strings.Index(res.Content, `"quake"`), strings.Index(res.Content, `"issued-long-ago-began-today"`), strings.Index(res.Content, `"issued-today"`)
+	if a < 0 || b < a || c < b || strings.Contains(res.Content, `"issued-long-ago"`) {
 		t.Errorf("%s", res.Content)
 	}
 }

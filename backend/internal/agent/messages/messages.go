@@ -9,8 +9,9 @@
 //     a 400 or 422 about the request itself; a 400 about a usage limit or
 //     credit balance is out of credits.
 //
-// The transcript is append-only and replayed byte for byte: thinking
-// blocks are only valid unchanged, in the conversation that made them.
+// The transcript is append-only and replayed byte for byte, as it was
+// first added (without blank text, which the API refuses): thinking blocks
+// are only valid unchanged, in the conversation that made them.
 package messages
 
 import (

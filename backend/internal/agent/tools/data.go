@@ -353,7 +353,7 @@ func (x *data) searchEvents() Tool {
 						partial = strings.Replace(partial, "most severe", "nearest", 1)
 					}
 				}
-				recs = pickEvents(recs, started, order)
+				recs = pickEvents(recs, started, order, x.d.Now())
 				if len(recs) > limit {
 					recs, more = recs[:limit], true
 				}
@@ -422,16 +422,16 @@ const (
 
 // pickEvents keeps the events that started at or after started, when set,
 // and sorts them by order, when set; ties keep the store's order.
-func pickEvents(recs []domain.EventRecord, started *time.Time, order string) []domain.EventRecord {
+func pickEvents(recs []domain.EventRecord, started *time.Time, order string, now time.Time) []domain.EventRecord {
 	out := make([]domain.EventRecord, 0, len(recs))
 	for i := range recs {
-		if started == nil || !startOf(&recs[i]).Before(*started) {
+		if started == nil || !startOf(&recs[i], now).Before(*started) {
 			out = append(out, recs[i])
 		}
 	}
 	switch order {
 	case sortNewest:
-		sort.SliceStable(out, func(i, j int) bool { return startOf(&out[i]).After(startOf(&out[j])) })
+		sort.SliceStable(out, func(i, j int) bool { return startOf(&out[i], now).After(startOf(&out[j], now)) })
 	case sortMagnitude:
 		sort.SliceStable(out, func(i, j int) bool { return magnitude(&out[i]) > magnitude(&out[j]) })
 	}
@@ -441,12 +441,12 @@ func pickEvents(recs []domain.EventRecord, started *time.Time, order string) []d
 // startOf is when the event began. One that is still to come counts from
 // its source's last update: tomorrow's storm warning is not newer than the
 // quake of a minute ago.
-func startOf(r *domain.EventRecord) time.Time {
+func startOf(r *domain.EventRecord, now time.Time) time.Time {
 	at := r.ObservedAt
 	if r.StartedAt != nil {
 		at = *r.StartedAt
 	}
-	if !r.UpdatedAt.IsZero() && at.After(r.UpdatedAt) {
+	if at.After(now) && !r.UpdatedAt.IsZero() {
 		return r.UpdatedAt
 	}
 	return at
