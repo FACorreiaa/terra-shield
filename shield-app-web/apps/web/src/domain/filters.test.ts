@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { EventQuery } from "./filters.ts";
 import {
   activeFilters,
+  canReset,
   CONFLICTS_QUERY,
   DEFAULT_QUERY,
   filterLabel,
@@ -45,6 +46,8 @@ describe(activeFilters, () => {
   it("counts the window only with resolved events included, and keeps it for then (ADR 36)", () => {
     const hour = query({ windowSeconds: 3600 });
     expect(isDefault(hour)).toBe(true);
+    expect(canReset(hour)).toBe(true);
+    expect(canReset(query({ country: "PT" }))).toBe(false);
     const resolved = { ...hour, includeResolved: true };
     expect(activeFilters(resolved)).toStrictEqual(["window", "status"]);
     expect(removing(resolved, "status").windowSeconds).toBe(3600);

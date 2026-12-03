@@ -47,7 +47,7 @@ type QuickFilter = "highSeverity" | "warnings";
 
 const ACTIVE_FILTERS: readonly ActiveFilter[] = ["types", "severity", "kinds", "window", "status"];
 
-/** Every hazard type, minor and up, observed + warnings + forecasts, last 24 h, active only. */
+/** Every hazard type, minor and up, observed + warnings + forecasts, active only. */
 const DEFAULT_QUERY: EventQuery = {
   types: new Set(HAZARD_TYPES),
   minimumSeverity: "minor",
@@ -128,6 +128,11 @@ function activeFilters(query: EventQuery): ActiveFilter[] {
 /** No filter set. The country is a place, not a filter, and doesn't count. */
 function isDefault(query: EventQuery): boolean {
   return activeFilters(query).length === 0;
+}
+
+/** Whether "Reset" has anything to put back: a chip, or a window kept while it is greyed out. */
+function canReset(query: EventQuery): boolean {
+  return !isDefault(query) || query.windowSeconds !== DEFAULT_QUERY.windowSeconds;
 }
 
 /** This query with one dimension back at its default (the chip's ×). */
@@ -225,6 +230,7 @@ export type { ActiveFilter, EventQuery, ListEventsQuery, QuickFilter };
 export {
   ACTIVE_FILTERS,
   activeFilters,
+  canReset,
   CONFLICTS_QUERY,
   DEFAULT_QUERY,
   EVENT_KINDS,

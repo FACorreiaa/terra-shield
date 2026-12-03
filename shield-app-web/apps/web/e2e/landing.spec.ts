@@ -109,7 +109,7 @@ async function serve(
 }
 
 const strip = (page: Page): ReturnType<Page["getByRole"]> =>
-  page.getByRole("region", { name: "Worldwide · past 24 h" });
+  page.getByRole("region", { name: "Worldwide · active now" });
 
 test.describe("landing on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });

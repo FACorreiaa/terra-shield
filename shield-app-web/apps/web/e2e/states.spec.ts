@@ -81,6 +81,13 @@ test.describe("monitor states", () => {
     await expect(week).toBeEnabled();
     await sheet.getByText("7 d", { exact: true }).click();
     await expect(week).toBeChecked();
+
+    // Kept while greyed out, and Reset still clears it.
+    await sheet.getByLabel("Include resolved").click();
+    await expect(week).toBeDisabled();
+    await sheet.getByRole("button", { name: "Reset" }).click();
+    await expect(sheet.getByRole("radio", { name: "24 h" })).toBeChecked();
+    await expect(sheet.getByRole("button", { name: "Reset" })).toBeHidden();
     expect(await seriousViolations(page, "dialog")).toStrictEqual([]);
   });
 

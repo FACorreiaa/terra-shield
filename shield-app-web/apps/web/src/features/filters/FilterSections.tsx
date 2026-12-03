@@ -280,7 +280,7 @@ function StatusSection({ query, onChange }: SectionProps): ReactElement {
       <div className="rounded-md bg-ink/3 px-3">
         <Switch label="Include resolved" icon="circle-check" checked={query.includeResolved} onToggle={toggle} />
       </div>
-      <p className="text-meta text-muted">Adds events that ended or were cancelled in the window, shown faded.</p>
+      <p className="text-meta text-muted">Adds events that ended or were cancelled, shown faded.</p>
     </Section>
   );
 }
