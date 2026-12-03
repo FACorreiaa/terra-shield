@@ -672,9 +672,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        warning, each through the region's filters and its alert preferences (default: severe and
        up, official warnings and observed). A region is seeded silently from a load when it is
        saved, and again after the stream resets, so its first alert is a real change.
-     - **Missed changes:** changes replayed on reconnect are labelled "While you were away"; after
-       a reset, within a day, one notice: "Some changes may have been missed while no tab was
-       open." A replayed row shows when the source last updated the event, not when the tab heard
+     - **Missed changes:** changes replayed after more than 5 minutes without the live stream (a
+       page just opened, a laptop asleep) are labelled "While you were away" and never notify. A
+       shorter drop's replay counts as live, so an extreme warning during a 5-second drop still
+       notifies (W10, part 2). After a reset, within a day, one notice: "Some changes may have been
+       missed while Aegis Terra wasn’t connected." A replayed row shows when the source last updated the event, not when the tab heard
        it.
      - **A region edited** (its area or filters) is seeded again silently, as a new one. A seed
        the server cut short (over 2,000 events) alerts only events created after it.

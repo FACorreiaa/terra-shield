@@ -17,7 +17,7 @@ function MissedNotice({ missedAt, now }: { missedAt: string | undefined; now: Da
   }
   return (
     <p className="rounded-sm border border-hairline px-3 py-2 text-meta text-ink">
-      Some changes may have been missed while no tab was open.
+      Some changes may have been missed while Aegis Terra wasn’t connected.
     </p>
   );
 }
