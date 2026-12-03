@@ -21,14 +21,16 @@ function focusRow(id: string): void {
 
 /**
  * Opening an event where the pressed row disappears (the phone's sheet shows the detail in place
- * of the list) moves focus to the detail's title, not to the top of the page.
+ * of the list) moves focus to the detail's title, not to the top of the page. So does one opened
+ * from another's "Also reported by". `opened` names what is shown: the selection, and whether it is
+ * still the "Loading event…" placeholder, whose title goes when the event's own arrives.
  */
-function useFocusOnOpen(selectedId: string | undefined): void {
+function useFocusOnOpen(opened: string | undefined): void {
   useEffect(() => {
-    if (selectedId !== undefined && focusLost()) {
+    if (opened !== undefined && focusLost()) {
       document.querySelector<HTMLElement>(`[${DETAIL_HEADING}]`)?.focus();
     }
-  }, [selectedId]);
+  }, [opened]);
 }
 
 /** Closing the detail (Close, Escape, Back) returns focus to the event's row when it was lost. */
