@@ -61,13 +61,19 @@ struct MapSheet: View {
                 }
                 .transition(.opacity)
             } else if let event = model.selectedEvent, !search.isActive {
-                ScrollView {
-                    // At medium its top (title, both severities, kind and times) is in view; the
-                    // rest scrolls, and fills the sheet at large.
-                    eventDetail(event)
-                    .padding(.horizontal, ShieldSpace.s5)
-                    .padding(.top, ShieldSpace.s5)
-                    .padding(.bottom, ShieldSpace.s4)
+                // Each event opens at its top. The stack stays, so one event gives way to another at
+                // once, and only the way to and from the list fades.
+                ZStack {
+                    ScrollView {
+                        // At medium its top (title, both severities, kind and times) is in view;
+                        // the rest scrolls, and fills the sheet at large.
+                        eventDetail(event)
+                        .padding(.horizontal, ShieldSpace.s5)
+                        .padding(.top, ShieldSpace.s5)
+                        .padding(.bottom, ShieldSpace.s4)
+                    }
+                    .id(event.id)
+                    .transition(.identity)
                 }
                 .transition(.opacity)
             } else if let country, !search.isActive {

@@ -319,6 +319,9 @@ public final class LiveMapModel {
         didSet {
             guard selectedEventID != oldValue else { return }
             if selectedEventID != nil { clearSelections(except: .event) }
+            relatedRequest?.cancel()
+            relatedOpening = nil
+            openedFromLink = openedDetail != nil && openedDetail?.event.id == selectedEventID
             loadSelectedArea()
         }
     }
@@ -386,6 +389,54 @@ public final class LiveMapModel {
     public func select(_ event: HazardEvent) {
         chosenEvent = event
         selectedEventID = event.id
+    }
+
+    /// Another source's report being opened from the detail (ADR 41), or why it didn't open.
+    public enum RelatedOpening: Sendable, Hashable {
+        case loading(UUID)
+        case failed(UUID)
+        /// Its source no longer publishes it.
+        case gone(UUID)
+    }
+
+    public private(set) var relatedOpening: RelatedOpening?
+    /// The selected event was opened from another report's link: VoiceOver goes to its title, since
+    /// the row it was on is gone.
+    public private(set) var openedFromLink = false
+    /// Internal for tests.
+    private(set) var relatedRequest: Task<Void, Never>?
+    /// The detail `open` fetched, for the selection it then makes.
+    private var openedDetail: EventDetail?
+
+    /// Opens another source's report in this one's place. Its detail loads first, since the link
+    /// has no severity or position to show meanwhile; until then this report stays on screen.
+    public func open(_ related: RelatedEvent) {
+        guard related.id != selectedEventID else { return }
+        openRelated(related.id)
+    }
+
+    private func openRelated(_ id: UUID) {
+        relatedRequest?.cancel()
+        relatedOpening = .loading(id)
+        let provider = provider
+        relatedRequest = Task { [weak self] in
+            let result = await Self.capture { try await provider.detail(id: id) }
+            guard let self, !Task.isCancelled else { return }
+            switch result {
+            case .success(let detail?):
+                self.openedDetail = detail
+                self.select(detail.event)
+            case .success(nil):
+                self.relatedOpening = .gone(id)
+            case .failure:
+                self.relatedOpening = .failed(id)
+            }
+        }
+    }
+
+    /// Waits for a related report being opened (tests).
+    func settleRelated() async {
+        await relatedRequest?.value
     }
 
     private let debounce: Duration
@@ -525,6 +576,8 @@ public final class LiveMapModel {
             // An event chosen outside the map's list keeps up too: it may never be in the snapshot.
             if chosenEvent?.id == event.id { chosenEvent = event }
             if event.id == selectedEventID { loadSelectedArea(keepingCurrent: true) }
+            // The answer on its way may predate this change: ask again.
+            if relatedOpening == .loading(event.id) { openRelated(event.id) }
             guard let snapshot else { return }
             let shown = snapshot.events.contains { $0.id == event.id }
             let inView = viewport.box.contains(event.centroid)
@@ -542,6 +595,10 @@ public final class LiveMapModel {
             if id == selectedEventID {
                 areaTask?.cancel()
                 selectedDetail = .gone(selectedEvent)
+            }
+            if relatedOpening == .loading(id) {
+                relatedRequest?.cancel()
+                relatedOpening = .gone(id)
             }
             guard let snapshot else { return }
             let shown = snapshot.events.contains { $0.id == id }
@@ -714,8 +771,13 @@ public final class LiveMapModel {
     /// late answer for an event no longer selected is dropped.
     private func loadSelectedArea(keepingCurrent: Bool = false) {
         areaTask?.cancel()
+        defer { openedDetail = nil }
         guard let id = selectedEventID else {
             selectedDetail = nil
+            return
+        }
+        if let openedDetail, openedDetail.event.id == id {
+            selectedDetail = .loaded(openedDetail)
             return
         }
         // A refetch for the same event (a live update) keeps what is shown until the new answer

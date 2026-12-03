@@ -46,12 +46,16 @@ public struct EventDetail: Sendable, Hashable {
     public let source: Source?
     /// Newest first, at most 50 (the server's cap).
     public let revisions: [EventRevision]
+    /// Other sources' reports of the same volcano (ADR 41), in the server's order, at most 10.
+    public let related: [RelatedEvent]
 
-    public init(event: HazardEvent, geometry: EventGeometry, source: Source? = nil, revisions: [EventRevision] = []) {
+    public init(event: HazardEvent, geometry: EventGeometry, source: Source? = nil, revisions: [EventRevision] = [],
+                related: [RelatedEvent] = []) {
         self.event = event
         self.geometry = geometry
         self.source = source
         self.revisions = revisions
+        self.related = related
     }
 
     /// The revisions worth a line in the timeline (DESIGN.md §10.3 item 7). Rename-only ones are
@@ -59,6 +63,30 @@ public struct EventDetail: Sendable, Hashable {
     public var timeline: [EventRevision] {
         revisions.filter { r in r.changes.contains { if case .title = $0 { false } else { true } } }
     }
+}
+
+/// Another source's record of the same volcano: linked, never merged, so each keeps its own severity,
+/// times and official record (ADR 41).
+public struct RelatedEvent: Sendable, Hashable, Identifiable {
+    public let id: UUID
+    public let source: String
+    public let type: HazardType
+    public let kind: EventKind
+    public let status: EventStatus
+    /// That record's own title.
+    public let title: String
+
+    public init(id: UUID, source: String, type: HazardType, kind: EventKind, status: EventStatus, title: String) {
+        self.id = id
+        self.source = source
+        self.type = type
+        self.kind = kind
+        self.status = status
+        self.title = title
+    }
+
+    /// "Official warning · Active", "Observed · Resolved".
+    public var words: String { "\(kind.label) · \(status == .resolved ? "Resolved" : "Active")" }
 }
 
 /// One change to an event, as the timeline words it.

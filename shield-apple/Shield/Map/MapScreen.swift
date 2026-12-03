@@ -267,6 +267,7 @@ struct MapScreen: View {
                             eventDetail(event)
                                 .padding(ShieldSpace.s5)
                         }
+                        .id(event.id) // each event opens at its top
                         .background(Color.panel)
                         .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
                     }
@@ -552,6 +553,10 @@ struct MapScreen: View {
             countryName: countryName,
             openCountry: { iso2 in open(search.countries.first { $0.iso2 == iso2 }, iso2: iso2) },
             showOnMap: { showOnMap(event) },
+            sourceName: { model.sources[$0]?.name ?? $0 },
+            relatedOpening: model.relatedOpening,
+            openRelated: { model.open($0) },
+            focusesTitle: model.openedFromLink,
             close: { model.selectedEventID = nil }
         )
     }

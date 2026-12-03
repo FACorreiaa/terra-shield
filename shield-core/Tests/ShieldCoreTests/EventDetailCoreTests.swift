@@ -206,8 +206,20 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
     func snapshot(matching query: EventQuery, in viewport: MapViewport) async throws -> MapSnapshot {
         MapSnapshot(events: events, clusters: [], truncated: false, generatedAt: at)
     }
+    // Held answers are read when asked for, as a server's are, and handed over on release.
+    private var _held: Set<UUID> = []
+    private var _requests: [UUID: Int] = [:]
+    func hold(_ id: UUID) { _ = lock.withLock { _held.insert(id) } }
+    func release(_ id: UUID) { _ = lock.withLock { _held.remove(id) } }
+    func requests(for id: UUID) -> Int { lock.withLock { _requests[id] ?? 0 } }
+
     func detail(id: UUID) async throws -> EventDetail? {
-        guard let answer = lock.withLock({ _answers[id] }) else { return nil }
+        let answer = lock.withLock {
+            _requests[id, default: 0] += 1
+            return _answers[id]
+        }
+        while lock.withLock({ _held.contains(id) }) { await Task.yield() }
+        guard let answer else { return nil }
         return try answer.get()
     }
 }
@@ -287,6 +299,142 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
         m.apply(.upsert(e))
         await m.settleArea()
         #expect(m.selectedDetail == .loaded(d))
+    }
+
+    // MARK: Also reported by (ADR 41)
+
+    private func link(to other: HazardEvent) -> RelatedEvent {
+        RelatedEvent(id: other.id, source: other.source, type: other.type, kind: other.kind,
+                     status: other.status, title: other.title)
+    }
+
+    /// The other report replaces this one only once it has loaded: never an empty sheet between.
+    @Test func aRelatedReportOpensInThisOnesPlace() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        let mine = EventDetail(event: e, geometry: .point(e.centroid), related: [link(to: other)])
+        let theirs = EventDetail(event: other, geometry: .point(other.centroid), related: [link(to: e)])
+        p.answer(e.id, with: .success(mine))
+        p.answer(other.id, with: .success(theirs))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.open(link(to: other))
+        #expect(m.relatedOpening == .loading(other.id))
+        #expect(m.selectedDetail == .loaded(mine))
+        await m.settleRelated()
+        #expect(m.selectedEventID == other.id)
+        #expect(m.selectedEvent?.id == other.id) // though the map doesn't hold it
+        #expect(m.selectedDetail == .loaded(theirs))
+        #expect(m.relatedOpening == nil)
+    }
+
+    @Test func aRelatedReportThatDoesntOpenSaysWhyAndKeepsThisOne() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        p.answer(e.id, with: .success(EventDetail(event: e, geometry: .point(e.centroid))))
+        p.answer(other.id, with: .failure(URLError(.timedOut)))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.open(link(to: other))
+        await m.settleRelated()
+        #expect(m.relatedOpening == .failed(other.id))
+        #expect(m.selectedEventID == e.id)
+        p.answer(other.id, with: .success(nil))
+        m.open(link(to: other))
+        await m.settleRelated()
+        #expect(m.relatedOpening == .gone(other.id))
+        #expect(m.selectedEventID == e.id)
+        m.selectedEventID = nil
+        #expect(m.relatedOpening == nil)
+    }
+
+    /// Waits for the model to ask for `id`, with its answer still held.
+    private func opening(_ m: LiveMapModel, _ other: HazardEvent, from p: DetailProvider) async {
+        let asked = p.requests(for: other.id)
+        m.open(link(to: other))
+        while p.requests(for: other.id) == asked { await Task.yield() }
+    }
+
+    private func held(_ others: [HazardEvent]) async -> (DetailProvider, LiveMapModel) {
+        let p = DetailProvider(events: [e])
+        for x in [e] + others { p.answer(x.id, with: .success(EventDetail(event: x, geometry: .point(x.centroid)))) }
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.selectedEventID = e.id
+        await m.settleArea()
+        for x in others { p.hold(x.id) }
+        return (p, m)
+    }
+
+    /// Closed, or moved on, with the answer still to come: it must not open by itself.
+    @Test func aRelatedReportIsDroppedWhenTheSelectionMovesOn() async throws {
+        let other = event(), third = event()
+        for next in [nil, third.id] {
+            let (p, m) = await held([other])
+            p.answer(third.id, with: .success(EventDetail(event: third, geometry: .point(third.centroid))))
+            await opening(m, other, from: p)
+            let late = m.relatedRequest
+            m.selectedEventID = next
+            p.release(other.id)
+            await late?.value
+            #expect(m.selectedEventID == next)
+            #expect(m.relatedOpening == nil)
+        }
+    }
+
+    @Test func theLastRelatedReportTappedWins() async throws {
+        let first = event(), second = event()
+        let (p, m) = await held([first, second])
+        await opening(m, first, from: p)
+        let late = m.relatedRequest
+        await opening(m, second, from: p)
+        p.release(second.id)
+        await m.settleRelated()
+        p.release(first.id)
+        await late?.value
+        #expect(m.selectedEventID == second.id)
+    }
+
+    /// Withdrawn after the server answered but before the answer came: never opened as active.
+    @Test func aRelatedReportWithdrawnWhileItLoadsIsGone() async throws {
+        let other = event()
+        let (p, m) = await held([other])
+        await opening(m, other, from: p)
+        let late = m.relatedRequest
+        m.apply(.removed(other.id))
+        p.release(other.id)
+        await late?.value
+        #expect(m.relatedOpening == .gone(other.id))
+        #expect(m.selectedEventID == e.id)
+    }
+
+    @Test func aRelatedReportChangedWhileItLoadsOpensAsChanged() async throws {
+        let other = event()
+        let (p, m) = await held([other])
+        await opening(m, other, from: p)
+        var resolved = other
+        resolved.status = .resolved
+        p.answer(other.id, with: .success(EventDetail(event: resolved, geometry: .point(other.centroid))))
+        m.apply(.upsert(resolved))
+        #expect(m.relatedOpening == .loading(other.id))
+        p.release(other.id)
+        await m.settleRelated()
+        #expect(m.selectedEventID == other.id)
+        #expect(m.selectedEvent?.status == .resolved)
+    }
+
+    /// VoiceOver goes to the title of a report opened from a link, not of every marker tapped.
+    @Test func onlyAReportOpenedFromALinkAsksForFocus() async throws {
+        let other = event()
+        let (p, m) = await held([other])
+        #expect(!m.openedFromLink)
+        await opening(m, other, from: p)
+        p.release(other.id)
+        await m.settleRelated()
+        #expect(m.openedFromLink)
+        m.selectedEventID = e.id
+        #expect(!m.openedFromLink)
     }
 
     @Test func aFirstFailureSaysSo() async throws {

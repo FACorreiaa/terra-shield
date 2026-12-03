@@ -64,6 +64,14 @@ extension EventCountry {
     }
 }
 
+extension RelatedEvent {
+    init?(_ r: Components.Schemas.RelatedEvent) {
+        guard let id = UUID(uuidString: r.id) else { return nil }
+        self.init(id: id, source: r.source, type: HazardType(r._type), kind: EventKind(r.kind),
+                  status: EventStatus(r.status), title: r.title)
+    }
+}
+
 // The wire enums carry the same raw values as the domain enums (a backend Go test pins them).
 extension HazardType {
     init(_ t: Components.Schemas.EventType) { self = HazardType(rawValue: t.rawValue) ?? .other }
