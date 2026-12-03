@@ -723,7 +723,7 @@ components:
       type: object
       required: [citations, provider]
       properties:
-        citations: { type: array, items: { type: string, format: uuid }, description: The events the answer is about; each opens the event. }
+        citations: { type: array, items: { type: string, format: uuid }, description: "The events the answer is about, from this turn or an earlier one; each opens the event." }
         provider: { type: string }
     AgentErrorEvent:
       type: object

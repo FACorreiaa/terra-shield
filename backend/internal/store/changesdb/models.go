@@ -17,6 +17,7 @@ type AgentConversation struct {
 	Model         string
 	Native        []byte
 	SummaryText   string
+	Events        []byte
 	Turns         int32
 	ContextTokens int64
 	LeasedUntil   *time.Time

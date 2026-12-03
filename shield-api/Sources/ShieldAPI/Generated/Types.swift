@@ -769,7 +769,7 @@ public enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/AgentDoneEvent`.
         public struct AgentDoneEvent: Codable, Hashable, Sendable {
-            /// The events the answer is about; each opens the event.
+            /// The events the answer is about, from this turn or an earlier one; each opens the event.
             ///
             /// - Remark: Generated from `#/components/schemas/AgentDoneEvent/citations`.
             public var citations: [Swift.String]
@@ -778,7 +778,7 @@ public enum Components {
             /// Creates a new `AgentDoneEvent`.
             ///
             /// - Parameters:
-            ///   - citations: The events the answer is about; each opens the event.
+            ///   - citations: The events the answer is about, from this turn or an earlier one; each opens the event.
             ///   - provider:
             public init(
                 citations: [Swift.String],

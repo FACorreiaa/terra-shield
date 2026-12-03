@@ -429,7 +429,7 @@ export interface components {
             provider: string;
         };
         AgentDoneEvent: {
-            /** @description The events the answer is about; each opens the event. */
+            /** @description The events the answer is about, from this turn or an earlier one; each opens the event. */
             citations: string[];
             provider: string;
         };

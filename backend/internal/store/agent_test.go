@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -24,6 +25,8 @@ func TestAgentConversationLifecycle(t *testing.T) {
 		t.Fatalf("acquire missing = %v", err)
 	}
 	c := domain.AgentConversation{ID: id, Provider: "anthropic", Model: "claude-haiku-5-5", Native: json.RawMessage(`[{"role":"user"}]`), Summary: "User: hi\nAsk: hello\n\n", Turns: 1, ContextTokens: 1234}
+	started := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+	c.Events = []domain.AgentEvent{{ID: "e1", Type: domain.TypeFlood, Title: "Flood Warning: Tokyo", StartedAt: &started, UpdatedAt: started}}
 	if err := repo.Save(ctx, &c); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +38,9 @@ func TestAgentConversationLifecycle(t *testing.T) {
 	if got.Provider != "anthropic" || got.Turns != 1 || got.ContextTokens != 1234 || got.Summary != c.Summary || string(got.Native) != `[{"role": "user"}]` {
 		t.Errorf("round trip = %+v (native %s)", got, got.Native)
 	}
+	if !reflect.DeepEqual(got.Events, c.Events) {
+		t.Errorf("events = %+v, want %+v", got.Events, c.Events)
+	}
 	if _, err := repo.Acquire(ctx, id, time.Minute); !errors.Is(err, domain.ErrConversationBusy) {
 		t.Errorf("second acquire = %v, want busy", err)
 	}
@@ -45,11 +51,11 @@ func TestAgentConversationLifecycle(t *testing.T) {
 		t.Errorf("acquire after release = %v", err)
 	}
 	// Save ends the lease.
-	c.Turns = 2
+	c.Turns, c.Events = 2, append(c.Events, domain.AgentEvent{ID: "e2", UpdatedAt: started})
 	if err := repo.Save(ctx, &c); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := repo.Acquire(ctx, id, time.Minute); err != nil || got.Turns != 2 {
+	if got, err := repo.Acquire(ctx, id, time.Minute); err != nil || got.Turns != 2 || len(got.Events) != 2 {
 		t.Errorf("acquire after save = %+v %v", got, err)
 	}
 	// An expired lease is free.

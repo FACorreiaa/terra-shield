@@ -189,8 +189,9 @@ type Run struct {
 	req      Request
 	conv     Conversation
 	provider llm.Provider
-	earlier  string     // plain history to carry into a new conversation
-	held     *uuid.UUID // the leased conversation, released at the end
+	earlier  string              // plain history to carry into a new conversation
+	events   []domain.AgentEvent // citable events of the conversation it continues
+	held     *uuid.UUID          // the leased conversation, released at the end
 }
 
 // Start checks the budget and the conversation and leases it. Its errors
@@ -231,10 +232,10 @@ func (s *Service) Start(ctx context.Context, req Request) (*Run, error) {
 			switch {
 			case !enabled:
 				// Its provider was turned off: continue with the default.
-				r.earlier = c.Summary
+				r.earlier, r.events = c.Summary, c.Events
 			case c.Turns >= s.cfg.MaxTurns || c.ContextTokens >= s.cfg.MaxContextTokens:
 				// Grown too large: continue in a new one with the history.
-				r.earlier, pick = c.Summary, c.Provider
+				r.earlier, r.events, pick = c.Summary, c.Events, c.Provider
 			default:
 				r.conv, r.provider = c, p
 			}
@@ -242,13 +243,15 @@ func (s *Service) Start(ctx context.Context, req Request) (*Run, error) {
 	}
 	if r.provider == nil {
 		r.provider = s.providers[pick]
-		r.conv = newConversation(r.provider, r.earlier)
+		r.conv = newConversation(r.provider, r.earlier, r.events)
 	}
 	return r, nil
 }
 
-func newConversation(p llm.Provider, earlier string) Conversation {
-	return Conversation{ID: uuid.New(), Provider: p.ID(), Model: p.Model(), Summary: earlier}
+// newConversation starts one, with the history and the citable events of
+// the one it continues.
+func newConversation(p llm.Provider, earlier string, events []domain.AgentEvent) Conversation {
+	return Conversation{ID: uuid.New(), Provider: p.ID(), Model: p.Model(), Summary: earlier, Events: events}
 }
 
 // Stream runs the turn, failing over to the next enabled provider when one
@@ -321,7 +324,7 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 				return
 			}
 			r.earlier = r.conv.Summary
-			r.provider, r.conv = next, newConversation(next, r.earlier)
+			r.provider, r.conv = next, newConversation(next, r.earlier, r.conv.Events)
 		default:
 			s.log.Error("agent: turn failed", "provider", r.provider.ID(), "err", err)
 			_ = emit(errorEvent(CodeInternal, errorMessages[CodeInternal]))
@@ -342,7 +345,7 @@ func (r *Run) attempt(ctx context.Context, act func(tools.Action) error, emit Em
 		earlier = r.earlier
 	}
 	sess.AddUser(userMessage(s.now(), r.req.Context, earlier, r.req.Message))
-	turn := tools.NewTurn(r.req.Capabilities, act)
+	turn := tools.NewTurn(r.req.Capabilities, act, r.conv.Events...)
 
 	res, err := runLoop(ctx, sess, s.reg, turn, s.cfg.MaxSteps, emit)
 	if err != nil {
@@ -356,6 +359,7 @@ func (r *Run) attempt(ctx context.Context, act func(tools.Action) error, emit Em
 	c.Native, c.Turns = native, c.Turns+1
 	c.Summary = appendSummary(c.Summary, r.req.Message, res.Text)
 	c.ContextTokens = res.lastContext
+	c.Events = turn.Events()
 	if err := s.store.Save(ctx, &c); err != nil {
 		return res, fmt.Errorf("agent: save: %w", err)
 	}
@@ -364,7 +368,7 @@ func (r *Run) attempt(ctx context.Context, act func(tools.Action) error, emit Em
 	}
 	r.conv = c
 	// Saved: a client that left at the very end changes nothing.
-	_ = emit(doneEvent(turn.Citations(), r.provider.ID()))
+	_ = emit(doneEvent(turn.Citations(res.Text), r.provider.ID()))
 	return res, nil
 }
 

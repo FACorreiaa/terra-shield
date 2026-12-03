@@ -2,7 +2,8 @@
 -- Ask, the agent (ADR 40). Conversations are anonymous: no IP, no
 -- identity, deleted 24 hours after their last turn. native is the
 -- provider's own transcript; summary_text the plain history a hand-off to
--- another provider carries. leased_until holds a conversation for the one
+-- another provider carries. events are those its tools returned, which its
+-- answers may cite. leased_until holds a conversation for the one
 -- turn running on it.
 CREATE TABLE agent_conversations (
     id             uuid        PRIMARY KEY,
@@ -10,6 +11,7 @@ CREATE TABLE agent_conversations (
     model          text        NOT NULL,
     native         jsonb       NOT NULL,
     summary_text   text        NOT NULL DEFAULT '',
+    events         jsonb       NOT NULL DEFAULT '[]',
     turns          integer     NOT NULL DEFAULT 0,
     context_tokens bigint      NOT NULL DEFAULT 0,
     leased_until   timestamptz,

@@ -19,7 +19,7 @@ SET leased_until = $1
 WHERE id = $2
   AND updated_at > $3
   AND (leased_until IS NULL OR leased_until < $4)
-RETURNING id, provider, model, native, summary_text, turns, context_tokens
+RETURNING id, provider, model, native, summary_text, events, turns, context_tokens
 `
 
 type AcquireConversationParams struct {
@@ -35,6 +35,7 @@ type AcquireConversationRow struct {
 	Model         string
 	Native        []byte
 	SummaryText   string
+	Events        []byte
 	Turns         int32
 	ContextTokens int64
 }
@@ -54,6 +55,7 @@ func (q *Queries) AcquireConversation(ctx context.Context, arg AcquireConversati
 		&i.Model,
 		&i.Native,
 		&i.SummaryText,
+		&i.Events,
 		&i.Turns,
 		&i.ContextTokens,
 	)
@@ -126,9 +128,9 @@ func (q *Queries) DeleteConversation(ctx context.Context, id uuid.UUID) error {
 }
 
 const insertConversation = `-- name: InsertConversation :exec
-INSERT INTO agent_conversations (id, provider, model, native, summary_text, turns, context_tokens, created_at, updated_at)
+INSERT INTO agent_conversations (id, provider, model, native, summary_text, events, turns, context_tokens, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $8)
+        $6, $7, $8, $9, $9)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -138,6 +140,7 @@ type InsertConversationParams struct {
 	Model         string
 	Native        []byte
 	SummaryText   string
+	Events        []byte
 	Turns         int32
 	ContextTokens int64
 	Now           time.Time
@@ -151,6 +154,7 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 		arg.Model,
 		arg.Native,
 		arg.SummaryText,
+		arg.Events,
 		arg.Turns,
 		arg.ContextTokens,
 		arg.Now,
@@ -202,16 +206,18 @@ const updateConversation = `-- name: UpdateConversation :execrows
 UPDATE agent_conversations SET
     native = $1,
     summary_text = $2,
-    turns = $3,
-    context_tokens = $4,
+    events = $3,
+    turns = $4,
+    context_tokens = $5,
     leased_until = NULL,
-    updated_at = $5
-WHERE id = $6
+    updated_at = $6
+WHERE id = $7
 `
 
 type UpdateConversationParams struct {
 	Native        []byte
 	SummaryText   string
+	Events        []byte
 	Turns         int32
 	ContextTokens int64
 	Now           time.Time
@@ -224,6 +230,7 @@ func (q *Queries) UpdateConversation(ctx context.Context, arg UpdateConversation
 	result, err := q.db.Exec(ctx, updateConversation,
 		arg.Native,
 		arg.SummaryText,
+		arg.Events,
 		arg.Turns,
 		arg.ContextTokens,
 		arg.Now,

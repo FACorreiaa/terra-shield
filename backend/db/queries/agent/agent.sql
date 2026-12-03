@@ -5,7 +5,7 @@ SET leased_until = sqlc.arg(leased_until)
 WHERE id = sqlc.arg(id)
   AND updated_at > sqlc.arg(live_after)
   AND (leased_until IS NULL OR leased_until < sqlc.arg(now))
-RETURNING id, provider, model, native, summary_text, turns, context_tokens;
+RETURNING id, provider, model, native, summary_text, events, turns, context_tokens;
 
 -- name: ConversationLive :one
 SELECT EXISTS (
@@ -17,9 +17,9 @@ UPDATE agent_conversations SET leased_until = NULL WHERE id = $1;
 
 -- name: InsertConversation :exec
 -- A conversation's first turn.
-INSERT INTO agent_conversations (id, provider, model, native, summary_text, turns, context_tokens, created_at, updated_at)
+INSERT INTO agent_conversations (id, provider, model, native, summary_text, events, turns, context_tokens, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(model), sqlc.arg(native), sqlc.arg(summary_text),
-        sqlc.arg(turns), sqlc.arg(context_tokens), sqlc.arg(now), sqlc.arg(now))
+        sqlc.arg(events), sqlc.arg(turns), sqlc.arg(context_tokens), sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdateConversation :execrows
@@ -28,6 +28,7 @@ ON CONFLICT (id) DO NOTHING;
 UPDATE agent_conversations SET
     native = sqlc.arg(native),
     summary_text = sqlc.arg(summary_text),
+    events = sqlc.arg(events),
     turns = sqlc.arg(turns),
     context_tokens = sqlc.arg(context_tokens),
     leased_until = NULL,

@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"shield/internal/agent/llm"
+	"shield/internal/domain"
 	"shield/internal/httpx"
 )
 
@@ -47,40 +48,56 @@ type Action struct {
 }
 
 // Turn is what tools share within one turn: the client's capabilities, the
-// actions sent, the event ids the data tools returned (the citable ones)
-// and the ones the model pointed at.
+// actions sent, the events the data tools returned (the citable ones, with
+// those of the conversation's earlier turns) and the ids the model pointed
+// at.
 type Turn struct {
 	capabilities map[string]bool
 	act          func(Action) error
+	earlier      []domain.AgentEvent
 
 	mu       sync.Mutex
-	returned map[string]bool
+	returned []domain.AgentEvent
 	pointed  []string
 	failed   error // the action that could not reach the client
 }
 
-// NewTurn starts a turn. act sends an action to the client.
-func NewTurn(capabilities []string, act func(Action) error) *Turn {
+// NewTurn starts a turn. act sends an action to the client; earlier are the
+// events returned earlier in the conversation.
+func NewTurn(capabilities []string, act func(Action) error, earlier ...domain.AgentEvent) *Turn {
 	caps := make(map[string]bool, len(capabilities))
 	for _, c := range capabilities {
 		caps[strings.TrimSpace(c)] = true
 	}
-	return &Turn{capabilities: caps, act: act, returned: map[string]bool{}}
+	return &Turn{capabilities: caps, act: act, earlier: earlier}
 }
 
 // Can reports whether the client applies an action ("map.fit", or
 // "layer.set:flights" for one layer).
 func (t *Turn) Can(capability string) bool { return t.capabilities[capability] }
 
-// cite records event ids a data tool returned.
-func (t *Turn) cite(ids ...string) {
+// cite records events a data tool returned.
+func (t *Turn) cite(events ...domain.AgentEvent) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, id := range ids {
-		if id != "" {
-			t.returned[id] = true
-		}
+	for i := range events {
+		t.returned = remember(t.returned, events[i])
 	}
+}
+
+// remember adds e as the newest of events, once. A related event comes
+// without its times: it does not replace a fuller record.
+func remember(events []domain.AgentEvent, e domain.AgentEvent) []domain.AgentEvent {
+	if e.ID == "" {
+		return events
+	}
+	if i := slices.IndexFunc(events, func(x domain.AgentEvent) bool { return x.ID == e.ID }); i >= 0 {
+		if e.UpdatedAt.IsZero() {
+			e = events[i]
+		}
+		events = slices.Delete(events, i, i+1)
+	}
+	return append(events, e)
 }
 
 // point records event ids the model pointed at: highlighted, opened or
@@ -95,19 +112,47 @@ func (t *Turn) point(ids ...string) {
 	}
 }
 
-// Citations are the events the model pointed at, in order, that a data
-// tool returned this turn: an id the tools never returned is never a
-// citation, however the model wrote it. Answers do not carry raw ids.
-func (t *Turn) Citations() []string {
+// Citations are the events the answer is about: those the model pointed
+// at, in order, or, when it pointed at none, those the answer names. Either
+// way only events a data tool returned in this conversation: an id the
+// tools never returned is never a citation, however the model wrote it.
+func (t *Turn) Citations(answer string) []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	known := map[string]bool{}
+	for _, events := range [][]domain.AgentEvent{t.earlier, t.returned} {
+		for i := range events {
+			known[events[i].ID] = true
+		}
+	}
 	out := []string{}
 	for _, id := range t.pointed {
-		if t.returned[id] {
+		if known[id] {
 			out = append(out, id)
 		}
 	}
+	if len(out) == 0 {
+		out = append(out, mentions(answer, t.returned)...)
+	}
+	if len(out) == 0 {
+		out = append(out, mentions(answer, t.earlier)...)
+	}
 	return out
+}
+
+// maxRemembered bounds the events a conversation keeps as citable.
+const maxRemembered = 200
+
+// Events are the conversation's citable events after this turn, the newest
+// last.
+func (t *Turn) Events() []domain.AgentEvent {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := slices.Clone(t.earlier)
+	for i := range t.returned {
+		out = remember(out, t.returned[i])
+	}
+	return out[max(0, len(out)-maxRemembered):]
 }
 
 // Err is the error that stopped an action reaching the client: the turn

@@ -243,7 +243,7 @@ func TestCitationsArePointedAndReturned(t *testing.T) {
 	turn := NewTurn([]string{"events.highlight"}, func(Action) error { return nil })
 	run(t, r, turn, "search_events", `{}`)
 	run(t, r, turn, "events_highlight", `{"ids":["`+id+`","`+other+`"]}`)
-	got := turn.Citations()
+	got := turn.Citations("")
 	if len(got) != 1 || got[0] != id {
 		t.Errorf("citations = %v, want only the returned id", got)
 	}
@@ -366,11 +366,11 @@ func TestGetEventRelatedAreCitable(t *testing.T) {
 	if res.IsError || !strings.Contains(res.Content, `"related":[{"id":"`+rel+`","source":"eonet"`) {
 		t.Fatalf("related missing: %s", res.Content)
 	}
-	if got := turn.Citations(); len(got) != 1 || got[0] != id.String() {
+	if got := turn.Citations(""); len(got) != 1 || got[0] != id.String() {
 		t.Errorf("citations = %v: a related event is citable, not cited until pointed at", got)
 	}
 	run(t, r, turn, "events_highlight", `{"ids":["`+rel+`"]}`)
-	if got := turn.Citations(); len(got) != 2 {
+	if got := turn.Citations(""); len(got) != 2 {
 		t.Errorf("citations = %v: a highlighted related event is cited", got)
 	}
 }

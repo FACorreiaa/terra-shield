@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -349,6 +350,46 @@ func TestFailoverCarriesHistory(t *testing.T) {
 	}
 	if store.leased[id] {
 		t.Error("old conversation still leased")
+	}
+}
+
+// A follow-up cites events from earlier turns, also after each of the ways
+// a conversation continues in a new one.
+func TestFollowUpCitesEarlierEvents(t *testing.T) {
+	search := []llmtest.Reply{
+		{Calls: []llm.ToolCall{call("search_events", `{}`)}},
+		{Text: "USGS reports one earthquake."},
+	}
+	open := []llmtest.Reply{
+		{Calls: []llm.ToolCall{call("event_open", `{"id":"`+eventID+`"}`)}},
+		{Text: "Opened it."},
+	}
+	named := []llmtest.Reply{{Text: "It was the M 6.1 near Tokyo."}}
+	for _, c := range []struct {
+		name         string
+		a, g         []llmtest.Reply
+		cfg          Config
+		anthropicOff bool // for the second turn
+	}{
+		{name: "same conversation", a: slices.Concat(search, open)},
+		{name: "named, not opened", a: slices.Concat(search, named)},
+		{name: "failover", a: append(slices.Clone(search), llmtest.Reply{Err: llm.ErrUnavailable}), g: open},
+		{name: "growth cap", a: slices.Concat(search, open), cfg: Config{MaxTurns: 1}},
+		{name: "provider turned off", a: search, g: open, anthropicOff: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store := newMemStore()
+			a, g := llmtest.New("anthropic", c.a...), llmtest.New("gemini", c.g...)
+			s := newService(t, store, c.cfg, a, g)
+			id, _ := uuid.Parse(turn(t, s, Request{Message: "Any quakes?"}).find("conversation")["id"].(string))
+			if c.anthropicOff {
+				s = newService(t, store, c.cfg, g)
+			}
+			done := turn(t, s, Request{ConversationID: &id, Message: "Show me the biggest", Capabilities: allCaps}).find("done")
+			if cites, _ := done["citations"].([]any); len(cites) != 1 || cites[0] != eventID {
+				t.Errorf("done = %v", done)
+			}
+		})
 	}
 }
 

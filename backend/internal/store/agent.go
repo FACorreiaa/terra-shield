@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,9 +48,13 @@ func (r *AgentRepository) Acquire(ctx context.Context, id uuid.UUID, lease time.
 	if err != nil {
 		return domain.AgentConversation{}, err
 	}
+	var events []domain.AgentEvent
+	if err := json.Unmarshal(row.Events, &events); err != nil {
+		return domain.AgentConversation{}, fmt.Errorf("conversation events: %w", err)
+	}
 	return domain.AgentConversation{
 		ID: row.ID, Provider: row.Provider, Model: row.Model, Native: row.Native,
-		Summary: row.SummaryText, Turns: int(row.Turns), ContextTokens: row.ContextTokens,
+		Summary: row.SummaryText, Events: events, Turns: int(row.Turns), ContextTokens: row.ContextTokens,
 	}, nil
 }
 
@@ -62,14 +68,21 @@ func (r *AgentRepository) Release(ctx context.Context, id uuid.UUID) error {
 // exists, so one the user cleared during the turn stays cleared.
 func (r *AgentRepository) Save(ctx context.Context, c *domain.AgentConversation) error {
 	turns := int32(min(c.Turns, 1<<30))
+	events := []byte("[]")
+	if len(c.Events) > 0 {
+		var err error
+		if events, err = json.Marshal(c.Events); err != nil {
+			return fmt.Errorf("conversation events: %w", err)
+		}
+	}
 	if c.Turns <= 1 {
 		return r.q.InsertConversation(ctx, agentdb.InsertConversationParams{
 			ID: c.ID, Provider: c.Provider, Model: c.Model, Native: c.Native, SummaryText: c.Summary,
-			Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
+			Events: events, Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
 		})
 	}
 	_, err := r.q.UpdateConversation(ctx, agentdb.UpdateConversationParams{
-		ID: c.ID, Native: c.Native, SummaryText: c.Summary, Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
+		ID: c.ID, Native: c.Native, SummaryText: c.Summary, Events: events, Turns: turns, ContextTokens: c.ContextTokens, Now: r.now(),
 	})
 	return err
 }

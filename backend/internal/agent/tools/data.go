@@ -154,6 +154,15 @@ func fromRecord(r *domain.EventRecord) event {
 	return e
 }
 
+// citable is what a citation needs of e.
+func (e *event) citable() domain.AgentEvent {
+	c := domain.AgentEvent{ID: e.ID, Type: domain.EventType(e.Type), Title: clip(e.Title, 200), StartedAt: e.StartedAt, UpdatedAt: e.UpdatedAt}
+	if c.Type == domain.TypeConflict {
+		c.Summary = clip(e.Summary, 200)
+	}
+	return c
+}
+
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if r := []rune(s); len(r) > n {
@@ -306,7 +315,9 @@ func (x *data) searchEvents() Tool {
 				out = append(out, fromRecord(&recs[i]))
 				srcIDs = append(srcIDs, recs[i].SourceID)
 			}
+			shown := 0
 			res := fit(out, func(items []event, cut bool) any {
+				shown = len(items)
 				return struct {
 					Events    []event  `json:"events"`
 					More      bool     `json:"more"`
@@ -314,8 +325,8 @@ func (x *data) searchEvents() Tool {
 					Credits   []credit `json:"credits,omitempty"`
 				}{items, more || cut, cut, x.credits(ctx, srcIDs...)}
 			})
-			for i := range out {
-				t.cite(out[i].ID)
+			for i := range out[:shown] {
+				t.cite(out[i].citable())
 			}
 			return res, nil
 		},
@@ -395,12 +406,12 @@ func (x *data) getEvent() Tool {
 			for i := range d.Related {
 				r := &d.Related[i]
 				rel = append(rel, related{r.ID, r.SourceID, r.Type, r.Kind, r.Status, clip(r.Title, 200)})
-				t.cite(r.ID)
+				t.cite(domain.AgentEvent{ID: r.ID, Type: r.Type, Title: clip(r.Title, 200)})
 				if !slices.Contains(srcs, r.SourceID) {
 					srcs = append(srcs, r.SourceID)
 				}
 			}
-			t.cite(e.ID)
+			t.cite(e.citable())
 			t.point(e.ID)
 			return struct {
 				Event         event      `json:"event"`
@@ -546,7 +557,9 @@ func (x *data) countrySummary() Tool {
 				Sources          []string `json:"sources"`
 			}
 			cov := coverage{s.Coverage.OfficialWarnings, s.Coverage.Sources}
+			shown := 0
 			res := fit(evs, func(items []event, cut bool) any {
+				shown = len(items)
 				return struct {
 					Country       string   `json:"country"`
 					Name          string   `json:"name"`
@@ -558,8 +571,8 @@ func (x *data) countrySummary() Tool {
 					Credits       []credit `json:"credits,omitempty"`
 				}{s.Country.ISO2, s.Country.Name, counts, cov, items, len(s.RecentChanges), cut, x.credits(ctx, srcIDs...)}
 			})
-			for i := range evs {
-				t.cite(evs[i].ID)
+			for i := range evs[:shown] {
+				t.cite(evs[i].citable())
 			}
 			return res, nil
 		},
@@ -637,7 +650,8 @@ func (x *data) whatChanged() Tool {
 				}
 				if len(b) <= MaxResultBytes || limit <= 1 {
 					for i := range a.Changes {
-						t.cite(a.Changes[i].EventID)
+						c := &a.Changes[i]
+						t.cite(domain.AgentEvent{ID: c.EventID, Type: domain.EventType(c.Type), Title: clip(c.Title, 200), StartedAt: c.StartedAt, UpdatedAt: c.At})
 					}
 					return out, nil
 				}
