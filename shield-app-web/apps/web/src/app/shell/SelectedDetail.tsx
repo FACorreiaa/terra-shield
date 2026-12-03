@@ -46,8 +46,9 @@ function SelectedEvent(): ReactElement | undefined {
 
 /** The selection's detail, an event's or an aircraft's, for the inspector and the sheet alike. */
 function SelectedDetail(): ReactElement | undefined {
-  const { selectedId, aircraftHex, selectAircraft } = useLiveMap();
-  useFocusOnOpen(selectedId ?? aircraftHex);
+  const { selectedId, selected, aircraftHex, selectAircraft } = useLiveMap();
+  const shown = selectedId ?? aircraftHex;
+  useFocusOnOpen(shown !== undefined && selected === undefined ? `${shown} loading` : shown);
   const closeAircraft = useCallback(() => {
     selectAircraft(undefined);
   }, [selectAircraft]);

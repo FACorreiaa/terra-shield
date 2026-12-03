@@ -6,6 +6,7 @@ import { OfficialSourceButton, SourceBadge } from "@/features/sources/SourceBadg
 import { DetailFooter } from "./DetailFooter.tsx";
 import type { DetailState } from "./detailState.ts";
 import { officialUrl } from "./officialSource.ts";
+import { RelatedEvents } from "./RelatedEvents.tsx";
 import { RevisionTimeline } from "./RevisionTimeline.tsx";
 
 interface DetailRecordProps {
@@ -30,12 +31,13 @@ function SourceBlock({ event, state, source, now }: DetailRecordProps): ReactEle
   return url === undefined ? undefined : <OfficialSourceButton url={url} />;
 }
 
-/** The source, what changed, then the disclaimer and Share (DESIGN.md §10.3 items 6–8). */
+/** The source, who else reports it, what changed, then the disclaimer and Share (DESIGN.md §10.3 items 6–8). */
 function DetailRecord({ event, state, source, now }: DetailRecordProps): ReactElement {
   return (
     <>
       <Divider />
       <SourceBlock event={event} state={state} source={source} now={now} />
+      <RelatedEvents state={state} />
       <Divider />
       <RevisionTimeline state={state} now={now} />
       <Divider />
