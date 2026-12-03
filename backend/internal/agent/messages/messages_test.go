@@ -138,6 +138,7 @@ var searchTool = llm.ToolSpec{
 	Name:        "search_events",
 	Description: "Search events.",
 	Input: llm.Object(
+		llm.Field("query", llm.String("Free text.")),
 		llm.Field("types", llm.Optional(llm.Array("Event types.", llm.String("A type.", "earthquake", "flood")))),
 		llm.Field("limit", llm.Optional(llm.Integer("At most this many."))),
 	),
@@ -190,20 +191,20 @@ func TestRequestFollowsHaikuRules(t *testing.T) {
 		t.Fatalf("tools = %v", b["tools"])
 	}
 	tool, _ := tools[0].(map[string]any)
-	if tool["name"] != "search_events" || tool["strict"] != true {
-		t.Errorf("tool = %v: want strict search_events", tool)
+	if _, strict := tool["strict"]; tool["name"] != "search_events" || strict {
+		t.Errorf("tool = %v: want search_events, not strict (the API caps strict tools' optional parameters at 24)", tool)
 	}
 	schema, _ := tool["input_schema"].(map[string]any)
 	if schema["type"] != "object" || schema["additionalProperties"] != false {
-		t.Errorf("input_schema = %v: strict tools need additionalProperties false", schema)
+		t.Errorf("input_schema = %v: want an object closed to other fields", schema)
 	}
-	if req, _ := schema["required"].([]any); len(req) != 2 {
-		t.Errorf("required = %v: every property is required, optional ones nullable", schema["required"])
+	if req, _ := schema["required"].([]any); len(req) != 1 || req[0] != "query" {
+		t.Errorf("required = %v: want only the non-optional query", schema["required"])
 	}
 	raw, _ := json.Marshal(schema)
-	for _, kw := range []string{"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format"} {
-		if strings.Contains(string(raw), `"`+kw+`"`) {
-			t.Errorf("schema has %q, which strict tools reject", kw)
+	for _, kw := range []string{"anyOf", `"null"`, "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format"} {
+		if strings.Contains(string(raw), `"`+strings.Trim(kw, `"`)+`"`) {
+			t.Errorf("schema has %s: no bounds (the tools enforce them) and no unions (optional means not required)", kw)
 		}
 	}
 

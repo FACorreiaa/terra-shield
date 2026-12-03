@@ -4,6 +4,7 @@
 //   - no temperature, top_p or top_k, no assistant prefill, and no forced
 //     tool_choice: Haiku 5.5 answers 400 to each;
 //   - adaptive thinking, off when max_tokens is under 1024;
+//   - tools are not strict (see renderTools);
 //   - refusal, an empty max_tokens reply and any non-2xx fail over; a 400
 //     about a usage limit or credit balance is out of credits.
 //
@@ -172,8 +173,15 @@ func (s *session) params(tools []llm.ToolSpec) anthropic.MessageNewParams {
 	return p
 }
 
-// renderTools offers the registry's tools as strict tools: the model's
-// input always matches the schema.
+// renderTools offers the registry's tools. They are not strict: strict
+// tools allow at most 24 optional and 16 union-typed parameters across a
+// request (the API's 400s, seen on the first live check), and Ask's tools
+// have more. Every tool validates its own input and answers a bad one
+// with an error result the model can correct.
+//
+// The neutral schema's nullable optionals are rendered as a plain type
+// left out of "required"; the tools decode a missing field and a null the
+// same way.
 func renderTools(specs []llm.ToolSpec) []anthropic.ToolUnionParam {
 	if len(specs) == 0 {
 		return nil // an empty list is still sent; none is omitted
@@ -181,7 +189,7 @@ func renderTools(specs []llm.ToolSpec) []anthropic.ToolUnionParam {
 	out := make([]anthropic.ToolUnionParam, 0, len(specs))
 	for i := range specs {
 		spec := &specs[i]
-		js := spec.Input.JSONSchema()
+		js := renderSchema(&spec.Input)
 		schema := anthropic.ToolInputSchemaParam{
 			Properties:  js["properties"],
 			ExtraFields: map[string]any{"additionalProperties": false},
@@ -193,11 +201,42 @@ func renderTools(specs []llm.ToolSpec) []anthropic.ToolUnionParam {
 			Name:        spec.Name,
 			Description: anthropic.String(spec.Description),
 			InputSchema: schema,
-			Strict:      anthropic.Bool(true),
 		}
 		out = append(out, anthropic.ToolUnionParam{OfTool: &t})
 	}
 	return out
+}
+
+// renderSchema is JSON Schema without unions: Nullable marks a property
+// optional, and is otherwise ignored.
+func renderSchema(s *llm.Schema) map[string]any {
+	m := map[string]any{"type": s.Type}
+	if s.Description != "" {
+		m["description"] = s.Description
+	}
+	if len(s.Enum) > 0 {
+		m["enum"] = s.Enum
+	}
+	if s.Items != nil {
+		m["items"] = renderSchema(s.Items)
+	}
+	if s.Type == "object" {
+		props := make(map[string]any, len(s.Properties))
+		var required []string
+		for i := range s.Properties {
+			p := &s.Properties[i]
+			props[p.Name] = renderSchema(&p.Schema)
+			if !p.Schema.Nullable {
+				required = append(required, p.Name)
+			}
+		}
+		m["properties"] = props
+		if len(required) > 0 {
+			m["required"] = required
+		}
+		m["additionalProperties"] = false
+	}
+	return m
 }
 
 // Step streams one model call. On any error the transcript is left as it
