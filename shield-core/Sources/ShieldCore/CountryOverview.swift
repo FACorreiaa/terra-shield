@@ -20,6 +20,9 @@ public final class CountryOverview: Identifiable {
     /// Two letters, upper case.
     public let iso2: String
     public private(set) var summary: CountrySummary?
+    /// When the API last confirmed the summary. Not its `generatedAt`: an unchanged summary comes
+    /// back as a 304, with the time it was first made.
+    public private(set) var checkedAt: Date?
     public private(set) var phase = Phase.loading
     /// The matrix cell the list is filtered to; nil for every event.
     public var cell: MatrixCell?
@@ -58,11 +61,13 @@ public final class CountryOverview: Identifiable {
             guard mine == generation else { return }
             guard let result else {
                 summary = nil
+                checkedAt = nil
                 cell = nil
                 phase = .notFound
                 return
             }
             summary = result
+            checkedAt = now()
             // A cell that emptied since it was chosen would leave an unexplained empty list.
             if let cell, result.count(in: cell) == 0 { self.cell = nil }
             phase = .loaded
@@ -72,11 +77,11 @@ public final class CountryOverview: Identifiable {
         }
     }
 
-    /// Loads again when the summary is older than `maxAge`; the screen calls this when the map
+    /// Loads again when the summary was last checked longer than `maxAge` ago; the screen calls this when the map
     /// itself refreshed, so the two don't drift apart for long.
     public func refresh(ifOlderThan maxAge: TimeInterval) async {
         if case .loading = phase { return }
-        if let summary, now().timeIntervalSince(summary.generatedAt) < maxAge { return }
+        if let checkedAt, now().timeIntervalSince(checkedAt) < maxAge { return }
         await load()
     }
 }
