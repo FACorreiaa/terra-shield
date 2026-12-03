@@ -55,6 +55,22 @@ struct CycloneForecastTests {
         var empty = try decode(CycloneFixture.franklin)
         empty.attrs["forecast"] = .array([])
         #expect(empty.cycloneForecast == nil)
+
+        var other = try decode(TyphoonFixture.talim)
+        other.source = "gdacs"
+        #expect(other.cycloneForecast == nil)
+
+        var wind = try decode(TyphoonFixture.talim)
+        wind.type = .wind
+        #expect(wind.cycloneForecast == nil)
+    }
+
+    /// JMA's last report on a storm has only its analysis: no forecast, so no track to list.
+    @Test func onePointIsNoTrack() throws {
+        var event = try decode(TyphoonFixture.talim)
+        guard case .array(let points)? = event.attrs["forecast"] else { Issue.record("no points"); return }
+        event.attrs["forecast"] = .array(Array(points.prefix(1)))
+        #expect(event.cycloneForecast == nil)
     }
 
     /// A point without a position is left out; the rest keep their order by hour, and a figure
@@ -79,8 +95,9 @@ struct CycloneForecastTests {
         event.attrs["forecast"] = .array([
             .object(["tau": .number(1e300), "lon": .number(-70.7), "lat": .number(16.3)]),
             .object(["tau": .number(0), "lon": .number(-70.2), "lat": .number(14.5)]),
+            .object(["tau": .number(12), "lon": .number(-70.5), "lat": .number(15.4)]),
         ])
-        #expect(try #require(event.cycloneForecast).points.map(\.hoursAhead) == [0])
+        #expect(try #require(event.cycloneForecast).points.map(\.hoursAhead) == [0, 12])
     }
 
     /// Times read as the rest of the API's are, with or without fractional seconds.
@@ -89,6 +106,7 @@ struct CycloneForecastTests {
         event.attrs["forecast"] = .array([
             .object(["tau": .number(0), "lon": .number(-70.2), "lat": .number(14.5),
                      "at": .string("2023-08-22T00:00:00.000Z")]),
+            .object(["tau": .number(12), "lon": .number(-70.5), "lat": .number(15.4)]),
         ])
         event.attrs["forecastIssuedAt"] = .string("2023-08-22T03:00:00.250Z")
         let forecast = try #require(event.cycloneForecast)
@@ -117,6 +135,7 @@ struct CycloneForecastTests {
         #expect(jma.name(ofStormType: "LOW") == "extratropical low")
         #expect(jma.name(ofStormType: "Hurricane") == "hurricane")
         #expect(jma.name(ofStormType: "HU") == "HU")
+        #expect(jma.name(ofStormType: "熱帯低気圧") == "tropical cyclone")
     }
 
     /// A JMA typhoon has no `stormId`; its track has NHC's shape (ADR 37).
@@ -128,7 +147,7 @@ struct CycloneForecastTests {
         #expect(forecast.points.map(\.hoursAhead) == [0, 1, 3, 6, 9, 12, 15, 18, 21, 24, 48, 72, 96, 120])
         #expect(forecast.points.first?.coordinate == Coordinate(latitude: 25.5, longitude: 125.5))
         #expect(forecast.points.map(\.isEstimate) == [false, true] + Array(repeating: false, count: 12))
-        #expect(forecast.points[0].summary == "85 kt, typhoon")
+        #expect(forecast.points[0].summary == "85 kt, typhoon, analysed position")
         #expect(forecast.points[1].summary == "85 kt, typhoon, estimated position")
         #expect(forecast.points[12].summary == "60 kt, severe tropical storm")
         #expect(forecast.points[13].summary == "55 kt, extratropical low")
@@ -140,9 +159,16 @@ struct CycloneForecastTests {
         let talim = try #require(try decode(TyphoonFixture.talim).cycloneForecast)
         #expect(talim.reportLabel == "Report 55")
         #expect(talim.windNote == "Winds are 10-minute averages.")
+        #expect(talim.caption == "Report 55, issued 13 Sep, 12:45 UTC. Winds are 10-minute averages.")
         let franklin = try #require(try decode(CycloneFixture.franklin).cycloneForecast)
         #expect(franklin.reportLabel == "Advisory 006")
         #expect(franklin.windNote == nil)
+        #expect(franklin.caption == "Advisory 006, issued 22 Aug, 03:00 UTC")
+        var bare = franklin
+        bare.report = nil
+        #expect(bare.caption == "Issued 22 Aug, 03:00 UTC")
+        bare.issuedAt = nil
+        #expect(bare.caption == nil)
     }
 
     /// Two points for one hour would share a list id; the first is kept.

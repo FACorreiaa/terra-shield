@@ -23,15 +23,26 @@ public struct CycloneForecast: Sendable, Hashable {
     /// reads lower on a longer average.
     public var windNote: String? { windAveraging.map { "Winds are \($0) averages." } }
 
+    /// What the list is headed with: "Advisory 006, issued 22 Aug, 03:00 UTC", and how the winds are
+    /// averaged when the source says: "Report 55, issued 13 Sep, 12:45 UTC. Winds are 10-minute averages."
+    public var caption: String? {
+        let issued = issuedAt.map { "issued \(HazardEvent.utcDay($0)), \(Freshness.utcClock($0))" }
+        let source = [reportLabel, issued].compactMap { $0 }.joined(separator: ", ")
+        let parts = [source.isEmpty ? nil : source.prefix(1).uppercased() + source.dropFirst(), windNote]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ". ")
+    }
+
     /// Whose forecast it is: the codes for a storm's type are each agency's own.
     public enum Agency: Sendable, Hashable {
         case nhc, jma
 
         /// The type as the server's titles name it (`classifications` in sources/nhc/storms.go,
-        /// `classNames` in sources/jma/build.go); a code not listed reads as sent.
+        /// `classNames` in sources/jma/build.go); a code not listed reads as sent, unless it is JMA's
+        /// Japanese class name, which the server sends when there is no code in it.
         public func name(ofStormType code: String) -> String {
             let names = self == .nhc ? Self.nhcNames : Self.jmaNames
-            return names[code.uppercased()] ?? code
+            return names[code.uppercased()] ?? (code.allSatisfy(\.isASCII) ? code : "tropical cyclone")
         }
 
         private static let nhcNames = [
@@ -73,12 +84,19 @@ public struct CycloneForecast: Sendable, Hashable {
 
         public var id: Int { hoursAhead }
 
+        /// What the position is when it isn't a forecast. JMA's hour 0 is its analysis, which is also
+        /// where the pin is; NHC's is where its forecast starts.
+        private var positionNote: String? {
+            if isEstimate { return "estimated position" }
+            return agency == .jma && hoursAhead == 0 ? "analysed position" : nil
+        }
+
         /// "50 kt, tropical storm": the wind and the type the source gives for this point.
         public var summary: String? {
             let parts = [
                 windKt.map { "\(Figures.number($0)) kt" },
                 stormType.map(agency.name(ofStormType:)),
-                isEstimate ? "estimated position" : nil,
+                positionNote,
             ].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: ", ")
         }
@@ -89,7 +107,8 @@ extension HazardEvent {
     /// The track of an NHC storm (a tropical cyclone with a `stormId`) or a JMA typhoon (source
     /// `jma`), or nil for anything else: PTWC's tsunami forecasts also send `attrs.forecast`, and
     /// GDACS's cyclones have no track. A point without a position is left out, and so is a second
-    /// point for the same hour.
+    /// point for the same hour. One point is no track: JMA's last report on a storm has only its
+    /// analysis.
     public var cycloneForecast: CycloneForecast? {
         guard type == .tropicalCyclone, let agency = forecastAgency,
               case .array(let items)? = attrs["forecast"] else { return nil }
@@ -106,7 +125,7 @@ extension HazardEvent {
                 stormType: o["stormType"]?.stringValue, isEstimate: o["estimate"] == .bool(true))
         }
         .sorted { $0.hoursAhead < $1.hoursAhead }
-        guard !points.isEmpty else { return nil }
+        guard points.count > 1 else { return nil }
         let report: String?, issued: String?
         switch agency {
         case .nhc:

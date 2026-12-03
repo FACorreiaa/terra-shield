@@ -355,7 +355,7 @@ private struct ForecastTrack: View {
                 .tracking(ShieldTracking.micro)
                 .foregroundStyle(Color.faint)
                 .accessibilityAddTraits(.isHeader)
-            if let caption {
+            if let caption = forecast.caption {
                 Text(caption)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
@@ -376,16 +376,6 @@ private struct ForecastTrack: View {
             }
             .font(ShieldFont.meta)
         }
-    }
-
-    /// "Advisory 006, issued 22 Aug, 03:00 UTC", and how the winds are averaged when the source
-    /// says: "Report 55, issued 13 Sep, 12:45 UTC. Winds are 10-minute averages."
-    private var caption: String? {
-        let issued = forecast.issuedAt.map { "issued \(HazardEvent.utcDay($0)), \(Freshness.utcClock($0))" }
-        let report = [forecast.reportLabel, issued].compactMap { $0 }.joined(separator: ", ")
-        let parts = [report.isEmpty ? nil : report.prefix(1).uppercased() + report.dropFirst(), forecast.windNote]
-            .compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ". ")
     }
 
     /// "22 Aug, 12:00 UTC", or "Forecast hour 12" when the source sent no time: hours count from
