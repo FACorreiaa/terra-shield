@@ -22,7 +22,21 @@ import (
 // matched. Filters are bound parameters; only fixed SQL fragments are
 // concatenated.
 func (r *EventRepository) List(ctx context.Context, q domain.EventQuery) ([]domain.EventRecord, bool, error) {
-	return listEvents(ctx, r.pool, q)
+	if q.AsOf == nil {
+		return listEvents(ctx, r.pool, q)
+	}
+	// Replay runs per-row subqueries whose estimated cost crosses
+	// jit_above_cost once a few thousand rows were seen by `at`; compiling
+	// them cost 340 ms against a 43 ms query (ADR 39), so JIT is off for it.
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, false, fmt.Errorf("replay: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SET LOCAL jit = off"); err != nil {
+		return nil, false, fmt.Errorf("replay: %w", err)
+	}
+	return listEvents(ctx, tx, q)
 }
 
 // querier is a pool or a transaction.
@@ -85,12 +99,20 @@ func listEvents(ctx context.Context, db querier, q domain.EventQuery) ([]domain.
 		distance = "round((" + d + " / 1000)::numeric, 1)::float8"
 		order = d + ", "
 	}
+	from := "events e"
+	if q.AsOf != nil {
+		statuses := ""
+		if len(q.Statuses) > 0 {
+			statuses = b.arg(strs(q.Statuses))
+		}
+		from = "(" + replaySource(b.arg(*q.AsOf)+"::timestamptz", statuses) + ") e"
+	}
 	where := listFilters(&b, &q)
 	sql := `
 SELECT ` + recordColumns + `,
        ` + geometry + `,
        ` + distance + `
-FROM events e` + where + `
+FROM ` + from + where + `
 ORDER BY ` + order + `array_position(ARRAY['minor','moderate','severe','extreme'], e.severity) DESC, e.updated_at DESC, e.id
 LIMIT ` + b.arg(q.Limit+1)
 
@@ -293,4 +315,49 @@ func strs[T ~string](in []T) []string {
 		out[i] = string(v)
 	}
 	return out
+}
+
+// replaySource is the events table as Shield showed it at $at (ADR 39):
+// the rows seen active by then, with the same column names, and each
+// field a revision records (status, severity, source severity, title,
+// end) as it was then. A row is seen from its first sighting, or, with
+// none (it arrived ended, or was stored before migration 00017), from
+// its first revision back to active. updated_at is the last revision by
+// $at, else that sighting. Geometry and the rest are as stored now, and
+// so is a title changed alone (a rename alone is not a revision, ADR 6).
+//
+// statuses, when not empty, is the placeholder of the statuses the list
+// asks for: a row whose stored status is not one of them and whose
+// status no revision after $at records cannot match, so it is left out
+// before the per-row subqueries run.
+func replaySource(at, statuses string) string {
+	// then is column as it was at $at: the "from" of the first revision
+	// after $at that records key, or the stored value when none did. A
+	// revision's presence decides, not COALESCE: "from" can be null (no
+	// end yet, no source severity).
+	after := func(key string) string {
+		return `FROM event_revisions r WHERE r.event_id = ev.id AND r.at > ` + at + ` AND r.changes ? '` + key + `'`
+	}
+	then := func(key, column, cast string) string {
+		return `CASE WHEN EXISTS (SELECT 1 ` + after(key) + `)
+            THEN (SELECT (r.changes -> '` + key + `' ->> 'from')` + cast + ` ` + after(key) + ` ORDER BY r.at, r.id LIMIT 1)
+            ELSE ` + column + ` END`
+	}
+	seen := `COALESCE(ev.first_seen_at, (SELECT min(r.at) FROM event_revisions r
+            WHERE r.event_id = ev.id AND r.changes -> 'status' ->> 'to' = 'active'))`
+	where := `WHERE ` + seen + ` <= ` + at
+	if statuses != "" {
+		where += ` AND (ev.status = ANY(` + statuses + `) OR EXISTS (SELECT 1 ` + after("status") + `))`
+	}
+	return `SELECT ev.id, ev.source_id, ev.source_event_id, ev.type, ev.kind,
+       ` + then("status", "ev.status", "") + ` AS status,
+       ` + then("severity", "ev.severity", "") + ` AS severity,
+       ` + then("sourceSeverity", "ev.source_severity", "") + ` AS source_severity,
+       ` + then("title", "ev.title", "") + ` AS title,
+       ev.summary, ev.geom, ev.centroid, ev.started_at, ev.observed_at,
+       COALESCE((SELECT max(r.at) FROM event_revisions r WHERE r.event_id = ev.id AND r.at <= ` + at + `), ` + seen + `) AS updated_at,
+       ` + then("endedAt", "ev.ended_at", "::timestamptz") + ` AS ended_at,
+       ev.fetched_at, ev.url, ev.attrs, ev.first_seen_at
+FROM events ev
+` + where + ``
 }

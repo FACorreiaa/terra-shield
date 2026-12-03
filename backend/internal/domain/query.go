@@ -61,11 +61,24 @@ type EventQuery struct {
 	Since      *time.Time
 	Until      *time.Time
 	Limit      int
+	// AsOf, when set, lists events as Shield showed them then (replay):
+	// first seen by then, with status, severity, source severity, title,
+	// end and last update rebuilt from their revisions. Geometry and the
+	// other fields are as stored now. Statuses then filter the status at
+	// AsOf.
+	AsOf *time.Time
 
 	// Geometry asks for each event's GeoJSON geometry, simplified with
 	// tolerance SimplifyDegrees (0 keeps it exact).
 	Geometry        bool
 	SimplifyDegrees float64
+}
+
+// ReplayQuery is a replay of the map (ADR 39): Query with AsOf set, and
+// the zoom it is drawn at (clustered below zoom 6), if any.
+type ReplayQuery struct {
+	Query EventQuery
+	Zoom  *int
 }
 
 // ErrNotFound is what repositories return for a missing record.

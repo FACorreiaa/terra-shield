@@ -44,6 +44,14 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/events`.
     /// - Remark: Generated from `#/paths//v1/events/get(listEvents)`.
     func listEvents(_ input: Operations.ListEvents.Input) async throws -> Operations.ListEvents.Output
+    /// The map as Shield showed it at a past minute (timeline replay).
+    ///
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/replay`.
+    /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)`.
+    func replayEvents(_ input: Operations.ReplayEvents.Input) async throws -> Operations.ReplayEvents.Output
     /// One event with its full geometry, source and change history.
     ///
     /// - Remark: HTTP `GET /v1/events/{id}`.
@@ -160,6 +168,22 @@ extension APIProtocol {
         headers: Operations.ListEvents.Input.Headers = .init()
     ) async throws -> Operations.ListEvents.Output {
         try await listEvents(Operations.ListEvents.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// The map as Shield showed it at a past minute (timeline replay).
+    ///
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/replay`.
+    /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)`.
+    public func replayEvents(
+        query: Operations.ReplayEvents.Input.Query,
+        headers: Operations.ReplayEvents.Input.Headers = .init()
+    ) async throws -> Operations.ReplayEvents.Output {
+        try await replayEvents(Operations.ReplayEvents.Input(
             query: query,
             headers: headers
         ))
@@ -855,6 +879,11 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Event/distanceKm`.
             public var distanceKm: Swift.Double?
+            /// Only on replay (`/v1/replay`): true, as the event's shape and the fields no revision records (summary, observedAt, attrs, countries) are as stored now, not as they were at `asOf`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Event/geometryCurrent`.
+            public var geometryCurrent: Swift.Bool?
             /// Creates a new `Event`.
             ///
             /// - Parameters:
@@ -879,6 +908,7 @@ public enum Components {
             ///   - url: The official source page.
             ///   - attrs: Type- and source-specific attributes, documented in docs/attrs.md.
             ///   - distanceKm: Only on a `near` query: distance in km from the point to the event's geometry, to 0.1 km; 0 when the point is inside a warning area or footprint.
+            ///   - geometryCurrent: Only on replay (`/v1/replay`): true, as the event's shape and the fields no revision records (summary, observedAt, attrs, countries) are as stored now, not as they were at `asOf`.
             public init(
                 id: Swift.String,
                 source: Swift.String,
@@ -900,7 +930,8 @@ public enum Components {
                 fetchedAt: Foundation.Date,
                 url: Swift.String? = nil,
                 attrs: Components.Schemas.Event.AttrsPayload,
-                distanceKm: Swift.Double? = nil
+                distanceKm: Swift.Double? = nil,
+                geometryCurrent: Swift.Bool? = nil
             ) {
                 self.id = id
                 self.source = source
@@ -923,6 +954,7 @@ public enum Components {
                 self.url = url
                 self.attrs = attrs
                 self.distanceKm = distanceKm
+                self.geometryCurrent = geometryCurrent
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -946,6 +978,7 @@ public enum Components {
                 case url
                 case attrs
                 case distanceKm
+                case geometryCurrent
             }
         }
         /// - Remark: Generated from `#/components/schemas/Cluster`.
@@ -1115,6 +1148,10 @@ public enum Components {
             public var truncated: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/EventList/generatedAt`.
             public var generatedAt: Foundation.Date
+            /// Only on replay: the minute the list shows (`at` rounded down).
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventList/asOf`.
+            public var asOf: Foundation.Date?
             /// Creates a new `EventList`.
             ///
             /// - Parameters:
@@ -1122,22 +1159,26 @@ public enum Components {
             ///   - clusters:
             ///   - truncated: More events matched than limit.
             ///   - generatedAt:
+            ///   - asOf: Only on replay: the minute the list shows (`at` rounded down).
             public init(
                 events: [Components.Schemas.Event],
                 clusters: [Components.Schemas.Cluster],
                 truncated: Swift.Bool,
-                generatedAt: Foundation.Date
+                generatedAt: Foundation.Date,
+                asOf: Foundation.Date? = nil
             ) {
                 self.events = events
                 self.clusters = clusters
                 self.truncated = truncated
                 self.generatedAt = generatedAt
+                self.asOf = asOf
             }
             public enum CodingKeys: String, CodingKey {
                 case events
                 case clusters
                 case truncated
                 case generatedAt
+                case asOf
             }
         }
         /// A GeoJSON geometry (RFC 7946), WGS 84, longitude first.
@@ -1225,25 +1266,33 @@ public enum Components {
             public var features: [Components.Schemas.EventFeature]
             /// - Remark: Generated from `#/components/schemas/EventFeatureCollection/truncated`.
             public var truncated: Swift.Bool?
+            /// Only on replay: the minute the collection shows (`at` rounded down).
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventFeatureCollection/asOf`.
+            public var asOf: Foundation.Date?
             /// Creates a new `EventFeatureCollection`.
             ///
             /// - Parameters:
             ///   - _type:
             ///   - features:
             ///   - truncated:
+            ///   - asOf: Only on replay: the minute the collection shows (`at` rounded down).
             public init(
                 _type: Components.Schemas.EventFeatureCollection._TypePayload,
                 features: [Components.Schemas.EventFeature],
-                truncated: Swift.Bool? = nil
+                truncated: Swift.Bool? = nil,
+                asOf: Foundation.Date? = nil
             ) {
                 self._type = _type
                 self.features = features
                 self.truncated = truncated
+                self.asOf = asOf
             }
             public enum CodingKeys: String, CodingKey {
                 case _type = "type"
                 case features
                 case truncated
+                case asOf
             }
         }
         /// - Remark: Generated from `#/components/schemas/Revision`.
@@ -3982,6 +4031,416 @@ public enum Operations {
             /// Error envelope.
             ///
             /// - Remark: Generated from `#/paths//v1/events/get(listEvents)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationGeoJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/geo+json":
+                    self = .applicationGeoJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationGeoJson:
+                    return "application/geo+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationGeoJson
+                ]
+            }
+        }
+    }
+    /// The map as Shield showed it at a past minute (timeline replay).
+    ///
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/replay`.
+    /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)`.
+    public enum ReplayEvents {
+        public static let id: Swift.String = "replayEvents"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/replay/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// RFC 3339; rounded down to the minute. At most 90 days back (400, code replay_too_old) and not ahead of the server's clock by more than a minute (400, code replay_future); up to a minute ahead reads as now. A past minute is cached 5 minutes; one within 2 minutes of now, still filling, 15 seconds like the live list.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/at`.
+                public var at: Foundation.Date
+                /// minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/bbox`.
+                public var bbox: Components.Parameters.BBox?
+                /// Map zoom level; drives clustering and geometry simplification.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/zoom`.
+                public var zoom: Components.Parameters.Zoom?
+                /// Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
+                ///
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/category`.
+                public var category: Components.Parameters.Category?
+                /// Comma-separated event types, as on /v1/events: hazards only unless conflict or volcanic_ash is named.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/type`.
+                public var _type: Swift.String?
+                /// Comma-separated severities, as they were at `at`.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/severity`.
+                public var severity: Swift.String?
+                /// Comma-separated kinds.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/kind`.
+                public var kind: Swift.String?
+                /// Comma-separated source ids.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/source`.
+                public var source: Swift.String?
+                /// ISO 3166-1 alpha-2.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/country`.
+                public var country: Swift.String?
+                /// lon,lat, as on /v1/events.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/near`.
+                public var near: Swift.String?
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/radiusKm`.
+                public var radiusKm: Swift.Double?
+                /// Accepted for parity with /v1/events: empty or active only (400 otherwise), as replay lists what was active at `at`.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/status`.
+                public var status: Swift.String?
+                /// Accepted for parity with /v1/events. Every event replay lists was active at `at`, and an active event matches any window (ADR 36), so it narrows nothing.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/since`.
+                public var since: Foundation.Date?
+                /// As on /v1/events, by the event's start (`startedAt`, else `observedAt`) as stored now.
+                ///
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/until`.
+                public var until: Foundation.Date?
+                /// - Remark: Generated from `#/paths/v1/replay/GET/query/limit`.
+                public var limit: Swift.Int?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - at: RFC 3339; rounded down to the minute. At most 90 days back (400, code replay_too_old) and not ahead of the server's clock by more than a minute (400, code replay_future); up to a minute ahead reads as now. A past minute is cached 5 minutes; one within 2 minutes of now, still filling, 15 seconds like the live list.
+                ///   - bbox: minLon,minLat,maxLon,maxLat in WGS 84. minLon greater than maxLon crosses the antimeridian.
+                ///   - zoom: Map zoom level; drives clustering and geometry simplification.
+                ///   - category: Comma-separated categories (menus), each standing for its types (see Category). `category=conflicts` is how conflicts are asked for, `category=ash` volcanic ash advisories.
+                ///   - _type: Comma-separated event types, as on /v1/events: hazards only unless conflict or volcanic_ash is named.
+                ///   - severity: Comma-separated severities, as they were at `at`.
+                ///   - kind: Comma-separated kinds.
+                ///   - source: Comma-separated source ids.
+                ///   - country: ISO 3166-1 alpha-2.
+                ///   - near: lon,lat, as on /v1/events.
+                ///   - radiusKm:
+                ///   - status: Accepted for parity with /v1/events: empty or active only (400 otherwise), as replay lists what was active at `at`.
+                ///   - since: Accepted for parity with /v1/events. Every event replay lists was active at `at`, and an active event matches any window (ADR 36), so it narrows nothing.
+                ///   - until: As on /v1/events, by the event's start (`startedAt`, else `observedAt`) as stored now.
+                ///   - limit:
+                public init(
+                    at: Foundation.Date,
+                    bbox: Components.Parameters.BBox? = nil,
+                    zoom: Components.Parameters.Zoom? = nil,
+                    category: Components.Parameters.Category? = nil,
+                    _type: Swift.String? = nil,
+                    severity: Swift.String? = nil,
+                    kind: Swift.String? = nil,
+                    source: Swift.String? = nil,
+                    country: Swift.String? = nil,
+                    near: Swift.String? = nil,
+                    radiusKm: Swift.Double? = nil,
+                    status: Swift.String? = nil,
+                    since: Foundation.Date? = nil,
+                    until: Foundation.Date? = nil,
+                    limit: Swift.Int? = nil
+                ) {
+                    self.at = at
+                    self.bbox = bbox
+                    self.zoom = zoom
+                    self.category = category
+                    self._type = _type
+                    self.severity = severity
+                    self.kind = kind
+                    self.source = source
+                    self.country = country
+                    self.near = near
+                    self.radiusKm = radiusKm
+                    self.status = status
+                    self.since = since
+                    self.until = until
+                    self.limit = limit
+                }
+            }
+            public var query: Operations.ReplayEvents.Input.Query
+            /// - Remark: Generated from `#/paths/v1/replay/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ReplayEvents.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ReplayEvents.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ReplayEvents.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.ReplayEvents.Input.Query,
+                headers: Operations.ReplayEvents.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Strong validator; send it back as If-None-Match.
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/headers/ETag`.
+                    public var eTag: Components.Headers.ETag?
+                    /// public, max-age=15 (ADR 16: below the shortest poll interval).
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/headers/Cache-Control`.
+                    public var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - eTag: Strong validator; send it back as If-None-Match.
+                    ///   - cacheControl: public, max-age=15 (ADR 16: below the shortest poll interval).
+                    public init(
+                        eTag: Components.Headers.ETag? = nil,
+                        cacheControl: Components.Headers.CacheControl? = nil
+                    ) {
+                        self.eTag = eTag
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ReplayEvents.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.EventList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.EventList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            default:
+                                try throwUnexpectedResponseBody(
+                                    expectedContent: "application/json",
+                                    body: self
+                                )
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/replay/GET/responses/200/content/application\/geo+json`.
+                    case applicationGeoJson(Components.Schemas.EventFeatureCollection)
+                    /// The associated value of the enum case if `self` is `.applicationGeoJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationGeoJson`.
+                    /// - SeeAlso: `.applicationGeoJson`.
+                    public var applicationGeoJson: Components.Schemas.EventFeatureCollection {
+                        get throws {
+                            switch self {
+                            case let .applicationGeoJson(body):
+                                return body
+                            default:
+                                try throwUnexpectedResponseBody(
+                                    expectedContent: "application/geo+json",
+                                    body: self
+                                )
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ReplayEvents.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ReplayEvents.Output.Ok.Headers = .init(),
+                    body: Operations.ReplayEvents.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// Events as they were at `at`.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ReplayEvents.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ReplayEvents.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            case notModified(Components.Responses.NotModified)
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            public static var notModified: Self {
+                .notModified(.init())
+            }
+            /// The associated value of the enum case if `self` is `.notModified`.
+            ///
+            /// - Throws: An error if `self` is not `.notModified`.
+            /// - SeeAlso: `.notModified`.
+            public var notModified: Components.Responses.NotModified {
+                get throws {
+                    switch self {
+                    case let .notModified(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notModified",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// A parameter is malformed.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request took longer than 10 s, or the database is unreachable (code `unavailable`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses.Unavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses.Unavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/replay/get(replayEvents)/responses/default`.
             ///
             /// HTTP response code: `default`.
             case `default`(statusCode: Swift.Int, Components.Responses._Error)

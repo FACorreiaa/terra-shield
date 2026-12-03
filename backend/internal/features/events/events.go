@@ -57,6 +57,7 @@ func (*Feature) Name() string { return "events" }
 func (f *Feature) Register(r *server.Routes) error {
 	r.V1.GET("/events", f.list)
 	r.V1.GET("/events/:id", f.detail)
+	r.V1.GET("/replay", f.replay)
 	return nil
 }
 
@@ -90,9 +91,14 @@ func (f *Feature) list(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
+	return f.respond(c, p, nil, maxAge)
+}
+
+// respond answers a list or a replay (asOf set) with JSON or GeoJSON.
+func (f *Feature) respond(c *echo.Context, p listParams, asOf *time.Time, maxAge time.Duration) error {
 	c.Response().Header().Add("Vary", "Accept")
 	if wantsGeoJSON(c.Request().Header.Get("Accept")) {
-		return f.listGeoJSON(c, p)
+		return f.listGeoJSON(c, p, asOf, maxAge)
 	}
 
 	q := p.query
@@ -119,6 +125,12 @@ func (f *Feature) list(c *echo.Context) error {
 	}
 	page.Events = toWireList(singles)
 	page.Truncated = truncated
+	if asOf != nil {
+		page.AsOf = asOf
+		for i := range page.Events {
+			page.Events[i].GeometryCurrent = true
+		}
+	}
 
 	etagSource, err := json.Marshal(page)
 	if err != nil {
@@ -131,7 +143,7 @@ func (f *Feature) list(c *echo.Context) error {
 	return httpx.Cached(c, mimeJSON, body, httpx.ETag(etagSource), maxAge)
 }
 
-func (f *Feature) listGeoJSON(c *echo.Context, p listParams) error {
+func (f *Feature) listGeoJSON(c *echo.Context, p listParams, asOf *time.Time, maxAge time.Duration) error {
 	q := p.query
 	q.Geometry = true
 	if p.zoom != nil {
@@ -141,9 +153,10 @@ func (f *Feature) listGeoJSON(c *echo.Context, p listParams) error {
 	if err != nil {
 		return err
 	}
-	fc := featureCollection{Type: "FeatureCollection", Features: make([]feature, 0, len(recs)), Truncated: truncated}
+	fc := featureCollection{Type: "FeatureCollection", Features: make([]feature, 0, len(recs)), Truncated: truncated, AsOf: asOf}
 	for i := range recs {
 		ev := FromRecord(&recs[i])
+		ev.GeometryCurrent = asOf != nil
 		fc.Features = append(fc.Features, feature{Type: "Feature", ID: ev.ID, Geometry: recs[i].Geometry, Properties: ev})
 	}
 	body, err := json.Marshal(fc)

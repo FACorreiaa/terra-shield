@@ -68,23 +68,32 @@ func (r *EventRepository) Upsert(ctx context.Context, sourceID string, events []
 
 // adoptSuperseded carries a new version's history on from the warnings it
 // replaces (MeteoAlarm): their revisions move onto it, and the change
-// across versions is recorded as one of its own: a severity change, and,
-// when every one it replaces had ended, that it is active again.
+// across versions is recorded as one of its own: a severity change, and
+// a status change, when every one it replaces had ended and it is active
+// again, or when one was active and it arrives ended (the warning ended
+// with this version; /v1/changes reports it and replay ends it here).
 func adoptSuperseded(ctx context.Context, q *eventsdb.Queries, sourceID string, id uuid.UUID, e *domain.Event, prior eventsdb.SupersededRow) error {
 	if err := q.AdoptSupersededRevisions(ctx, eventsdb.AdoptSupersededRevisionsParams{
 		EventID: id, SourceID: sourceID, Supersedes: e.Supersedes,
 	}); err != nil {
 		return err
 	}
-	if prior.Severity == "" || e.Status != domain.StatusActive {
-		return nil // nothing stored to carry on, or arrived ended
+	active := e.Status == domain.StatusActive
+	if prior.Severity == "" || (!active && !prior.AnyActive) {
+		return nil // nothing stored to carry on, or ended before and after
 	}
 	changes := map[string]any{}
 	if prior.Severity != e.Severity {
 		changes["severity"] = map[string]any{"from": prior.Severity, "to": e.Severity}
 	}
-	if !prior.AnyActive {
+	switch {
+	case active && !prior.AnyActive:
 		changes["status"] = map[string]any{"from": string(domain.StatusResolved), "to": string(domain.StatusActive)}
+	case !active:
+		changes["status"] = map[string]any{"from": string(domain.StatusActive), "to": string(e.Status)}
+		if e.EndedAt != nil {
+			changes["endedAt"] = map[string]any{"from": nil, "to": e.EndedAt}
+		}
 	}
 	if len(changes) == 0 {
 		return nil
