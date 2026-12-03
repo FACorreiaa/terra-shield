@@ -177,8 +177,8 @@ struct FilterSheet: View {
 
     // MARK: Status
 
-    /// Active events always show; this adds the resolved ones, faded with a checkmark. The
-    /// window applies to their last update, as it does to active events, not to when they ended.
+    /// Active events always show; this adds the resolved ones, faded with a checkmark. The window
+    /// applies to when they ended, else their last update (ADR 36).
     private var statusToggle: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
             switchRow("Include resolved", symbol: "checkmark.circle", isOn: $model.query.includeResolved, disabled: false)
@@ -213,14 +213,21 @@ struct FilterSheet: View {
 
     // MARK: Window
 
+    /// Only resolved events are windowed (ADR 36), so the sheet says active ones stay.
     private var windowPicker: some View {
-        Picker("Updated in the last", selection: $model.query.window) {
-            ForEach(EventQuery.windows, id: \.self) { window in
-                Text(EventQuery.windowLabel(window)).tag(Optional(window))
+        VStack(alignment: .leading, spacing: ShieldSpace.s2) {
+            Picker("Updated in the last", selection: $model.query.window) {
+                ForEach(EventQuery.windows, id: \.self) { window in
+                    Text(EventQuery.windowLabel(window)).tag(Optional(window))
+                }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text("Events still going on always show, however old their last update.")
+                .font(ShieldFont.meta)
+                .foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
     }
 
     // MARK: Layout

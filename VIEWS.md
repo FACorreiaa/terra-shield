@@ -142,7 +142,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      saved (an optional key, so filters saved before it still load). Resolved events are faded with
      a `muted` checkmark on the map (no pulse, below active ones), sort last in lists, and read
      "Resolved · ended 50 min ago" in `ok` where a row or card would show freshness. The time
-     window applies to their last update.
+     window applies only to them, by when they ended (else their last update); active events
+     always match (ADR 36), and the sheet says so under the picker.
    - The strip never counts resolved events. Server clusters don't say how many of theirs are
      resolved, so while resolved events are included, "Observed events" and "High severity"
      show "–" wherever clusters are on screen (Open: a cluster status split).

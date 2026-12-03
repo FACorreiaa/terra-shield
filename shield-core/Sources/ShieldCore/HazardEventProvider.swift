@@ -33,10 +33,10 @@ public struct EventQuery: Sendable, Hashable {
     public func matches(_ e: HazardEvent, now: Date = .now) -> Bool {
         guard types.contains(e.type), e.severity >= minimumSeverity, kinds.contains(e.kind) else { return false }
         if !includeResolved, e.status == .resolved { return false }
-        // A resolved event by when it ended (else its last update), an active one by its last
-        // update: the server's rule (PR #23), so a live patch agrees with the next load.
-        let windowed = e.isResolved ? (e.endedAt ?? e.updatedAt) : e.updatedAt
-        if let window, now.timeIntervalSince(windowed) > window { return false }
+        // An active event is still going on, so it matches any window (an eruption since 2002); a
+        // resolved one matches by when it ended, else its last update. The server's rule (ADR 36),
+        // so a live patch agrees with the next load.
+        if e.isResolved, let window, now.timeIntervalSince(e.endedAt ?? e.updatedAt) > window { return false }
         if let country, !e.countries.contains(where: { $0.iso2 == country }) { return false }
         return true
     }
