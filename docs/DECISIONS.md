@@ -212,6 +212,7 @@
       - Client-action tools (`map_fit`, `filters_set`, `layer_set`, `event_open`, …) become `action` stream events that the client applies. They never round-trip.
       - Tool names are `snake_case`, because Anthropic and OpenAI allow only letters, digits, `_` and `-`. Stream action types are dotted (`map.fit`), the web's naming.
       - Tool schemas use one neutral dialect that each adapter renders: every property listed in `required`, optional ones nullable, no numeric or length bounds. Bounds are checked by the parsers.
+      - Anthropic's tools are **not strict** (first live check, 2026-12-03). Strict tools allow at most 24 optional and 16 union-typed parameters across a request; Ask's 17 tools have 28 optionals, and replay adds more. That adapter renders an optional field as a plain type left out of `required`. Every tool still validates its own input and answers a bad one with an error result the model can correct.
     - **History.**
       - Kept server-side for 24 hours after the last turn, under a random id, with no IP and no identity. Message text is never logged.
       - Each provider's native transcript is replayed unchanged, so thinking blocks and Gemini's thought signatures stay valid.
@@ -235,6 +236,7 @@
       4. The clients, Apple first (mobile first).
       5. The Gemini and OpenAI adapters, plus failover.
       6. MCP.
+    - **Number.** Planned as ADR 39; replay merged under that number first (#92), so this is ADR 40.
     - **Gate.** No key exists (product first), so every adapter test runs on stub servers whose streams are hand-built from each provider's docs. A stub accepts any request, so it cannot prove the provider would. Each provider stays off until a live check with the owner's key passes: about 20 scripted questions, run once, with the cost approved first. The live streams then become the fixtures.
 41. **Related events: one volcano's reports linked, never merged** (owner, 2026-12-02: "Related links, no merge"; BACKLOG item 5; ADR 40 is the AI agent's). `GET /v1/events/{id}` gains `related`: the other sources' events for the same volcano, each `{id, source, type, kind, status, title}`, official warnings first, then by source, then active first; at most 10; an empty list for every other type. Lists, replay, counts and the stream are unchanged, so another source's change never moves a list ETag and ash stays opt-in. Each id opens through the detail endpoint like any other, an opt-in type included.
     - **The key is the GVP volcano number** (`attrs.vnum`). USGS's alert levels (ADR 35) and the VAAC's ash (ADR 38) already carried it; EONET's volcanoes now carry it too, parsed from the Smithsonian page EONET links (`volcano.cfm?vn=` on volcano.si.edu, six digits as the VAAC gives them). An attrs change is a write, so every stored EONET volcano gains it on its next poll, and each sends one `updated` on the stream then. GDACS's volcanoes carry no number and link to nothing.
