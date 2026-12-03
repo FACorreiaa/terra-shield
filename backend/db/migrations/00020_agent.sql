@@ -1,5 +1,5 @@
 -- +goose Up
--- Ask, the agent (ADR 39). Conversations are anonymous: no IP, no
+-- Ask, the agent (ADR 40). Conversations are anonymous: no IP, no
 -- identity, deleted 24 hours after their last turn. native is the
 -- provider's own transcript; summary_text the plain history a hand-off to
 -- another provider carries. leased_until holds a conversation for the one

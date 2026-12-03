@@ -23,7 +23,7 @@ type Repositories struct {
 	WarningAreas *WarningAreaRepository
 	// NWSZones are NOAA's public forecast zones, for tsunami warnings.
 	NWSZones *NWSZoneRepository
-	// Agent is Ask's conversations and spend (ADR 39).
+	// Agent is Ask's conversations and spend (ADR 40).
 	Agent *AgentRepository
 }
 

@@ -117,7 +117,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/stream`.
     /// - Remark: Generated from `#/paths//v1/stream/get(streamEvents)`.
     func streamEvents(_ input: Operations.StreamEvents.Input) async throws -> Operations.StreamEvents.Output
-    /// Ask, the agent (ADR 39) - the providers that are on, the limits and the disclaimer.
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
     ///
     /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
     ///
@@ -340,7 +340,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Ask, the agent (ADR 39) - the providers that are on, the limits and the disclaimer.
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
     ///
     /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
     ///
@@ -7715,7 +7715,7 @@ public enum Operations {
             }
         }
     }
-    /// Ask, the agent (ADR 39) - the providers that are on, the limits and the disclaimer.
+    /// Ask, the agent (ADR 40) - the providers that are on, the limits and the disclaimer.
     ///
     /// A 503 means Ask is off: no provider is configured (code `agent_off`), or the day's budget is spent (code `agent_resting`, until 00:00 UTC). Clients hide or disable Ask then. docs/agent.md is the full contract.
     ///

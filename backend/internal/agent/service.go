@@ -1,4 +1,4 @@
-// Package agent is Shield's Ask agent (ADR 39): a provider-neutral loop
+// Package agent is Shield's Ask agent (ADR 40): a provider-neutral loop
 // over one tool registry, conversations kept 24 hours without identity,
 // and failover to the next enabled provider in a new conversation.
 package agent

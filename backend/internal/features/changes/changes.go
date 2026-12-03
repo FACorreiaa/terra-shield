@@ -130,7 +130,7 @@ func (f *Feature) list(c *echo.Context) error {
 }
 
 // ParseQuery validates the parameters of GET /v1/changes the way the
-// endpoint does, for callers outside HTTP (the agent's tools, ADR 39), and
+// endpoint does, for callers outside HTTP (the agent's tools, ADR 40), and
 // returns the query and the list limit.
 func ParseQuery(v url.Values, now time.Time) (domain.ChangeQuery, int, error) {
 	q := domain.ChangeQuery{Since: now.Add(-DefaultWindow)}

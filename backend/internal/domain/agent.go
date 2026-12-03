@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// AgentRetention is how long an idle Ask conversation is kept (ADR 39).
+// AgentRetention is how long an idle Ask conversation is kept (ADR 40).
 const AgentRetention = 24 * time.Hour
 
 // ErrConversationBusy is a conversation another turn is running on.

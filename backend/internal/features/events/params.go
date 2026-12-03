@@ -23,7 +23,7 @@ type listParams struct {
 }
 
 // ParseQuery validates the filters of GET /v1/events the way the endpoint
-// does, for callers outside HTTP (the agent's tools, ADR 39). zoom and its
+// does, for callers outside HTTP (the agent's tools, ADR 40). zoom and its
 // clustering rules are the map's, so they are not read.
 func ParseQuery(v url.Values) (domain.EventQuery, error) {
 	v2 := url.Values{}

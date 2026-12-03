@@ -32,7 +32,7 @@ type Deps struct {
 	Aircraft  aircraft.Finder
 	Bases     bases.Repository
 	Historic  historic.Repository
-	// Agent is Ask (ADR 39); nil answers 503.
+	// Agent is Ask (ADR 40); nil answers 503.
 	Agent       agent.Service
 	AgentLimits agent.Limits
 	Logger      *slog.Logger

@@ -143,7 +143,7 @@ func TestSchemaMatchesInputs(t *testing.T) {
 	}
 }
 
-// The neutral schema keeps every provider's rules (ADR 39): every
+// The neutral schema keeps every provider's rules (ADR 40): every
 // property required, no extra properties, no bounds, valid names.
 func TestSchemaRules(t *testing.T) {
 	r := newRegistry(t, &stubs{})

@@ -1,5 +1,5 @@
 // Package llm is the port between Shield's agent loop and a model
-// provider (ADR 39). Each adapter speaks one wire format (Anthropic
+// provider (ADR 40). Each adapter speaks one wire format (Anthropic
 // Messages, Gemini generateContent, OpenAI Chat Completions) and owns its
 // native transcript, so tool calls and thinking blocks are replayed exactly
 // as the provider produced them. Nothing here names a vendor.
@@ -99,7 +99,7 @@ type StepResult struct {
 }
 
 // Failover errors: the agent moves to the next provider on any of these
-// (ADR 39). Adapters wrap them, so errors.Is works.
+// (ADR 40). Adapters wrap them, so errors.Is works.
 var (
 	// ErrUnavailable is an outage, overload or rate limit that outlasted
 	// the SDK's own retries.

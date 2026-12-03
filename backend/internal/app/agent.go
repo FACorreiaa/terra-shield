@@ -14,7 +14,7 @@ import (
 	aircraftfeature "shield/internal/features/aircraft"
 )
 
-// agentConfig is Ask's environment (ADR 39, docs/agent.md "Providers").
+// agentConfig is Ask's environment (ADR 40, docs/agent.md "Providers").
 // Provider keys come with each adapter; with none set, Ask answers 503.
 type agentConfig struct {
 	DefaultProvider string   `env:"AGENT_DEFAULT_PROVIDER" envDefault:"anthropic"`

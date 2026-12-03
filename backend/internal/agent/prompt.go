@@ -7,7 +7,7 @@ import (
 )
 
 // SystemPrompt is the same for every turn and provider, so the provider's
-// cache keeps it with the tools (ADR 39). Everything that changes per turn
+// cache keeps it with the tools (ADR 40). Everything that changes per turn
 // (the time, the map, the selection) goes in the user message instead.
 const SystemPrompt = `You are Ask, the assistant inside Shield, a live map of natural hazards and armed conflicts drawn from official and scientific sources (USGS, GDACS, national weather services, tropical cyclone warning centers, NASA FIRMS and others).
 

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// limiter bounds Ask per client IP (ADR 39): one turn at a time, and so
+// limiter bounds Ask per client IP (ADR 40): one turn at a time, and so
 // many an hour and a day, so a few clients cannot spend the day's budget.
 // It is in memory: one API pod today; with more, each pod counts its own.
 type limiter struct {

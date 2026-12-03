@@ -1,4 +1,4 @@
-// Package agent mounts Ask (ADR 39, docs/agent.md): GET /v1/agent,
+// Package agent mounts Ask (ADR 40, docs/agent.md): GET /v1/agent,
 // POST /v1/agent/messages (one turn, as server-sent events) and DELETE
 // /v1/agent/conversations/{id}.
 package agent

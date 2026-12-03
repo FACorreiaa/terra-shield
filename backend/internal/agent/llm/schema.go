@@ -1,6 +1,6 @@
 package llm
 
-// Schema is the one tool-input dialect every adapter renders (ADR 39). It
+// Schema is the one tool-input dialect every adapter renders (ADR 40). It
 // is the common subset of Anthropic strict tools, OpenAI strict function
 // calling and Gemini's OpenAPI schema:
 //   - objects list properties in order, and every property is required;

@@ -15,7 +15,7 @@ type AgentStore interface {
 }
 
 // AgentTask deletes Ask conversations idle past domain.AgentRetention
-// (ADR 39), hourly. A conversation is already refused once past it; this
+// (ADR 40), hourly. A conversation is already refused once past it; this
 // only frees the rows.
 type AgentTask struct {
 	store  AgentStore

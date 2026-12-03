@@ -14,7 +14,7 @@ import (
 	"shield/internal/store/agentdb"
 )
 
-// AgentRepository stores Ask's conversations and spend (ADR 39).
+// AgentRepository stores Ask's conversations and spend (ADR 40).
 type AgentRepository struct {
 	q   *agentdb.Queries
 	now func() time.Time

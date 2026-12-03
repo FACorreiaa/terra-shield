@@ -1,4 +1,4 @@
-// Package tools is the agent's one tool registry (ADR 39): data tools that
+// Package tools is the agent's one tool registry (ADR 40): data tools that
 // read Shield's own repositories in-process, and client-action tools that
 // the stream carries to the app. Every provider sees the same list, and the
 // MCP server (phase 2) serves its data tools.
