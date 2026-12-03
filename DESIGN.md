@@ -381,7 +381,9 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
   heat control (⌥⌘E; not ⌥⌘H, which is the system's Hide Others on the Mac and in browsers). Status is one switch, "Include resolved", with the line "Adds events that
   ended or were cancelled in the window, shown faded."; its chip reads "With resolved". The window
   applies only to resolved events, by when they ended (else their last update); an active event
-  always matches, as on the server (ADR 36), and the sheet says so under the picker.
+  always matches, as on the server (ADR 36). Its section reads "Ended in the last" and is greyed out
+  unless "Include resolved" is on; while greyed out, the window is no chip and isn't counted (owner,
+  2026-12-03, apps and web).
 - Resolved markers never join a local cluster, and give way to active markers when they collide.
 
 ### 10.7 Sources & attribution

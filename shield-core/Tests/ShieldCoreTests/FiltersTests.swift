@@ -20,8 +20,9 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         q.minimumSeverity = .severe
         q.kinds = [.warning]
         q.window = 7 * 86400
-        #expect(q.activeFilters == [.types, .severity, .kinds, .window])
-        #expect(q.activeFilters.map(q.label) == ["Earthquake", "Severe+", "Warnings only", "7 d"])
+        q.includeResolved = true
+        #expect(q.activeFilters == [.types, .severity, .kinds, .window, .status])
+        #expect(q.activeFilters.map(q.label) == ["Earthquake", "Severe+", "Warnings only", "7 d", "With resolved"])
 
         q.types = [.flood, .storm]
         #expect(q.label(for: .types) == "Flood, Storm")
@@ -35,14 +36,27 @@ private func freshStore(_ name: String = #function) -> FilterStore {
         #expect(q.label(for: .window) == "Any time")
     }
 
-    @Test func removingResetsOneDimension() {
+    /// The window only holds resolved events (ADR 36), so without them it filters nothing: no chip,
+    /// not counted, and kept for when they are included again.
+    @Test func theWindowIsAFilterOnlyWithResolvedIncluded() {
         var q = EventQuery()
+        q.window = 3600
+        #expect(!q.windowApplies)
+        #expect(q.activeFilters.isEmpty && q.isDefault)
+        q.includeResolved = true
+        #expect(q.windowApplies)
+        #expect(q.activeFilters == [.window, .status])
+        #expect(q.removing(.status).window == 3600)
+    }
+
+    @Test func removingResetsOneDimension() {
+        var q = EventQuery(includeResolved: true)
         q.minimumSeverity = .extreme
         q.window = 3600
         let r = q.removing(.severity)
         #expect(r.minimumSeverity == .minor)
         #expect(r.window == 3600)
-        #expect(r.removing(.window).isDefault)
+        #expect(r.removing(.window).activeFilters == [.status])
     }
 }
 

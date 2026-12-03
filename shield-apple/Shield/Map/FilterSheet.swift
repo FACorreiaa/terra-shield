@@ -21,7 +21,7 @@ struct FilterSheet: View {
                 }
                 section("Minimum severity") { severityPicker }
                 section("Kind") { kindToggles }
-                section("Updated in the last") { windowPicker }
+                section("Ended in the last") { windowPicker }
                 section("Status") { statusToggle }
                 if model.provider.supportsHistoric {
                     section("Historic sites") {
@@ -213,17 +213,21 @@ struct FilterSheet: View {
 
     // MARK: Window
 
-    /// Only resolved events are windowed (ADR 36), so the sheet says active ones stay.
+    /// Only resolved events are windowed (ADR 36), so the picker is greyed out without them, and the
+    /// sheet says active ones stay.
     private var windowPicker: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-            Picker("Updated in the last", selection: $model.query.window) {
+            Picker("Ended in the last", selection: $model.query.window) {
                 ForEach(EventQuery.windows, id: \.self) { window in
                     Text(EventQuery.windowLabel(window)).tag(Optional(window))
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            Text("Events still going on always show, however old their last update.")
+            .disabled(!model.query.windowApplies)
+            Text(model.query.windowApplies
+                ? "Events still going on always show."
+                : "Turn on Include resolved to use this. Events still going on always show.")
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
