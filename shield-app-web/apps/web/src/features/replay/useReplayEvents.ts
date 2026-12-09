@@ -12,6 +12,9 @@ import { api } from "@/lib/api/client.ts";
 
 /** The server caches a past minute this long: it changes only when rows are deleted. */
 const FRAME_MS = 300_000;
+/** The newest minutes are still settling: the server keeps them 15 s, and so do we. */
+const SETTLING_MS = 120_000;
+const SETTLING_FRAME_MS = 15_000;
 /** A scrub leaves dozens of frames behind, each up to a few thousand events. */
 const FRAME_GC_MS = 60_000;
 
@@ -77,7 +80,9 @@ function useReplayEvents(view: View, query: EventQuery, at: Date | undefined): R
       ),
     enabled: replaying,
     placeholderData: (previous, previousQuery) => (sameSession(previousQuery, session) ? previous : undefined),
-    staleTime: FRAME_MS,
+    staleTime: () => (at !== undefined && Date.now() - at.getTime() < SETTLING_MS ? SETTLING_FRAME_MS : FRAME_MS),
+    // A refusal is the server's answer, not a hiccup: asking again only delays the words.
+    retry: false,
     gcTime: FRAME_GC_MS,
   });
   const last = useLastGood(events, replaying, session);

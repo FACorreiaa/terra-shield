@@ -2,7 +2,8 @@ import type { ReactElement, RefObject } from "react";
 import { useCallback } from "react";
 
 import type { EventQuery } from "@/domain/filters.ts";
-import { canReset, DEFAULT_QUERY } from "@/domain/filters.ts";
+import { canReset, DEFAULT_QUERY, isDefault } from "@/domain/filters.ts";
+import { inReplay, resetInReplay } from "@/domain/replay.ts";
 import { useReplay } from "@/features/replay/replayContext.ts";
 
 import { resetFilters, useSavedFilters } from "./filterPrefs.ts";
@@ -27,8 +28,13 @@ function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElemen
   const replaying = useReplay().at !== undefined;
   // As the apps: Reset also turns the heat layer off, and shows while it is on.
   const reset = useCallback(() => {
+    if (replaying) {
+      onChange(resetInReplay(query));
+      return;
+    }
     resetFilters({ ...DEFAULT_QUERY, country: query.country });
-  }, [query.country]);
+  }, [replaying, onChange, query]);
+  const resettable = replaying ? !isDefault(inReplay(query)) : canReset(query) || showsDetections;
   const done = useCallback(() => {
     dialog.current?.close();
   }, [dialog]);
@@ -40,11 +46,11 @@ function FilterSheet({ dialog, query, onChange }: FilterSheetProps): ReactElemen
     >
       <div className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center border-b border-hairline bg-panel px-2 py-1">
         <span>
-          {!canReset(query) && !showsDetections ? undefined : (
+          {resettable ? (
             <button type="button" onClick={reset} className={HEADER_BUTTON}>
               Reset
             </button>
-          )}
+          ) : undefined}
         </span>
         <h2 id="filters-title" className="text-headline">
           Filters

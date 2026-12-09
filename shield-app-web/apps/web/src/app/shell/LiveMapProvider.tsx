@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { View } from "@/domain/viewport.ts";
 import { FlightsProvider } from "@/features/flights/FlightsProvider.tsx";
+import { useNow } from "@/lib/useNow.ts";
 
 import type { LiveMap } from "./liveMapContext.ts";
 import { LiveMapContext } from "./liveMapContext.ts";
@@ -16,20 +17,6 @@ import { SourceLookupContext } from "./useSourceHealth.ts";
  * API zoom 2 at phone and desktop sizes), so the map's first report doesn't load everything again.
  */
 const WHOLE_WORLD: View = { zoom: 2, bbox: "-180,-85,180,85" };
-const CLOCK_TICK_MS = 30_000;
-
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, CLOCK_TICK_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
-}
 
 /**
  * Holds the live map's state above the routes and both shells, so neither a route change nor

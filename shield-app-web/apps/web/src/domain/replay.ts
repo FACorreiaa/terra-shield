@@ -67,6 +67,28 @@ function withRange(from: ReplayPosition, range: ReplayRange, now: Date): ReplayP
   return { range, newest, position: clamped(range, range.steps - back) };
 }
 
+/**
+ * The same time on a grid that ends at the newest frame now. A bar held open for hours, or kept while
+ * another section was open, would otherwise end where it began, and its oldest frames fall past 90 days.
+ */
+function current(from: ReplayPosition, now: Date): ReplayPosition {
+  return newestFrame(from.range, now) === from.newest ? from : withRange(from, from.range, now);
+}
+
+/**
+ * Reset, in replay: only the filters replay applies. The resolved switch, its window and the heat
+ * layer are the live map's, and come back with it as they were.
+ */
+function resetInReplay(query: EventQuery): EventQuery {
+  const { types, minimumSeverity, kinds } = DEFAULT_QUERY;
+  return { ...query, types, minimumSeverity, kinds };
+}
+
+/** The list's "Reset filters": every filter, or in replay only those replay applies. The country stays. */
+function resetQuery(query: EventQuery, replaying: boolean): EventQuery {
+  return replaying ? resetInReplay(query) : { ...DEFAULT_QUERY, country: query.country };
+}
+
 /** "1 Dec, 14:00 UTC". */
 function replayTime(at: Date): string {
   return `${utcDay(at)}, ${utcClock(at)}`;
@@ -119,10 +141,13 @@ function replayStatus(load: ReplayLoad): LiveStatus {
 export type { ReplayPosition, ReplayQuery, ReplayRange };
 export {
   clamped,
+  current,
   frameAt,
   inReplay,
   REPLAY_RANGES,
   replayStatus,
+  resetInReplay,
+  resetQuery,
   replayTime,
   serverMinute,
   startReplay,
