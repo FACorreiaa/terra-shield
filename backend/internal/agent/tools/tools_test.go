@@ -27,6 +27,8 @@ type stubs struct {
 	lastChanges domain.ChangeQuery
 	changes     []domain.Change
 	fires       []domain.FireDetection
+	sites       []domain.HistoricSite
+	lastSites   domain.HistoricQuery
 	tooLarge    bool
 }
 
@@ -101,21 +103,22 @@ type basesStub struct{}
 
 func (basesStub) InBox(context.Context, *domain.BBox) ([]domain.MilitaryBase, error) { return nil, nil }
 
-type historicStub struct{}
+type historicStub struct{ s *stubs }
 
 func (historicStub) Grid(context.Context, domain.HistoricQuery, float64) ([]domain.HistoricCell, error) {
 	return nil, nil
 }
 
-func (historicStub) Points(context.Context, domain.HistoricQuery, int) ([]domain.HistoricSite, bool, error) {
-	return nil, false, nil
+func (h historicStub) Points(_ context.Context, q domain.HistoricQuery, _ int) ([]domain.HistoricSite, bool, error) {
+	h.s.lastSites = q
+	return h.s.sites, false, nil
 }
 
 func newRegistry(t *testing.T, s *stubs) *Registry {
 	t.Helper()
 	d := Deps{
 		Events: s, Countries: countriesStub{}, Changes: changesStub{s}, Fires: firesStub{s}, Sources: sourcesStub{s},
-		Aircraft: aircraftStub{s}, Bases: basesStub{}, Historic: historicStub{}, Now: func() time.Time { return now },
+		Aircraft: aircraftStub{s}, Bases: basesStub{}, Historic: historicStub{s}, Now: func() time.Time { return now },
 	}
 	r, err := NewRegistry(append(DataTools(d), ActionTools()...)...)
 	if err != nil {
@@ -517,6 +520,56 @@ func TestPickingFromACappedReadSaysSo(t *testing.T) {
 	}
 	if res := run(t, r, nil, "search_events", `{}`); strings.Contains(res.Content, "partial") {
 		t.Errorf("a plain search is in the store's order: %s", res.Content)
+	}
+}
+
+// The live eval's question: the model put a site 80 km from Fuego at 59 km
+// when it worked distances out itself.
+func TestPlacesNearAPointCarryTheirDistance(t *testing.T) {
+	s := &stubs{sites: []domain.HistoricSite{
+		{QID: "Q-far", Name: "Holy Spirit Cathedral", Lat: 14.833663, Lon: -91.520289},
+		{QID: "Q-out", Name: "Outside the circle", Lat: 15.3, Lon: -89.9}, // in the box, about 140 km away
+		{QID: "Q-near", Name: "Antigua Guatemala", Lat: 14.5573, Lon: -90.7339},
+	}}
+	r := newRegistry(t, s)
+	res := run(t, r, nil, "historic_sites", `{"near":[-90.880,14.473],"radiusKm":100}`)
+	var out struct {
+		Places []struct {
+			ID string `json:"wikidata"`
+			Km *int   `json:"distanceKm"`
+		} `json:"places"`
+	}
+	if err := json.Unmarshal([]byte(res.Content), &out); err != nil || res.IsError {
+		t.Fatalf("%s", res.Content)
+	}
+	if len(out.Places) != 2 || out.Places[0].ID != "Q-near" || *out.Places[0].Km != 18 || out.Places[1].ID != "Q-far" || *out.Places[1].Km != 80 {
+		t.Errorf("%s", res.Content)
+	}
+	if bb := s.lastSites.BBox; bb == nil || bb.MinLat > 14.473-0.89 || bb.MaxLat < 14.473+0.89 || bb.MinLon > -90.880-0.92 || bb.MaxLon < -90.880+0.92 {
+		t.Errorf("the box sent to the store does not hold the circle: %+v", bb)
+	}
+	if res := run(t, r, nil, "historic_sites", `{"bbox":[-92,13,-89,16]}`); strings.Contains(res.Content, "distanceKm") || strings.Count(res.Content, "wikidata") != 3 {
+		t.Errorf("a box query keeps every site and gives no distance: %s", res.Content)
+	}
+	for _, bad := range []string{`{}`, `{"bbox":[-92,13,-89,16],"near":[-90,14]}`, `{"radiusKm":10}`, `{"near":[-90,14],"radiusKm":0}`, `{"near":[-90,14],"radiusKm":501}`, `{"near":[200,14]}`, `{"near":[1]}`} {
+		if res := run(t, r, nil, "military_bases", bad); !res.IsError {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
+func TestAreaAtTheEdgesOfTheMap(t *testing.T) {
+	a, err := parseArea(nil, []float64{179.9, 0}, nil)
+	if err != nil || a.bbox.MinLon <= a.bbox.MaxLon || a.bbox.MinLon > 179.9 || a.bbox.MaxLon < -180 {
+		t.Errorf("across the antimeridian: %+v, %v", a.bbox, err)
+	}
+	r := 200.0
+	a, err = parseArea(nil, []float64{10, 89.5}, &r)
+	if err != nil || a.bbox.MaxLat != 90 || a.bbox.MinLon != -180 || a.bbox.MaxLon != 180 {
+		t.Errorf("at the pole: %+v, %v", a.bbox, err)
+	}
+	if d := greatCircleKm(-9.14, 38.72, -0.13, 51.51); d < 1580 || d > 1600 { // Lisbon to London
+		t.Errorf("Lisbon to London %.0f km", d)
 	}
 }
 
