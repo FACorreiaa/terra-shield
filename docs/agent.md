@@ -1,7 +1,7 @@
 # Ask: the Shield agent (ADR 40)
 
-This is the contract for the backend, web and Apple sessions. The API lands in `api/openapi.yaml` with the backend core
-PR; until then this page is the source of truth. Nothing here is live: no provider key exists yet (product first).
+This is the contract for the backend, web and Apple sessions. The API is in `api/openapi.yaml`, and the generated
+Swift and TypeScript clients have it. Nothing here is live: Ask is off until a provider key is set on the server.
 
 ## Endpoints
 
@@ -100,6 +100,30 @@ round-trip: the client applies them and the server assumes they were applied. Be
 | `event.open` | `id` | Always an event a tool returned in this conversation. Same as opening `?event=<id>`. A gone event shows its 404 state. |
 | `country.open` | `iso2` | |
 | `events.highlight` | `ids` | Likewise only events a tool returned. A ring like the selection ring; cleared on the next turn or any map tap. |
+
+## Local development
+
+Build the panels against a scripted model: no key, no cost. It runs the real server, loop and tools on your local data;
+only the model's words are scripted (`internal/agent/messages/stub`).
+
+```sh
+cd backend
+make ask-stub        # terminal 1: the scripted model on 127.0.0.1:18092
+make run-ask-stub    # terminal 2: Shield on :8080, with Ask on
+```
+
+Migrate the local database first (`make migrate`): Ask's tables are migration 00020.
+
+| The message contains | What streams back |
+|---|---|
+| anything else | `tool` events, an `events.highlight` action, a short answer listing up to three events, `done` with their citations |
+| a hazard word (`quake`, `flood`, `storm`, `hurricane`, `volcano`, …) | the same, for that hazard |
+| `zoom`, `fly` or `show` | a `map.fit` action to Lisbon and `done`, with **no text** |
+| `error` | `error` with code `unavailable` |
+| `slow` | the default, ten times slower (for Stop and the heartbeat) |
+
+Every scripted answer starts with "(Ask stub, no model.)". Like Claude Haiku 5.5, the stub refuses sampling parameters
+and an assistant prefill.
 
 ## Tools (server side)
 

@@ -7,7 +7,7 @@ PG_PORT      := 55440
 export DATABASE_URL      ?= postgres://shield:shield@127.0.0.1:$(PG_PORT)/shield?sslmode=disable
 export TEST_DATABASE_URL ?= postgres://shield:shield@127.0.0.1:$(PG_PORT)/postgres?sslmode=disable
 
-.PHONY: db-up db-down run worker budget migrate migrate-status seed-countries seed-warning-areas routes build test lint generate sqlc-check docker
+.PHONY: db-up db-down run worker ask-stub run-ask-stub budget migrate migrate-status seed-countries seed-warning-areas routes build test lint generate sqlc-check docker
 
 db-up: ## start local PostGIS on $(PG_PORT)
 	@docker start $(PG_CONTAINER) 2>/dev/null || docker run -d --restart unless-stopped --platform linux/amd64 --name $(PG_CONTAINER) \
@@ -24,6 +24,14 @@ run:
 
 worker:
 	go run ./cmd/shield worker
+
+# Ask with a scripted model: no key, no cost (docs/agent.md, "Local
+# development"). Run ask-stub in one terminal and run-ask-stub in another.
+ask-stub:
+	go run ./cmd/ask-stub
+
+run-ask-stub:
+	ANTHROPIC_API_KEY=stub ANTHROPIC_BASE_URL=http://127.0.0.1:18092 ANTHROPIC_MODEL=ask-stub go run ./cmd/shield serve
 
 # S2.7 budget (p95 <= 200 ms, <= 300 KB gzipped) against a running server
 # with data: start it with `RATE_LIMIT_RPS=0 make run`, or point
