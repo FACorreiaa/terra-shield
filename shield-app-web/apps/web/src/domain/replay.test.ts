@@ -1,13 +1,17 @@
+import type { EventKind } from "@shield/api-client";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { EventQuery } from "./filters.ts";
 import { activeFilters, DEFAULT_QUERY } from "./filters.ts";
 import type { ReplayRange } from "./replay.ts";
 import {
   clamped,
+  current,
   frameAt,
   inReplay,
   REPLAY_RANGES,
   replayStatus,
+  resetInReplay,
   replayTime,
   serverMinute,
   startReplay,
@@ -17,6 +21,7 @@ import {
 
 const NOW = new Date("2026-12-03T14:37:20Z");
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 function range(id: ReplayRange["id"]): ReplayRange {
   const found = REPLAY_RANGES.find((each) => each.id === id);
@@ -71,6 +76,37 @@ describe(toReplayQuery, () => {
     const live = { ...DEFAULT_QUERY, includeResolved: true, windowSeconds: 3600, minimumSeverity: "severe" } as const;
     expect(activeFilters(live)).toStrictEqual(["severity", "window", "status"]);
     expect(activeFilters(inReplay(live))).toStrictEqual(["severity"]);
+  });
+});
+
+describe(current, () => {
+  it("moves the grid to end now, keeping the time", () => {
+    const held = { ...startReplay(NOW), position: 160 };
+    const later = new Date(NOW.getTime() + 5 * HOUR_MS);
+    expect(current(held, NOW)).toBe(held);
+    const moved = current(held, later);
+    expect(frameAt(moved)).toStrictEqual(frameAt(held));
+    expect(moved.position).toBe(155);
+    expect(frameAt({ ...moved, position: moved.range.steps }).getTime()).toBe(Date.parse("2026-12-03T19:00:00Z"));
+  });
+});
+
+describe(resetInReplay, () => {
+  it("puts back only what replay applies", () => {
+    const query: EventQuery = {
+      ...DEFAULT_QUERY,
+      minimumSeverity: "severe",
+      kinds: new Set<EventKind>(["warning"]),
+      includeResolved: true,
+      windowSeconds: 3600,
+      country: "CL",
+    };
+    expect(resetInReplay(query)).toStrictEqual({
+      ...DEFAULT_QUERY,
+      includeResolved: true,
+      windowSeconds: 3600,
+      country: "CL",
+    });
   });
 });
 

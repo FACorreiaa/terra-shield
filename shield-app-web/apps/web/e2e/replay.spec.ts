@@ -64,10 +64,14 @@ test.describe("replay, desktop", () => {
     await page.getByRole("button", { name: "1 hour earlier" }).click();
     const fourBack = new Date(newest - 4 * HOUR_MS).toISOString();
     await expect.poll(() => served.asked.at(-1)?.get("at")).toBe(fourBack);
+    const time = page.getByRole("region", { name: "Replay controls" }).getByText(/ UTC · /u);
+    const words = await time.textContent();
+    const shown = words?.split(" · ")[0];
 
     // The radio itself is visually hidden: its label takes the press.
     await page.getByRole("radiogroup", { name: "Replay range" }).getByText("24 h").click();
     await expect(page.getByRole("button", { name: "10 minutes later" })).toBeEnabled();
+    await expect(time).toHaveText(new RegExp(`^${shown ?? "none"} · `, "u"));
     expect(served.asked.at(-1)?.get("at")).toBe(fourBack);
   });
 
@@ -124,8 +128,10 @@ test.describe("replay, desktop", () => {
     const before = served.layers.length;
     await page.keyboard.press("h");
     await page.keyboard.press("a");
-    await page.getByRole("button", { name: "1 hour earlier" }).click();
-    await expect.poll(() => served.asked.length).toBe(2);
+    // A new view is what would load a layer: none may go out for it.
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(() => served.asked.length).toBeGreaterThanOrEqual(2);
+    await page.waitForTimeout(1000);
     expect(served.layers).toHaveLength(before);
     await page.keyboard.press("t");
     await expect(heat).toHaveAttribute("aria-pressed", "true");
@@ -148,6 +154,8 @@ test.describe("replay, desktop", () => {
     await page.getByRole("button", { name: /^Filters/u }).click();
     await expect(sheet.getByText(/^Replay lists the events that were active then\./u)).toBeVisible();
     await expect(sheet.getByRole("switch", { name: /resolved|heat/iu })).toHaveCount(0);
+    // Nothing replay applies is set: no Reset to clear the live map's choices with.
+    await expect(sheet.getByRole("button", { name: "Reset" })).toHaveCount(0);
     await sheet.getByRole("button", { name: "Done" }).click();
 
     await page.getByRole("button", { name: "Back to live" }).click();

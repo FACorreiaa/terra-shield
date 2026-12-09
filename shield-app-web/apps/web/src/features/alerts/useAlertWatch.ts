@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { regions, subscribeRegions } from "@/features/regions/regionStore.ts";
 import { fetchRegionEvents, regionView } from "@/features/regions/useRegionEvents.ts";
+import { leaveReplay } from "@/features/replay/leaveReplay.ts";
 import { liveFeed } from "@/lib/live/liveFeed.ts";
 
 import { addAlerts, baseline, noteMissed, setBaseline } from "./alertStore.ts";
@@ -42,6 +43,8 @@ function useAlertWatch(): void {
       },
       announce: (alert, region) => {
         announce(alert, region, (eventId) => {
+          // The alert is about now: its event opens on the live map.
+          leaveReplay();
           void router.navigate({ to: "/map", search: { event: eventId } });
         });
       },

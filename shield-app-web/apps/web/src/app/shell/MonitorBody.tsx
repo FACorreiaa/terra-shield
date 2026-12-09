@@ -2,8 +2,8 @@ import type { ReactElement } from "react";
 import { useCallback } from "react";
 
 import { conflictCount } from "@/domain/conflicts.ts";
-import { DEFAULT_QUERY } from "@/domain/filters.ts";
 import { listFootnote } from "@/domain/listNotes.ts";
+import { resetQuery } from "@/domain/replay.ts";
 import { ConflictSection } from "@/features/conflicts/ConflictSection.tsx";
 import { EventList } from "@/features/events/EventList.tsx";
 import { EmptyView, LoadingRows, NothingLoaded } from "@/features/monitor/ListStates.tsx";
@@ -18,9 +18,10 @@ function MonitorBody(): ReactElement {
     useLiveMap();
   const retry = useRetry();
   const zoomOut = useZoomOut();
+  const replaying = shown?.asOf !== undefined;
   const reset = useCallback(() => {
-    setQuery({ ...DEFAULT_QUERY, country: query.country });
-  }, [setQuery, query.country]);
+    setQuery(resetQuery(query, replaying));
+  }, [replaying, setQuery, query]);
   // Offline or failed: the words for that, never a claim about a view that didn't load.
   const problem = status.retry ? "You’re offline." : failure;
   const empty = list.length === 0 && clusters.length === 0;

@@ -1,9 +1,11 @@
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
-import { frameAt, startReplay, withRange } from "@/domain/replay.ts";
+import { current, frameAt, startReplay, withRange } from "@/domain/replay.ts";
+import { useNow } from "@/lib/useNow.ts";
 
+import { onLeaveReplay } from "./leaveReplay.ts";
 import type { Replay } from "./replayContext.ts";
 import { ReplayContext } from "./replayContext.ts";
 
@@ -22,10 +24,20 @@ interface ReplayProviderProps {
  */
 function ReplayProvider({ onMap, goToMap, children }: ReplayProviderProps): ReactElement {
   const [held, setHeld] = useState<ReplayPosition>();
-  const bar = onMap ? held : undefined;
+  useEffect(
+    () =>
+      onLeaveReplay(() => {
+        setHeld(undefined);
+      }),
+    [],
+  );
+  // The grid ends at the present, however long the bar was open or held off the Monitor; the time it
+  // stands at stays put.
+  const now = useNow();
+  const bar = useMemo(() => (onMap && held !== undefined ? current(held, now) : undefined), [onMap, held, now]);
   const replaying = bar !== undefined;
   const show = useCallback((position: number) => {
-    setHeld((was) => (was === undefined ? was : { ...was, position }));
+    setHeld((was) => (was === undefined ? was : { ...current(was, new Date()), position }));
   }, []);
   const setRange = useCallback((range: ReplayRange) => {
     setHeld((was) => (was === undefined ? was : withRange(was, range, new Date())));
