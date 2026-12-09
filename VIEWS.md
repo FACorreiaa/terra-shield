@@ -715,6 +715,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Back returns:** following a link adds a history step, unlike choosing another event in the
        list, which replaces it. Each report opens at its top, Back included, with focus on its
        title. Closing the second report replaces its step, so Back after Close opens the first one.
+     - **Gone keeps the rows** (DESIGN.md §10.3, as the apps since #114): when the open report's source
+       drops it, the rows it had stay under the banner, still links, since the other sources may still
+       publish theirs.
    - **Apple, Also reported by** (ADR 41): the web's row and words. The other report loads before it
      replaces this one, with a spinner in its row, so the sheet never empties; if it doesn't load the
      row says "Couldn’t open this report. Try again.", or "Its source no longer publishes this
