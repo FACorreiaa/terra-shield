@@ -437,16 +437,40 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
         #expect(!m.openedFromLink)
     }
 
-    /// Once: the detail shown again later (after a search, say) leaves VoiceOver where it was.
+    /// Once: the detail shown again later (after a search, or a live update) leaves VoiceOver where
+    /// it was. A late call for the report before leaves the new one's request alone.
     @Test func theTitleOfAReportOpenedFromALinkIsFocusedOnce() async throws {
         let other = event()
         let (p, m) = await held([other])
         await opening(m, other, from: p)
         p.release(other.id)
         await m.settleRelated()
-        m.titleFocused()
+        #expect(m.openedFromLink)
+        m.titleFocused(e.id)
+        #expect(m.openedFromLink, "a late call for the last report cleared this one's")
+        m.titleFocused(other.id)
+        #expect(!m.openedFromLink)
+        m.apply(.upsert(other))
+        await m.settleArea()
         #expect(!m.openedFromLink)
         #expect(m.selectedEventID == other.id)
+    }
+
+    /// Gone, then a refetch fails: still Gone, with its links, not a bare failure.
+    @Test func aFailedRefreshKeepsGone() async throws {
+        let other = event()
+        let p = DetailProvider(events: [e])
+        p.answer(e.id, with: .success(EventDetail(event: e, geometry: .point(e.centroid), related: [link(to: other)])))
+        let m = LiveMapModel(provider: p, debounce: .zero)
+        m.viewportDidChange(MapViewport(box: .world, zoom: 9))
+        await m.settle()
+        m.selectedEventID = e.id
+        await m.settleArea()
+        m.apply(.removed(e.id))
+        p.answer(e.id, with: .failure(URLError(.timedOut)))
+        m.apply(.upsert(e))
+        await m.settleArea()
+        #expect(m.selectedDetail == .gone(e, related: [link(to: other)]))
     }
 
     /// Withdrawn by its source, a report keeps its links: the others may still be published, and

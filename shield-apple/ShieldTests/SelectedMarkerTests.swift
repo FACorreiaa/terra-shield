@@ -136,8 +136,10 @@ final class SelectedMarkerTests: XCTestCase {
 
         // The other report at the same spot, from this one's "Also reported by": it takes the
         // freed place in one pass, never folded with the first into a "2" on the way.
+        let clusters = coordinator.localClustersAdded
         open(b)
         always("the two reports flashed a cluster") { !clustered(on: map) }
+        XCTAssertEqual(coordinator.localClustersAdded, clusters, "MapKit drew a cluster between two polls")
         XCTAssertTrue(shows(b, on: map))
         XCTAssertEqual(selected(on: map), [b.id])
         XCTAssertEqual(model.selectedEventID, b.id)
@@ -148,7 +150,8 @@ final class SelectedMarkerTests: XCTestCase {
     }
 
     /// A marker tapped beside the freed one keeps its view (and VoiceOver its place). Only a marker
-    /// standing apart can be tapped: at the same spot, the open one hides it.
+    /// standing apart can be tapped: at the same spot, the open one hides it. So this guards against
+    /// replacing the new selection on every change, not against a cluster.
     func testATappedMarkerKeepsItsView() throws {
         let a = event("usgs-volcano")
         var b = event("eonet")
@@ -194,8 +197,9 @@ final class SelectedMarkerTests: XCTestCase {
     func testAnUpdateKeepsTheFreedMarkerOut() throws {
         let a = event("usgs-volcano"), b = event("eonet")
         let map = try shownMap([a, b])
+        wait("the two never clustered") { clustered(on: map) }
         open(a)
-        wait("the selected event stayed in the cluster") { shows(a, on: map) }
+        wait("the selected event stayed in the cluster") { shows(a, on: map) && !clustered(on: map) }
 
         var updated = a
         updated.title = "usgs-volcano, updated"
@@ -218,9 +222,12 @@ final class SelectedMarkerTests: XCTestCase {
         wait("the selected event never showed") { shows(a, on: map) }
         XCTAssertFalse(clustered(on: map), "clustered below zoom 6")
 
-        for _ in 0..<2 {
+        for round in 0..<2 {
+            let clusters = coordinator.localClustersAdded
             zoomedIn = true
             render()
+            // The first time, MapKit folds it in and it is taken out; after that it stays out.
+            if round == 0 { wait("MapKit never clustered them") { coordinator.localClustersAdded > clusters } }
             wait("the selected event stayed in the cluster") { shows(a, on: map) && selected(on: map) == [a.id] }
             zoomedIn = false
             render()
@@ -236,6 +243,7 @@ final class SelectedMarkerTests: XCTestCase {
         let a = event("usgs-volcano"), b = event("eonet")
         model.select(a)
         let map = try shownMap([a, b])
+        wait("MapKit never clustered them") { coordinator.localClustersAdded > 0 }
         wait("the selected event never showed") { shows(a, on: map) }
         always("MapKit folded it into a cluster later") { shows(a, on: map) }
         XCTAssertEqual(model.selectedEventID, a.id)

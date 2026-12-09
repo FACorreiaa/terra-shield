@@ -415,8 +415,10 @@ public final class LiveMapModel {
     /// (after a search, say) leaves VoiceOver where the reader put it.
     public private(set) var openedFromLink = false
 
-    /// The detail moved VoiceOver to the title of a report opened from a link.
-    public func titleFocused() {
+    /// The detail moved VoiceOver to the title of `id`, a report opened from a link. A late call for
+    /// a report no longer shown leaves the next one's request alone.
+    public func titleFocused(_ id: UUID) {
+        guard id == selectedEventID else { return }
         openedFromLink = false
     }
     /// Internal for tests.
@@ -816,8 +818,11 @@ public final class LiveMapModel {
                     self.selectedEventID = nil
                 }
             case .failure:
-                if case .loaded = self.selectedDetail { return }
-                self.selectedDetail = .failed
+                // A failed refresh keeps what is shown: the last detail, or Gone with its links.
+                switch self.selectedDetail {
+                case .loaded, .gone: return
+                default: self.selectedDetail = .failed
+                }
             }
         }
     }

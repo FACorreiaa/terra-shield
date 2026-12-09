@@ -24,8 +24,8 @@ struct EventDetailView: View {
     var openRelated: ((RelatedEvent) -> Void)? = nil
     /// VoiceOver starts at the title: this report replaced the one whose link was tapped.
     var focusesTitle = false
-    /// Called once VoiceOver was moved there, so it happens once per link.
-    var titleFocused: () -> Void = {}
+    /// Called with the event once VoiceOver was moved there, so it happens once per link.
+    var titleFocused: (UUID) -> Void = { _ in }
     /// The type's background behind the header (DESIGN.md §12); the gallery turns it off.
     var headerArt = true
     var close: () -> Void
@@ -85,7 +85,7 @@ struct EventDetailView: View {
             // Once the new report is laid out: focus set in the same update is dropped.
             guard focusesTitle, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             titleHasFocus = true
-            titleFocused()
+            titleFocused(event.id)
         }
     }
 
