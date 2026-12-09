@@ -113,7 +113,10 @@ struct HazardMapView {
         private var hazards = AnnotationSet(isConflict: false)
         /// The conflicts layer (ADR 27): its own events and clusters, never mixed with hazards.
         private var conflictSet = AnnotationSet(isConflict: true)
-        private var events: [UUID: EventAnnotation] { hazards.events.merging(conflictSet.events) { a, _ in a } }
+        /// An event's live annotation, in either layer.
+        private func annotation(for id: UUID) -> EventAnnotation? {
+            hazards.events[id] ?? conflictSet.events[id]
+        }
         private var selectedID: UUID?
         /// The selected event, once MapKit put it in a local cluster and it was taken out again: its
         /// marker joins none until another is selected.
@@ -152,7 +155,10 @@ struct HazardMapView {
             self.selectedID = selectedID
             self.localClustering = localClustering
             self.staleSources = staleSources
-            // The last one to leave a cluster may join one again.
+            // The last one to leave a cluster may join one again. Not swapped for the new selection
+            // in the same pass: a twin at the same spot, now selected, takes `.required` priority
+            // in this update, so the returning one gives way to it rather than clustering
+            // (SelectedMarkerTests).
             let returning = freedID.flatMap { $0 == selectedID ? nil : $0 }
             if returning != nil { freedID = nil }
 
@@ -178,7 +184,8 @@ struct HazardMapView {
         /// its view, and VoiceOver its place. Replaced like the others crossing zoom 6, because its
         /// `clusteringIdentifier` can't change in place.
         private func freeSelection(on map: MKMapView) {
-            guard let selectedID, freedID != selectedID, let annotation = events[selectedID],
+            guard localClustering, let selectedID, freedID != selectedID,
+                  let annotation = annotation(for: selectedID),
                   map.annotations.contains(where: { cluster in
                       (cluster as? MKClusterAnnotation)?.memberAnnotations.contains { $0 === annotation } == true
                   }) else { return }
@@ -376,7 +383,7 @@ struct HazardMapView {
         }
 
         private func restyleVisibleMarkers(on map: MKMapView) {
-            for annotation in events.values {
+            for annotation in [hazards.events.values, conflictSet.events.values].joined() {
                 guard let view = map.view(for: annotation) as? EventMarkerView else { continue }
                 configure(view, for: annotation)
             }
@@ -385,7 +392,7 @@ struct HazardMapView {
         private func syncSelection(on map: MKMapView) {
             let current = map.selectedAnnotations.compactMap { $0 as? EventAnnotation }.first
             guard current?.event.id != selectedID else { return }
-            if let selectedID, let annotation = events[selectedID] {
+            if let selectedID, let annotation = annotation(for: selectedID) {
                 map.selectAnnotation(annotation, animated: true)
             } else if let current {
                 map.deselectAnnotation(current, animated: true)
@@ -559,7 +566,9 @@ struct HazardMapView {
             guard selectedID != nil, views.contains(where: { $0.annotation is MKClusterAnnotation }) else { return }
             // Not while MapKit is still adding them.
             Task { @MainActor [weak self, weak map] in
-                guard let self, let map else { return }
+                // A tap on empty map in between already cleared the model; the next update
+                // deselects. Selecting it again here would undo the tap.
+                guard let self, let map, self.selectedID == self.model.selectedEventID else { return }
                 self.freeSelection(on: map)
                 self.syncSelection(on: map)
             }
@@ -612,7 +621,7 @@ struct HazardMapView {
             }
             // A refresh replaces a changed event's annotation, which deselects the old one; only
             // a deselect of the live annotation means the user cleared the selection.
-            guard let a = annotation as? EventAnnotation, events[a.event.id] === a,
+            guard let a = annotation as? EventAnnotation, self.annotation(for: a.event.id) === a,
                   model.selectedEventID == a.event.id else { return }
             model.selectedEventID = nil
         }

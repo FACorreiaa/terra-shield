@@ -329,13 +329,15 @@ components, names and copy.
      button **Open official source** (accent, ⌘L).
      Under it, **Also reported by** (ADR 41), only when other sources list the same volcano: the type
      glyph, the source's name, "{kind} · Active" or "Resolved", and that record's own title. A row
-     opens that report in this one's place, from its top.
+     opens that report in this one's place, from its top. VoiceOver moves to the new title once; the
+     same report shown again later leaves VoiceOver where the reader put it.
   7. `RevisionTimeline`: vertical, newest first, with each change in words ("Severity Moderate →
      Severe", "Area grew", "Status resolved") and its time.
   8. Footer: the disclaimer (§2), plus a Share link.
 - **States:** *Stale* shows a `warning` banner at the top. *Resolved* shows a "Resolved 3 h ago" `ok`
   chip, and the header desaturates. *Gone (404)* shows "This event is no longer published by its
-  source" with a link to the source.
+  source" with a link to the source, and keeps the **Also reported by** rows it had: the other
+  sources may still publish theirs.
 
 ### 10.4 Saved regions (Phase 3 build)
 Build only after the 10-strangers gate and Phase 3 accounts. The spec is complete now.

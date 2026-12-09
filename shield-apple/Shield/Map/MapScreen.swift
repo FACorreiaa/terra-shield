@@ -557,6 +557,7 @@ struct MapScreen: View {
             relatedOpening: model.relatedOpening,
             openRelated: { model.open($0) },
             focusesTitle: model.openedFromLink,
+            titleFocused: { model.titleFocused() },
             close: { model.selectedEventID = nil }
         )
     }

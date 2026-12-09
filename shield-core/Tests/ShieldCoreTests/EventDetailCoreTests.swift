@@ -437,6 +437,44 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
         #expect(!m.openedFromLink)
     }
 
+    /// Once: the detail shown again later (after a search, say) leaves VoiceOver where it was.
+    @Test func theTitleOfAReportOpenedFromALinkIsFocusedOnce() async throws {
+        let other = event()
+        let (p, m) = await held([other])
+        await opening(m, other, from: p)
+        p.release(other.id)
+        await m.settleRelated()
+        m.titleFocused()
+        #expect(!m.openedFromLink)
+        #expect(m.selectedEventID == other.id)
+    }
+
+    /// Withdrawn by its source, a report keeps its links: the others may still be published, and
+    /// are then the reader's way on.
+    @Test func aWithdrawnReportKeepsItsRelatedReports() async throws {
+        let other = event()
+        for retracted in [true, false] {
+            let p = DetailProvider(events: [e])
+            let mine = EventDetail(event: e, geometry: .point(e.centroid), related: [link(to: other)])
+            p.answer(e.id, with: .success(mine))
+            let m = LiveMapModel(provider: p, debounce: .zero)
+            m.viewportDidChange(MapViewport(box: .world, zoom: 9))
+            await m.settle()
+            m.selectedEventID = e.id
+            await m.settleArea()
+            if retracted {
+                m.apply(.removed(e.id))
+            } else {
+                // A live update's refetch finds it no longer published (a 404).
+                p.answer(e.id, with: .success(nil))
+                m.apply(.upsert(e))
+                await m.settleArea()
+            }
+            #expect(m.selectedDetail == .gone(e, related: [link(to: other)]), "retracted: \(retracted)")
+            #expect(m.selectedDetail?.related.map(\.id) == [other.id])
+        }
+    }
+
     @Test func aFirstFailureSaysSo() async throws {
         let p = DetailProvider(events: [e])
         p.answer(e.id, with: .failure(URLError(.timedOut)))
