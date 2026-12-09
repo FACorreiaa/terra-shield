@@ -119,48 +119,52 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
 
 ## Slices (one PR each; each ends with `vp run ready` + e2e green + screenshots at 1280 px and 390 px compared against DESIGN §10 states)
 
+**Status (2026-12-09):** W1–W9 are built and merged, and so is W10 (parts 1–3: Also reported by,
+alerts through a short drop, Replay). Where a slice differs from the plan below, VIEWS.md
+("Web") records how and why, for the owner's verdict.
+
 ### W1 — Rails
 
-- [ ] Create the worktree. Run `vp install`.
-- [ ] Remove the unused deps: three, @react-three/_, @deck.gl/_, react-hook-form, @hookform/resolvers. A grep of `src/` confirmed there are no imports.
-- [ ] Add terra-draw (+ the maplibre adapter), @axe-core/playwright and zod (already present; now used).
-- [ ] Verify MapLibre 6's projection API (`setProjection({type:"globe"|"mercator"})`, sky/atmosphere) in `node_modules` before W2 relies on it.
-- [ ] Routes per the file structure. `_app` is a pathless layout that keeps one `HazardMap` mounted across `/map`, `/e/$id`, `/countries/$iso2`, … . Route-level code splitting; MapLibre loads only under `_app`.
-- [ ] `lib/storage.ts` + tests (corrupt JSON, wrong version → defaults).
-- [ ] Domain ports with tests, each mirroring the matching ShieldCore test cases: `taxonomy`, `sort`, `freshness` (+stamp, resolvedWords, isStale), `eventFacts`, `filters`, `countries`, `sources`, `statStrip`, `viewport`.
-- [ ] Move the existing e2e from `/` to `/map`.
-- [ ] **Token gap.** Add `material.floating`, `elevation.*`, `alpha.*` (matrixTint, area fills) and `hairlineStrong` to the CSS/TS outputs via tokens.json and the generator (see the Repo rules exception).
-- [ ] **terra-draw check.** Confirm the MapLibre adapter's peer range covers maplibre-gl 6. If it doesn't, hand-roll rectangle and polygon drawing in W9 instead.
-- [ ] **Docs.** VIEWS.md surface map gets the web routes. Build-order item 9 becomes React, not Svelte.
-- [ ] Copy `PLAN.md` into `shield-app-web/docs/`.
-- [ ] Send the ADR amendment text to the builder session.
+- [x] Create the worktree. Run `vp install`.
+- [x] Remove the unused deps: three, @react-three/_, @deck.gl/_, react-hook-form, @hookform/resolvers. A grep of `src/` confirmed there are no imports.
+- [x] Add terra-draw (+ the maplibre adapter), @axe-core/playwright and zod (already present; now used).
+- [x] Verify MapLibre 6's projection API (`setProjection({type:"globe"|"mercator"})`, sky/atmosphere) in `node_modules` before W2 relies on it.
+- [x] Routes per the file structure. `_app` is a pathless layout that keeps one `HazardMap` mounted across `/map`, `/e/$id`, `/countries/$iso2`, … . Route-level code splitting; MapLibre loads only under `_app`.
+- [x] `lib/storage.ts` + tests (corrupt JSON, wrong version → defaults).
+- [x] Domain ports with tests, each mirroring the matching ShieldCore test cases: `taxonomy`, `sort`, `freshness` (+stamp, resolvedWords, isStale), `eventFacts`, `filters`, `countries`, `sources`, `statStrip`, `viewport`.
+- [x] Move the existing e2e from `/` to `/map`.
+- [x] **Token gap.** Add `material.floating`, `elevation.*`, `alpha.*` (matrixTint, area fills) and `hairlineStrong` to the CSS/TS outputs via tokens.json and the generator (see the Repo rules exception).
+- [x] **terra-draw check.** Confirm the MapLibre adapter's peer range covers maplibre-gl 6. If it doesn't, hand-roll rectangle and polygon drawing in W9 instead.
+- [x] **Docs.** VIEWS.md surface map gets the web routes. Build-order item 9 becomes React, not Svelte.
+- [x] Copy `PLAN.md` into `shield-app-web/docs/`.
+- [x] Send the ADR amendment text to the builder session.
 
 ### W2 — Map core
 
-- [ ] **Basemap.** `basemapStyle(tokens)` builds the OpenMapTiles-schema style:
+- [x] **Basemap.** `basemapStyle(tokens)` builds the OpenMapTiles-schema style:
   - Source `https://tiles.openfreemap.org/planet`, glyphs `…/fonts/{fontstack}/{range}.pbf`, no sprite.
   - Water a step darker than land; admin-0 `hairline`; labels `faint`.
   - No roads below z8, no POIs.
   - Atmosphere edge on globe.
   - Attribution bottom-right.
-- [ ] **Fallback.** On a source error, swap to the Natural Earth style (existing `basemap.ts`).
-- [ ] **Projection.** Setting persisted (`shield.map` v1). Toggle lives in `LayersMenu`.
-- [ ] **Layers,** bottom to top (DESIGN §9): areas (by kind: observed 18%/1.5 px, warning 10%/2 px, forecast dashed [6,4]) → fires → clusters → points → selection ring → halo.
+- [x] **Fallback.** On a source error, swap to the Natural Earth style (existing `basemap.ts`).
+- [x] **Projection.** Setting persisted (`shield.map` v1). Toggle lives in `LayersMenu`.
+- [x] **Layers,** bottom to top (DESIGN §9): areas (by kind: observed 18%/1.5 px, warning 10%/2 px, forecast dashed [6,4]) → fires → clusters → points → selection ring → halo.
   - Points: a symbol layer with images per severity × kind × state (stale/resolved: 45% opacity, desaturated, clock/check badge), Lucide glyph inside the shape, scale per severity.
   - Clusters: DOM buttons (SVG: panel disc, max-severity ring, proportional arc, mono count, aria-label "Cluster, 14 events, highest severity extreme"). Click fits the cluster bbox.
   - Extreme halo: DOM ring for extreme events in view, `extremePulse`; static double ring under reduced motion.
-- [ ] **Viewport.** `viewport.viewOf` handles globe bounds and the antimeridian. Debounce moveend at 250 ms.
-- [ ] **Tests:** unit tests for `basemapStyle` (no hex outside tokens, roads minzoom ≥ 8) and `viewOf`; e2e for the tile-host-aborted fallback.
-- [ ] **Docs:** DESIGN §9 records OpenFreeMap and the projection toggle (owner, 2026-11-19).
+- [x] **Viewport.** `viewport.viewOf` handles globe bounds and the antimeridian. Debounce moveend at 250 ms.
+- [x] **Tests:** unit tests for `basemapStyle` (no hex outside tokens, roads minzoom ≥ 8) and `viewOf`; e2e for the tile-host-aborted fallback.
+- [x] **Docs:** DESIGN §9 records OpenFreeMap and the projection toggle (owner, 2026-11-19).
 
 ### W3 — Shells
 
-- [ ] **`useBreakpoint`:** the split is at 1024 px.
-- [ ] **DesktopShell** (≥ 1024, after Mac.dc.html):
+- [x] **`useBreakpoint`:** the split is at 1024 px.
+- [x] **DesktopShell** (≥ 1024, after Mac.dc.html):
   - Sidebar 240–260 px: nav mark + `AEGIS TERRA` micro, nav (Monitor, Countries, Saved regions, Alerts with an unread badge), the section body (Monitor: search + list; Countries: searchable list), Sources pinned at the bottom with the overall health dot.
   - Map canvas with `StatStrip` top-left, `FilterChips` top-centre and `MapControls` top-right (layers, locate, fit world, zoom ±), all on `floating` material.
   - Right `Inspector`, 320–380 px, floating material, toggle `i`.
-- [ ] **MobileShell** (< 1024, after Main.dc.html): `StatusCapsule` + chips on top, plus a `BottomSheet`.
+- [x] **MobileShell** (< 1024, after Main.dc.html): `StatusCapsule` + chips on top, plus a `BottomSheet`.
   - Detents: peek ≈ 96 px (search + compact strip), medium ≈ 50%, large ≈ 92%.
   - Drag with velocity projection; spring 0.35 s / 0.86.
   - Map interactive at peek and medium.
@@ -168,7 +172,7 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   - Focusing search opens large.
   - Header buttons: Sources, Saved, Alerts, Settings.
   - Spike this first: it is the riskiest UI piece. Use the apple-design skill.
-- [ ] **Shortcuts** (`shortcuts.ts`): web-safe single keys, active only outside inputs. Recorded as a deviation, because ⌘1–5, ⌘L, ⌘R and ⌘F are browser-reserved.
+- [x] **Shortcuts** (`shortcuts.ts`): web-safe single keys, active only outside inputs. Recorded as a deviation, because ⌘1–5, ⌘L, ⌘R and ⌘F are browser-reserved.
 
   | Key       | Action                             |
   | --------- | ---------------------------------- |
@@ -183,17 +187,17 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   | `Esc`     | Clear search → selection → country |
   | `?`       | Help sheet                         |
 
-- [ ] **Tests:** e2e at 1280 and 390 (`BottomSheet` detents; Escape order); `BottomSheet` unit test for detent snapping under velocity.
-- [ ] **Docs:** VIEWS web deviations list gets the shortcuts mapping.
+- [x] **Tests:** e2e at 1280 and 390 (`BottomSheet` detents; Escape order); `BottomSheet` unit test for detent snapping under velocity.
+- [x] **Docs:** VIEWS web deviations list gets the shortcuts mapping.
 
 ### W4 — Monitor: list, strip, filters, states
 
-- [ ] **Data hooks.** `useEvents(view, query)` (exists; extend with filters), `useSources`, `useCountries`.
-- [ ] **Shared components,** to VIEWS props:
+- [x] **Data hooks.** `useEvents(view, query)` (exists; extend with filters), `useSources`, `useCountries`.
+- [x] **Shared components,** to VIEWS props:
   - `EventRow`, `EventList`: severity then recency; footnote "N events inside clusters — zoom in".
   - `StatStrip`: full and compact. Tapping High severity or Official warnings toggles that filter.
   - `StatusCapsule`, `FreshnessLabel`, `SourceBadge`, `SampleDataBadge`, `EmptyState` (mascot or radar), `DisclaimerBanner` (inline/footer), and the web footer disclaimer.
-- [ ] **Filters.** `FilterSheet` (popover on desktop, sheet over sheet on mobile) + `FilterChips`:
+- [x] **Filters.** `FilterSheet` (popover on desktop, sheet over sheet on mobile) + `FilterChips`:
   - Type grid grouped by `category`, conflicts off by default.
   - Minimum severity as a segmented control with shapes.
   - Kinds: four toggles; Satellite heat = the fires layer.
@@ -201,14 +205,14 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   - Status: "Include resolved".
   - "Reset" when anything differs from the default.
   - Stored as exclusions under `shield.filters` v1, same semantics as `FilterStore`.
-- [ ] **`MapSearch`.** Countries (`countries.matching`) + events in view by title. **Places:** none, because no geocoder exists (open owner item).
-- [ ] **§10.1 states:**
+- [x] **`MapSearch`.** Countries (`countries.matching`) + events in view by title. **Places:** none, because no geocoder exists (open owner item).
+- [x] **§10.1 states:**
   - Loading: progress line + skeleton rows on Radar Grid.
   - Empty: "No active events in this view from covered sources" + coverage + "Zoom out". With filters on: "No events in this view match your filters" + Reset.
   - Stale: capsule in `warning`.
   - Offline: "Offline · showing data from 14:02" + Retry; nothing cleared.
   - Error: inline `danger` banner + Retry; the map never blanks.
-- [ ] **Tests:** e2e per state with route stubs; axe check with no violations.
+- [x] **Tests:** e2e per state with route stubs; axe check with no violations.
 
 ### W5 — Detail, Country, Sources
 
@@ -231,7 +235,7 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   - Events: "Near Chile, 38 km offshore".
   - Mascot empty state; not-found "We have no boundary for this place."
 - [x] **`SourcesView`** (`/sources`): disclaimer on top; `SourceRow` + `HealthDot` per the design session's rules; refresh on open; keeps the last list if a refresh fails.
-- [ ] **Tests:** unit tests on the facts and timeline words; e2e for detail deep link / gone / resolved, the country matrix filter, and the sources dot rule.
+- [x] **Tests:** unit tests on the facts and timeline words; e2e for detail deep link / gone / resolved, the country matrix filter, and the sources dot rule.
 
 ### W6 — Live
 
@@ -266,7 +270,7 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
   - Sheet/inspector: callsign, altitude, speed.
   - Dev only against aircraft-replay.
 - [x] **Conflicts.** Their own query, `useConflicts(view)`: `category=conflicts`, no `since`, server-clustered like events. The time window and status filters don't apply, because conflicts are active and dated by month (`observedAt` = end date; checked live 2026-11-19: 2,000+ returned only without `since`). Not streamed; refetched every 6 h. Never alerted. The category menu opts in. Non-exact precision is drawn as a hollow approximate ring labelled "Approximate location". Copy is fixed (see Global constraints). Never in hazard counts.
-- [ ] **Tests:** unit tests for the aircraft gate; e2e for layer toggles with stubs.
+- [x] **Tests:** unit tests for the aircraft gate; e2e for layer toggles with stubs.
 
 ### W8 — Landing (`/`)
 
@@ -283,49 +287,68 @@ Brand art is copied from `design/brand/` into `apps/web/public/brand/`:
 
 ### W9 — Saved regions + Alert center (browser-local) + Settings + docs
 
-- [ ] **`regions.ts` / `regionStore`** (`shield.regions` v1).
+- [x] **`regions.ts` / `regionStore`** (`shield.regions` v1).
   - Region: `{id, name, area: {country: iso2} | {bbox} | {polygon}, filters: {types, minSeverity, kinds}, prefs: {notify, quietHours?, extremeBypass}}`. Hazards only.
   - Default filters: official warnings + observed, ≥ moderate, detections off.
   - `contains`: country by `event.countries` iso2; drawn by centroid in bbox/polygon (events carry no bbox).
-- [ ] **`RegionEditor`.**
+- [x] **`RegionEditor`.**
   - Draw a rectangle or polygon with terra-draw on the main map, or pick a country.
   - Name it and set filters.
   - Max 25 regions.
-- [ ] **`SavedRegionsView`** (`/saved`).
+- [x] **`SavedRegionsView`** (`/saved`).
   - `SavedRegionCard`: SVG thumbnail from Natural Earth 110m (2:1, `radius.md`), "Active: 4 · Severe+: 1", top-right `SeverityBadge`, last change.
   - Sorted by highest severity, then name.
   - Empty: mascot, "Watch the places that matter to you", Add region.
-- [ ] **`RegionDetail`** (`/saved/$regionId`).
+- [x] **`RegionDetail`** (`/saved/$regionId`).
   - Country region → reuses `CountryView`.
   - Drawn region → `/v1/events?bbox=<bounds>&zoom=6&limit=2000`, then the centroid filter, with strip, matrix and list.
   - **No "recent changes"** section, because no API feeds it. Recorded as a deviation.
-- [ ] **`alerts.ts` / `alertStore`** (`shield.alerts` v1, cap 500).
+- [x] **`alerts.ts` / `alertStore`** (`shield.alerts` v1, cap 500).
   - The leader tab derives alerts from stream changes: a new event, or one raised in severity or into kind warning, that matches a region's filters → `Alert{id, eventId, regionId, severity, kind, urgency?, certainty?, at, read, replayed}`.
   - **Baseline** (`shield.alertBaseline` v1): per region, event id → the highest severity already alerted or seen. The stream sends only current state, so "raised" means above the baseline. A replayed change at or below the baseline alerts nothing.
   - The baseline is seeded silently from a `/v1/events` load of the region when it is created, and again after a `reset`.
   - Urgency/certainty come only from `attrs` (MeteoAlarm); otherwise the row reads "Not given by source" in `muted`. Never invented.
   - Broadcast to all tabs.
-- [ ] **`AlertCenter`** (`/alerts`).
+- [x] **`AlertCenter`** (`/alerts`).
   - Rows grouped Today / Yesterday / Earlier; unread accent dot; click or swipe marks read.
   - "Mark all read" skips extreme.
   - Row opens the detail.
   - Header copy: "Alerts are checked while Aegis Terra is open in a browser tab."
   - Alerts replayed after more than 5 minutes out of touch are labelled "While you were away" (W10, part 2). On `reset`, one notice: "Some changes may have been missed while Aegis Terra wasn’t connected."
   - Empty copy per §10.5.
-- [ ] **`AlertPreferences`** (in region detail).
+- [x] **`AlertPreferences`** (in region detail).
   - Minimum severity, kinds, quiet hours, extreme bypass (opt-in).
   - Browser notifications: permission is asked only when the user enables it. Defaults are conservative: no alerts below severe.
 - [x] **`SettingsPage`** (`/settings`; part 1, 2026-12-02). Projection, Clear (filters and layers, map projection), About (lockup, build, credits; the disclaimer is the shell's). Layer defaults stay on the map's controls (VIEWS W9 part 1).
-  - [ ] Notifications status: with alerts (part 3).
-  - [ ] Clear gains regions and alerts as they land (parts 2, 3).
-- [ ] **Docs:**
+  - [x] Notifications status: with alerts (part 3).
+  - [x] Clear gains regions and alerts as they land (parts 2, 3).
+- [x] **Docs:**
   - DESIGN §10.4/§10.5/§17: web-local override, owner 2026-11-19.
   - VIEWS deviations: no place search, drawn regions without recent changes, alerts only while a tab is open.
-- [ ] **Tests:**
+- [x] **Tests:**
   - Unit: `contains` (antimeridian bbox, polygon), `deriveAlerts` (raised above baseline alerts; equal or below doesn't; replay after resume makes no duplicates; reset reseeds silently; quiet hours with extreme bypass).
   - e2e: create region → stubbed SSE event → alert row + badge.
 
 ---
+
+### W10 — After the plan (built 2026-12-03 to 12-09)
+
+- [x] **Part 1: Also reported by** (ADR 41) in the event's detail (#97).
+- [x] **Part 2: alerts through a short drop** of the live stream (#98).
+- [x] **Part 3: Replay** (ADR 39), the map at a past minute (#104; review fixes #111).
+
+### Launch (web first, ADR 22)
+
+- [x] **Privacy page** (`/privacy`), linked from the footer and Settings, and a 1200×630 PNG share image.
+- [ ] **Cloudflare Worker:** serves `dist`, passes `/v1` to the API with the live stream unbuffered, caches
+      hashed assets long and `index.html` never, and sets security headers (a CSP that allows the
+      OpenFreeMap tiles). Plus a deploy workflow after Aaru's `web-deploy.yml`. Waits on the owner's
+      domain and hosting.
+- [ ] **Absolute `og:image` URL** once the public host is known.
+- [ ] **Smoke test against the live API** at 390 and 1280 px.
+- [ ] **Backend:** per-IP limits must read the visitor's address behind Cloudflare (backend session, S3.9a).
+
+**After launch:** the web Ask panel (ADR 40, `docs/agent.md`).
 
 ## Verification
 
