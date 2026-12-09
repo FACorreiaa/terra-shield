@@ -72,7 +72,10 @@ function SettingsView(): ReactElement {
       <Group title="On this device">
         <p className="text-meta text-muted">
           Your saved regions and their alerts, filters, the heat and conflict layers and the map projection are kept in
-          this browser only, and nowhere else.
+          this browser only, and nowhere else.{" "}
+          <Link to="/privacy" className={LINK}>
+            Privacy
+          </Link>
         </p>
         <ClearLocalData />
       </Group>

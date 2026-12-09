@@ -752,6 +752,15 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
      - **Empty:** "No active events in this view from covered sources at {time}." **Too far back:**
        "Replay goes back 90 days." A frame that fails to load leaves the last one up, with its time.
+   - **Privacy** (`/privacy`), a page of the site like the landing page, with no map: linked from the
+     footer and from Settings' "On this device". New words, for the owner's verdict: "Aegis Terra has no
+     accounts, no tracking and no ads. What you save stays in this browser.", then what is kept in
+     this browser (and that it sets no cookies), what the server sees (the view and filters asked
+     for; the network address, used only against overload and not stored), who else sees requests
+     (OpenFreeMap's tiles, Cloudflare), notifications (from the open tab only, no push service) and
+     hazard data (nothing goes to the sources). A provider added later, such as Ask's model or
+     analytics, is named on this page in the same change that turns it on (ADR 40). The share image is
+     a 1200×630 PNG: the lockup and the promise on Orbital Earth.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 

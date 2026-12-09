@@ -12,8 +12,12 @@ const SITE_LINKS = [
   { to: "/sources", label: "Sources" },
 ] as const;
 
-/** The footer's links: the site's pages, then Settings. */
-const FOOTER_LINKS = [...SITE_LINKS, { to: "/settings", label: "Settings" }] as const;
+/** The footer's links: the site's pages, then Settings and Privacy. */
+const FOOTER_LINKS = [
+  ...SITE_LINKS,
+  { to: "/settings", label: "Settings" },
+  { to: "/privacy", label: "Privacy" },
+] as const;
 
 const LINK =
   "flex min-h-11 items-center rounded-sm px-3 text-meta text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:text-ink";
