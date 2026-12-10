@@ -38,7 +38,10 @@ type Tool struct {
 	Description string
 	Input       llm.Schema
 	Kind        Kind
-	Run         func(ctx context.Context, t *Turn, input json.RawMessage) (any, error)
+	// External: each call reaches a third-party service, whose quota the
+	// map shares. Ask may use it; the MCP server does not serve it.
+	External bool
+	Run      func(ctx context.Context, t *Turn, input json.RawMessage) (any, error)
 }
 
 // Action is a client action, sent to the app as a stream event.
@@ -231,11 +234,12 @@ func (r *Registry) Specs() []llm.ToolSpec {
 	return out
 }
 
-// DataSpecs are the read-only tools, for the MCP server.
+// DataSpecs are the read-only tools that read only Shield's own data, for
+// the MCP server: no client actions, nothing External.
 func (r *Registry) DataSpecs() []llm.ToolSpec {
 	var out []llm.ToolSpec
 	for i := range r.tools {
-		if t := &r.tools[i]; t.Kind == KindData {
+		if t := &r.tools[i]; t.Kind == KindData && !t.External {
 			out = append(out, llm.ToolSpec{Name: t.Name, Description: t.Description, Input: t.Input})
 		}
 	}

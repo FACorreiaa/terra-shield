@@ -902,8 +902,9 @@ func (x *data) aircraftInView() Tool {
 		Description: "Live aircraft positions (ADS-B, adsb.lol) in a small area, for questions about flights near a place or hazard. " +
 			"Only boxes of a few degrees: a larger one is refused. Positions are minutes old; never a flight's route or history. " +
 			"Give callsigns as they are: do not name an airline or nationality from one.",
-		Kind:  KindData,
-		Input: llm.Object(llm.Field("bbox", bboxSchema)),
+		Kind:     KindData,
+		External: true, // adsb.lol's quota is shared with the map
+		Input:    llm.Object(llm.Field("bbox", bboxSchema)),
 		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
 			if x.d.Aircraft == nil {
 				return nil, errUnavailable

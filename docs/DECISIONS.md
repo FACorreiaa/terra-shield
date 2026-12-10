@@ -231,6 +231,7 @@
       - Requests carry the question and the map state, never an identity. Location is sent only after Locate.
       - Saved regions are sent as a name and a bbox.
     - **MCP** (owner, phase 2). A read-only `/mcp` server (Streamable HTTP, the official Go MCP SDK) serves the same data tools to any MCP client: Claude, ChatGPT, Gemini CLI, Hermes Agent, OpenClaw. It excludes the client actions and `aircraft_in_view`, because adsb.lol's quota is shared. Shield's own agent does not need MCP.
+      - Built 2026-12-10 as `POST /v1/mcp`: under `/v1` so the API's rate limit and timeout cover it; stateless with JSON answers, so any pod takes any call; not in `openapi.yaml`, since it is JSON-RPC and the generated clients must not call it. A tool that reaches a third-party service is marked `External` and never served.
     - **Order.** Each step is one PR with a Fable review. No stranger has used Shield yet, so Anthropic ships end to end before the other providers.
       1. This ADR and `docs/agent.md`.
       2. The backend core, on a scripted fake provider.

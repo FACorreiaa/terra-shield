@@ -93,3 +93,36 @@ func (s *Schema) JSONSchema() map[string]any {
 	}
 	return m
 }
+
+// Plain renders the dialect as JSON Schema without unions: a nullable
+// property is left out of required, and is otherwise unmarked. Anthropic's
+// non-strict tools and MCP clients take it.
+func (s *Schema) Plain() map[string]any {
+	m := map[string]any{"type": s.Type}
+	if s.Description != "" {
+		m["description"] = s.Description
+	}
+	if len(s.Enum) > 0 {
+		m["enum"] = s.Enum
+	}
+	if s.Items != nil {
+		m["items"] = s.Items.Plain()
+	}
+	if s.Type == "object" {
+		props := make(map[string]any, len(s.Properties))
+		var required []string
+		for i := range s.Properties {
+			p := &s.Properties[i]
+			props[p.Name] = p.Schema.Plain()
+			if !p.Schema.Nullable {
+				required = append(required, p.Name)
+			}
+		}
+		m["properties"] = props
+		if len(required) > 0 {
+			m["required"] = required
+		}
+		m["additionalProperties"] = false
+	}
+	return m
+}

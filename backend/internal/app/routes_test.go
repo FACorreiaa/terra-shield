@@ -16,6 +16,12 @@ var echoParam = regexp.MustCompile(`:([A-Za-z0-9_]+)`)
 // TestRoutesInSpec keeps openapi.yaml honest: every route the server
 // registers must be documented, because the Swift and TS clients are
 // generated from the spec.
+// notInSpec are routes that are not REST: the generated clients must not
+// call them, and their contract lives elsewhere.
+var notInSpec = map[string]string{
+	"POST /v1/mcp": "JSON-RPC (Model Context Protocol); docs/agent.md, section MCP",
+}
+
 func TestRoutesInSpec(t *testing.T) {
 	var spec struct {
 		Paths map[string]map[string]any `yaml:"paths"`
@@ -45,6 +51,9 @@ func TestRoutesInSpec(t *testing.T) {
 			continue // echo's internal any/not-found entries
 		}
 		key := method + " " + echoParam.ReplaceAllString(path, "{$1}")
+		if _, ok := notInSpec[key]; ok {
+			continue
+		}
 		if !documented[key] {
 			t.Errorf("route %s is not in api/openapi.yaml", key)
 		}
