@@ -138,7 +138,7 @@ Results are compact JSON (about 12 KB at most, flagged when cut short) and carry
 | `what_changed` | new, escalated and ended events in the last 7 days |
 | `heat_detections` | FIRMS, always called "satellite heat detections", never "fires" |
 | `aircraft_in_view` | live flights, small boxes only (shares adsb.lol's quota) |
-| `military_bases`, `historic_sites` | the static layers, by bbox |
+| `military_bases`, `historic_sites` | the static layers, by bbox, or near a point with each place's distance |
 | `data_sources` | each source's freshness, coverage and licence |
 
 ## What the answers follow
