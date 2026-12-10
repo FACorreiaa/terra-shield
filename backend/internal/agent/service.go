@@ -316,6 +316,10 @@ func (r *Run) Stream(ctx context.Context, emit Emit) {
 		}
 		res, err := r.attempt(ctx, act, emit)
 		r.recordUsage(ctx, res.Usage)
+		if res.Asked {
+			// Visible, so the rate of empty replies can be watched.
+			s.log.Info("agent: asked again after an empty reply", "provider", r.provider.ID(), "answered", err == nil)
+		}
 		streamed = streamed || res.Streamed
 		if err == nil {
 			return

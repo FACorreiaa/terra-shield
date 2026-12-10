@@ -574,8 +574,10 @@ func TestSilenceIsAskedOnce(t *testing.T) {
 	store := newMemStore()
 	s := newService(t, store, Config{}, p)
 	rec := turn(t, s, Request{Message: "q"})
-	if rec.find("done") == nil || rec.text() != "Let me check.One quake near Tokyo." {
-		t.Fatalf("events %s, text %q", rec.names(), rec.text())
+	// The text before the silence is withdrawn, so a restated answer is
+	// not shown twice.
+	if got := rec.names(); got != "conversation text text tool tool reset text text done" {
+		t.Fatalf("events %s", got)
 	}
 	id, _ := uuid.Parse(rec.find("conversation")["id"].(string))
 	var msgs []llmtest.Message
@@ -584,8 +586,46 @@ func TestSilenceIsAskedOnce(t *testing.T) {
 	for i, m := range msgs {
 		roles[i] = m.Role
 	}
-	if got := strings.Join(roles, " "); got != "user assistant tool assistant user assistant" || msgs[4].Text != emptyNote {
+	if got := strings.Join(roles, " "); got != "user assistant tool user assistant" || msgs[3].Text != emptyNote {
 		t.Errorf("transcript %s, %+v", got, msgs)
+	}
+	if store.convs[id].Summary == "" || strings.Contains(store.convs[id].Summary, "Let me check.") {
+		t.Errorf("summary %q", store.convs[id].Summary)
+	}
+}
+
+// Silence before any text needs no reset; every step is paid for.
+func TestSilenceFirstIsAskedWithoutReset(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Usage: llm.Usage{InputTokens: 10}},
+		llmtest.Reply{Text: "Nothing near you.", Usage: llm.Usage{InputTokens: 12}},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if got := rec.names(); got != "conversation text text done" {
+		t.Fatalf("events %s", got)
+	}
+	if len(store.usage) != 1 || store.usage[0].InputTokens != 22 {
+		t.Errorf("usage = %+v", store.usage)
+	}
+}
+
+// Asked once a turn, even with a lookup between two silences.
+func TestSilenceIsAskedOncePerTurn(t *testing.T) {
+	search := call("search_events", `{}`)
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Calls: []llm.ToolCall{search}},
+		llmtest.Reply{},
+		llmtest.Reply{Calls: []llm.ToolCall{search}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "never asked"},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if rec.find("error")["code"] != CodeUnavailable || p.Left() != 1 || store.saves != 0 {
+		t.Errorf("events %s, left %d, saves %d", rec.names(), p.Left(), store.saves)
 	}
 }
 
@@ -605,7 +645,7 @@ func TestSilenceBeforeTheLastStepCarriesTheLastStepNote(t *testing.T) {
 	id, _ := uuid.Parse(rec.find("conversation")["id"].(string))
 	var msgs []llmtest.Message
 	_ = json.Unmarshal(store.convs[id].Native, &msgs)
-	if len(msgs) != 6 || msgs[4].Text != emptyNote+" "+lastStepNote {
+	if len(msgs) != 5 || msgs[3].Text != emptyNote+" "+lastStepNote {
 		t.Errorf("transcript %+v", msgs)
 	}
 }

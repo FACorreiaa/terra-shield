@@ -16,8 +16,9 @@ const lastStepNote = "Tool limit reached: answer now with what you have, without
 
 // emptyNote asks once more after a reply with nothing in it. The API
 // sometimes ends a turn empty, an answer written next to a lookup the
-// likeliest, and its documented fix is a user message asking to go on.
-const emptyNote = "Your reply was empty. Answer the question now, from what you found."
+// likeliest, and its documented last resort is a user message asking to
+// go on. Neutral words, so the answer does not talk about its silence.
+const emptyNote = "Please answer the question now."
 
 var (
 	// errSteps: the model kept calling tools after the last-step note.
@@ -38,6 +39,8 @@ type loopResult struct {
 	Text     string // every text delta of the turn
 	Usage    llm.Usage
 	Streamed bool // text reached the client
+	// Asked: an empty reply was followed by emptyNote.
+	Asked bool
 	// lastContext is the input size of the last step: the conversation's
 	// size for the growth cap.
 	lastContext int64
@@ -90,7 +93,16 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 				if asked || step == maxSteps-1 {
 					return res, errEmpty
 				}
-				asked = true
+				asked, res.Asked = true, true
+				// Text before the silence may be the answer itself: the
+				// client drops it, so the answer to come is not doubled.
+				if strings.TrimSpace(res.Text) != "" {
+					if err := emit(resetEvent()); err != nil {
+						return res, errors.Join(errClient, err)
+					}
+					text.Reset()
+					res.Text, res.Streamed = "", false
+				}
 				ask := emptyNote
 				if step == maxSteps-2 {
 					ask += " " + lastStepNote
