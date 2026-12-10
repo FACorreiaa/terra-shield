@@ -972,29 +972,116 @@ type place struct {
 	Lat         float64 `json:"lat"`
 	Country     string  `json:"country,omitempty"`
 	Heritage    bool    `json:"worldHeritage,omitempty"`
+	DistanceKm  *int    `json:"distanceKm,omitempty"`
+}
+
+// area is where a layer tool looks: a bbox, or a circle around near. A
+// circle gives each place its distance, so the model never estimates one
+// (it put a site 80 km away at 59 in the live eval).
+type area struct {
+	bbox   *domain.BBox
+	near   *[2]float64 // lon, lat
+	radius float64     // km
+}
+
+const (
+	defaultPlaceRadiusKm = 50
+	maxPlaceRadiusKm     = 500
+	earthRadiusKm        = 6371.0
+)
+
+var (
+	nearSchema       = llm.Optional(llm.Array("A point [lon, lat]: places within radiusKm, nearest first, each with its distance. Use instead of bbox.", llm.Number("")))
+	placeRadiusField = llm.Field("radiusKm", llm.Optional(llm.Number("Radius for near, 1 to 500 km; default 50.")))
+)
+
+func parseArea(bbox, near []float64, radiusKm *float64) (area, error) {
+	switch {
+	case near == nil && radiusKm != nil:
+		return area{}, inputErr("radiusKm needs near")
+	case near == nil && bbox == nil:
+		return area{}, inputErr("give bbox or near")
+	case near == nil:
+		bb, err := parseBBox(bbox)
+		return area{bbox: bb}, err
+	case bbox != nil:
+		return area{}, inputErr("give bbox or near, not both")
+	case len(near) != 2 || near[0] < -180 || near[0] > 180 || near[1] < -90 || near[1] > 90:
+		return area{}, inputErr("near must be [lon, lat]")
+	}
+	r := float64(defaultPlaceRadiusKm)
+	if radiusKm != nil {
+		r = *radiusKm
+	}
+	if r < 1 || r > maxPlaceRadiusKm || math.IsNaN(r) {
+		return area{}, inputErr("radiusKm must be from 1 to %d", maxPlaceRadiusKm)
+	}
+	lon, lat := near[0], near[1]
+	dLat := r / (earthRadiusKm * math.Pi / 180)
+	bb := domain.BBox{MinLat: math.Max(-90, lat-dLat), MaxLat: math.Min(90, lat+dLat), MinLon: -180, MaxLon: 180}
+	if c := math.Cos((math.Abs(lat) + dLat) * math.Pi / 180); math.Abs(lat)+dLat < 90 && c > 0 {
+		dLon := dLat / c
+		if dLon < 180 {
+			// west > east crosses the antimeridian, as the store expects.
+			bb.MinLon, bb.MaxLon = math.Remainder(lon-dLon, 360), math.Remainder(lon+dLon, 360)
+		}
+	}
+	return area{bbox: &bb, near: &[2]float64{lon, lat}, radius: r}, nil
+}
+
+// keep reports whether a place at lon, lat is in the area, and sets its
+// distance when the area is a circle.
+func (a area) keep(p *place) bool {
+	if a.near == nil {
+		return true
+	}
+	d := greatCircleKm(a.near[0], a.near[1], p.Lon, p.Lat)
+	if d > a.radius {
+		return false
+	}
+	km := int(math.Round(d))
+	p.DistanceKm = &km
+	return true
+}
+
+// sort puts the nearest first when the area is a circle.
+func (a area) sort(places []place) {
+	if a.near != nil {
+		sort.SliceStable(places, func(i, j int) bool { return *places[i].DistanceKm < *places[j].DistanceKm })
+	}
+}
+
+func greatCircleKm(lon1, lat1, lon2, lat2 float64) float64 {
+	rad := math.Pi / 180
+	dLat, dLon := (lat2-lat1)*rad, (lon2-lon1)*rad
+	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	return 2 * earthRadiusKm * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
 func (x *data) militaryBases() Tool {
 	return Tool{
-		Name:        "military_bases",
-		Description: "Military installations listed on Wikidata in an area (listed, not necessarily active).",
-		Kind:        KindData,
-		Input:       llm.Object(llm.Field("bbox", bboxSchema)),
+		Name: "military_bases",
+		Description: "Military installations listed on Wikidata in an area (listed, not necessarily active). " +
+			"For how far one is from a place, use near: never work out a distance yourself.",
+		Kind:  KindData,
+		Input: llm.Object(llm.Field("bbox", llm.Optional(bboxSchema)), llm.Field("near", nearSchema), placeRadiusField),
 		Run: func(ctx context.Context, _ *Turn, input json.RawMessage) (any, error) {
 			if x.d.Bases == nil {
 				return nil, errUnavailable
 			}
 			var in struct {
-				BBox []float64 `json:"bbox"`
+				BBox     []float64 `json:"bbox"`
+				Near     []float64 `json:"near"`
+				RadiusKm *float64  `json:"radiusKm"`
 			}
 			if err := decode(input, &in); err != nil {
 				return nil, err
 			}
-			bb, err := parseBBox(in.BBox)
+			ar, err := parseArea(in.BBox, in.Near, in.RadiusKm)
 			if err != nil {
 				return nil, err
 			}
-			rows, err := x.d.Bases.InBox(ctx, bb)
+			rows, err := x.d.Bases.InBox(ctx, ar.bbox)
 			if err != nil {
 				return nil, err
 			}
@@ -1004,20 +1091,31 @@ func (x *data) militaryBases() Tool {
 					break
 				}
 				b := &rows[i]
-				out = append(out, place{ID: b.QID, Name: b.Name, Kind: string(b.Kind), Class: b.Class, Description: clip(b.Description, 120), Operator: b.Operator, Lon: b.Lon, Lat: b.Lat, Country: b.ISO2})
+				p := place{ID: b.QID, Name: b.Name, Kind: string(b.Kind), Class: b.Class, Description: clip(b.Description, 120), Operator: b.Operator, Lon: b.Lon, Lat: b.Lat, Country: b.ISO2}
+				if ar.keep(&p) {
+					out = append(out, p)
+				}
 			}
-			return placesResult(out, len(rows), "Wikidata (CC0)"), nil
+			ar.sort(out)
+			total := len(out)
+			if len(rows) > maxPlaces {
+				total = len(rows) // at least this many in the box; the circle is smaller
+			}
+			return placesResult(out, total, "Wikidata (CC0)"), nil
 		},
 	}
 }
 
 func (x *data) historicSites() Tool {
 	return Tool{
-		Name:        "historic_sites",
-		Description: "Historic sites listed on Wikidata in an area: military heritage, castles, memorials and landmarks, most notable first.",
-		Kind:        KindData,
+		Name: "historic_sites",
+		Description: "Historic sites listed on Wikidata in an area: military heritage, castles, memorials and landmarks, most notable first. " +
+			"For sites within a distance of a place, use near: results come nearest first with their distance. Never work out a distance yourself.",
+		Kind: KindData,
 		Input: llm.Object(
-			llm.Field("bbox", bboxSchema),
+			llm.Field("bbox", llm.Optional(bboxSchema)),
+			llm.Field("near", nearSchema),
+			placeRadiusField,
 			llm.Field("kinds", llm.Optional(llm.Array("Kinds to include.", llm.String("", "military", "castle", "memorial", "general")))),
 			llm.Field("worldHeritage", llm.Optional(llm.Boolean("Only UNESCO World Heritage Sites."))),
 		),
@@ -1027,17 +1125,19 @@ func (x *data) historicSites() Tool {
 			}
 			var in struct {
 				BBox          []float64 `json:"bbox"`
+				Near          []float64 `json:"near"`
+				RadiusKm      *float64  `json:"radiusKm"`
 				Kinds         []string  `json:"kinds"`
 				WorldHeritage *bool     `json:"worldHeritage"`
 			}
 			if err := decode(input, &in); err != nil {
 				return nil, err
 			}
-			bb, err := parseBBox(in.BBox)
+			ar, err := parseArea(in.BBox, in.Near, in.RadiusKm)
 			if err != nil {
 				return nil, err
 			}
-			q := domain.HistoricQuery{BBox: bb, WorldHeritage: in.WorldHeritage != nil && *in.WorldHeritage}
+			q := domain.HistoricQuery{BBox: ar.bbox, WorldHeritage: in.WorldHeritage != nil && *in.WorldHeritage}
 			for _, k := range in.Kinds {
 				hk, ok := domain.ParseHistoricKind(k)
 				if !ok {
@@ -1052,9 +1152,13 @@ func (x *data) historicSites() Tool {
 			out := make([]place, 0, len(rows))
 			for i := range rows {
 				h := &rows[i]
-				out = append(out, place{ID: h.QID, Name: h.Name, Kind: string(h.Kind), Class: h.Class, Description: clip(h.Description, 120), Lon: h.Lon, Lat: h.Lat, Country: h.ISO2, Heritage: h.WorldHeritage})
+				p := place{ID: h.QID, Name: h.Name, Kind: string(h.Kind), Class: h.Class, Description: clip(h.Description, 120), Lon: h.Lon, Lat: h.Lat, Country: h.ISO2, Heritage: h.WorldHeritage}
+				if ar.keep(&p) {
+					out = append(out, p)
+				}
 			}
-			n := len(rows)
+			ar.sort(out)
+			n := len(out)
 			if more {
 				n++ // "at least"
 			}
