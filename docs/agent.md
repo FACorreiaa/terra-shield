@@ -188,5 +188,30 @@ to every answer in both apps.
 
 ## MCP (phase 2)
 
-A read-only `/mcp` endpoint (Streamable HTTP) will serve the same data tools, without the client actions and without
-`aircraft_in_view`. Any MCP client can use it: Claude, ChatGPT, Gemini CLI, Hermes Agent, OpenClaw.
+`POST /v1/mcp` serves Ask's data tools to any MCP client (Streamable HTTP). It is public, anonymous and read-only, like
+the rest of the API, and it is on whenever the API is: no model runs, so it needs no key and spends no budget.
+
+- **Tools:** `search_events`, `get_event`, `list_countries`, `country_summary`, `what_changed`, `heat_detections`,
+  `military_bases`, `historic_sites`, `data_sources`. They are Ask's own, with the same validation, caps and source
+  attribution. Not served: the client actions, which only move Shield's map, and `aircraft_in_view`, whose calls
+  spend adsb.lol's quota that the flights layer shares.
+- **Instructions:** at initialization the server sends Ask's wording rules (two severities never merged, kind words
+  as they are, never "safe", FIRMS points are satellite heat detections, name the source, opt-in conflicts and
+  volcanic ash). The model behind the client reads them.
+- **Stateless:** every POST stands alone, and the answer is JSON (no session id, no SSE), so any pod answers any call.
+  `GET` and `DELETE` answer 405.
+- **Limits:** the API's own per-IP rate limit and request timeout, and the 64 KB body limit.
+- **Not in `openapi.yaml`:** it is JSON-RPC, not REST, so the generated app clients do not include it.
+
+Connect a client (replace the host; locally it is `http://localhost:8080`):
+
+| Client | How |
+|---|---|
+| Claude Code | `claude mcp add --transport http shield https://<api host>/v1/mcp` |
+| Claude (claude.ai, Desktop) | Settings → Connectors → Add custom connector, with the URL above and no authentication. Claude reaches it from Anthropic's cloud, so a local server does not work there. |
+| ChatGPT | Settings → Connectors → Advanced → Developer mode, then add a connector with the URL and "No authentication". Plan rules change; see OpenAI's "Developer mode and MCP connectors" help article. |
+| Gemini CLI | `~/.gemini/settings.json`: `{"mcpServers": {"shield": {"httpUrl": "https://<api host>/v1/mcp"}}}` (`httpUrl` is Streamable HTTP; `url` would be SSE) |
+| Hermes Agent | `~/.hermes/config.yaml`: `mcp_servers:` → `shield:` → `url: "https://<api host>/v1/mcp"`, then `/reload-mcp` |
+| OpenClaw | `openclaw mcp add shield --url https://<api host>/v1/mcp --transport streamable-http` (without `--transport`, OpenClaw assumes SSE) |
+
+Checked against each client's documentation on 2026-12-10.

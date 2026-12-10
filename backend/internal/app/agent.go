@@ -29,22 +29,24 @@ type agentConfig struct {
 
 const agentTurnTimeout = 90 * time.Second
 
-// newAgent builds Ask on the container's repositories. providers are the
-// enabled ones (agentProviders); with none, Ask answers 503.
-func (c *container) newAgent(flights aircraftfeature.Finder, providers []llm.Provider, prices map[string]agent.Price, logger *slog.Logger) (*agent.Service, agentfeature.Limits, error) {
+// newTools is the one tool registry (ADR 40): Ask uses all of it, the MCP
+// server its data tools.
+func (c *container) newTools(flights aircraftfeature.Finder) (*tools.Registry, error) {
+	return tools.NewRegistry(append(tools.DataTools(tools.Deps{
+		Events: c.repos.Events, Countries: c.repos.Countries, Changes: c.repos.Changes, Fires: c.repos.Fires,
+		Sources: c.repos.Sources, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
+	}), tools.ActionTools()...)...)
+}
+
+// newAgent builds Ask on the registry. providers are the enabled ones
+// (agentProviders); with none, Ask answers 503.
+func (c *container) newAgent(reg *tools.Registry, providers []llm.Provider, prices map[string]agent.Price, logger *slog.Logger) (*agent.Service, agentfeature.Limits, error) {
 	cfg, err := config.Load[agentConfig]()
 	if err != nil {
 		return nil, agentfeature.Limits{}, fmt.Errorf("agent config: %w", err)
 	}
 	if cfg.DailyBudgetUSD < 0 || math.IsNaN(cfg.DailyBudgetUSD) {
 		return nil, agentfeature.Limits{}, fmt.Errorf("AGENT_DAILY_BUDGET_USD must be 0 or more")
-	}
-	reg, err := tools.NewRegistry(append(tools.DataTools(tools.Deps{
-		Events: c.repos.Events, Countries: c.repos.Countries, Changes: c.repos.Changes, Fires: c.repos.Fires,
-		Sources: c.repos.Sources, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
-	}), tools.ActionTools()...)...)
-	if err != nil {
-		return nil, agentfeature.Limits{}, err
 	}
 	svc, err := agent.New(providers, reg, c.repos.Agent, agent.Config{
 		Default: cfg.DefaultProvider, Order: cfg.FailoverOrder, MaxSteps: cfg.MaxSteps, TurnTimeout: agentTurnTimeout,

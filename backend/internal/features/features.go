@@ -13,6 +13,7 @@ import (
 	"shield/internal/features/events"
 	"shield/internal/features/fires"
 	"shield/internal/features/historic"
+	"shield/internal/features/mcp"
 	"shield/internal/features/ops"
 	"shield/internal/features/sources"
 	"shield/internal/features/stream"
@@ -35,7 +36,11 @@ type Deps struct {
 	// Agent is Ask (ADR 40); nil answers 503.
 	Agent       agent.Service
 	AgentLimits agent.Limits
-	Logger      *slog.Logger
+	// Tools are Ask's; the MCP server serves their data tools. Nil
+	// answers 503.
+	Tools   mcp.Tools
+	Version string // the build, as MCP clients see it
+	Logger  *slog.Logger
 }
 
 // All returns every feature.
@@ -52,5 +57,6 @@ func All(d Deps) []server.Feature {
 		bases.New(d.Bases),
 		historic.New(d.Historic),
 		agent.New(d.Agent, d.AgentLimits, d.Logger),
+		mcp.New(d.Tools, d.Version),
 	}
 }

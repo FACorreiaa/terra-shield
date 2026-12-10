@@ -42,7 +42,11 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	ask, askLimits, err := c.newAgent(flights, providers, prices, logger)
+	reg, err := c.newTools(flights)
+	if err != nil {
+		return err
+	}
+	ask, askLimits, err := c.newAgent(reg, providers, prices, logger)
 	if err != nil {
 		return err
 	}
@@ -54,7 +58,7 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 		features.All(features.Deps{
 			Countries: c.repos.Countries, Changes: c.repos.Changes, Events: c.repos.Events, Fires: c.repos.Fires, Sources: c.repos.Sources,
 			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
-			Agent: ask, AgentLimits: askLimits, Logger: logger,
+			Agent: ask, AgentLimits: askLimits, Tools: reg, Version: cfg.Version(), Logger: logger,
 		}),
 	)
 	if err != nil {

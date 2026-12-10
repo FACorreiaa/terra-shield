@@ -164,8 +164,12 @@ func TestSchemaRules(t *testing.T) {
 	if got := strings.Join(r.Names(), ","); got != strings.Join(want, ",") {
 		t.Fatalf("tools = %s", got)
 	}
-	if n := len(r.DataSpecs()); n != 10 {
-		t.Errorf("data tools = %d, want 10", n)
+	var shared []string
+	for _, spec := range r.DataSpecs() {
+		shared = append(shared, spec.Name)
+	}
+	if got := strings.Join(shared, ","); got != "search_events,get_event,list_countries,country_summary,what_changed,heat_detections,military_bases,historic_sites,data_sources" {
+		t.Errorf("data tools = %s", got)
 	}
 	banned := []string{"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format", "default", "oneOf", "allOf"}
 	for _, spec := range r.Specs() {

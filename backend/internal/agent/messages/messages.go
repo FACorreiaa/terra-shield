@@ -225,7 +225,7 @@ func renderTools(specs []llm.ToolSpec) []anthropic.ToolUnionParam {
 	out := make([]anthropic.ToolUnionParam, 0, len(specs))
 	for i := range specs {
 		spec := &specs[i]
-		js := renderSchema(&spec.Input)
+		js := spec.Input.Plain()
 		schema := anthropic.ToolInputSchemaParam{
 			Properties:  js["properties"],
 			ExtraFields: map[string]any{"additionalProperties": false},
@@ -241,38 +241,6 @@ func renderTools(specs []llm.ToolSpec) []anthropic.ToolUnionParam {
 		out = append(out, anthropic.ToolUnionParam{OfTool: &t})
 	}
 	return out
-}
-
-// renderSchema is JSON Schema without unions: Nullable marks a property
-// optional, and is otherwise ignored.
-func renderSchema(s *llm.Schema) map[string]any {
-	m := map[string]any{"type": s.Type}
-	if s.Description != "" {
-		m["description"] = s.Description
-	}
-	if len(s.Enum) > 0 {
-		m["enum"] = s.Enum
-	}
-	if s.Items != nil {
-		m["items"] = renderSchema(s.Items)
-	}
-	if s.Type == "object" {
-		props := make(map[string]any, len(s.Properties))
-		var required []string
-		for i := range s.Properties {
-			p := &s.Properties[i]
-			props[p.Name] = renderSchema(&p.Schema)
-			if !p.Schema.Nullable {
-				required = append(required, p.Name)
-			}
-		}
-		m["properties"] = props
-		if len(required) > 0 {
-			m["required"] = required
-		}
-		m["additionalProperties"] = false
-	}
-	return m
 }
 
 // Step streams one model call. On any error the transcript is left as it
