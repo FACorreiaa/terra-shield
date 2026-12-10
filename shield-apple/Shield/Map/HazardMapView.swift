@@ -122,8 +122,9 @@ struct HazardMapView {
         /// or once it replaced a freed one without a tap (see `apply(snapshot:)`). Always nil or the
         /// selected event after `apply`.
         private var freedID: UUID?
-        /// The events in each local cluster MapKit has drawn, recorded as their views arrive (tests).
-        private(set) var addedClusters: [Set<UUID>] = []
+        /// Told the events of each local cluster MapKit draws, as its view arrives. Tests only: they
+        /// catch a cluster that forms and goes between two polls. Nil in the app, which keeps nothing.
+        var clusterAdded: ((Set<UUID>) -> Void)?
         private var localClustering = false
         private var staleSources: Set<String> = []
         private var detectionOverlay: DetectionOverlay?
@@ -490,8 +491,10 @@ struct HazardMapView {
         /// under Reduce Motion). Only events the model names as arrivals; a reload's markers
         /// just appear.
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
-            for case let cluster as MKClusterAnnotation in views.map(\.annotation) {
-                addedClusters.append(Set(cluster.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event.id }))
+            if let clusterAdded {
+                for case let cluster as MKClusterAnnotation in views.map(\.annotation) {
+                    clusterAdded(Set(cluster.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event.id }))
+                }
             }
             freeSelection(after: views, on: mapView)
             for view in views {

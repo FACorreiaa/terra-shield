@@ -14,16 +14,22 @@ final class SelectedMarkerTests: XCTestCase {
     private var window: UIWindow?
     private let provider = CountingProvider()
     private lazy var model = LiveMapModel(provider: provider, debounce: .zero)
-    private lazy var coordinator = HazardMapView.Coordinator(model: model)
+    private lazy var coordinator: HazardMapView.Coordinator = {
+        let coordinator = HazardMapView.Coordinator(model: model)
+        coordinator.clusterAdded = { [unowned self] in addedClusters.append($0) }
+        return coordinator
+    }()
+    /// The events of each local cluster MapKit drew, in order.
+    private var addedClusters: [Set<UUID>] = []
     private let spot = Coordinate(latitude: 19.421, longitude: -155.287)
     private var snapshot = MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: .now)
     /// At or past zoom 6, where MapKit clusters markers locally.
     private var zoomedIn = true
 
-    override func tearDown() {
+    override func tearDown() async throws {
         window?.isHidden = true
         window = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func event(_ source: String) -> HazardEvent {
@@ -116,7 +122,7 @@ final class SelectedMarkerTests: XCTestCase {
     /// Local clusters MapKit drew after the first `since`, by their events: a state between two
     /// polls counts too.
     private func clusters(since: Int) -> ArraySlice<Set<UUID>> {
-        coordinator.addedClusters.dropFirst(since)
+        addedClusters.dropFirst(since)
     }
 
     private func selected(on map: MKMapView) -> [UUID] {
@@ -142,7 +148,7 @@ final class SelectedMarkerTests: XCTestCase {
 
         // The other report at the same spot, from this one's "Also reported by": it takes the
         // freed place in one pass, never folded with the first into a "2" on the way.
-        let drawn = coordinator.addedClusters.count
+        let drawn = addedClusters.count
         open(b)
         always("the two reports flashed a cluster") { !clustered(on: map) }
         XCTAssertEqual(clusters(since: drawn), [], "MapKit drew a cluster between two polls")
@@ -190,7 +196,7 @@ final class SelectedMarkerTests: XCTestCase {
 
         open(a)
         wait("the selected event stayed in the cluster") { shows(a, on: map) && clustered(on: map) }
-        let drawn = coordinator.addedClusters.count
+        let drawn = addedClusters.count
         open(b)
         render()
         always("the open report was folded into a cluster") { !inCluster(b, on: map) }
@@ -212,7 +218,7 @@ final class SelectedMarkerTests: XCTestCase {
         var updated = a
         updated.title = "usgs-volcano, updated"
         snapshot = MapSnapshot(events: [updated, b], clusters: [], truncated: false, generatedAt: .now)
-        let drawn = coordinator.addedClusters.count
+        let drawn = addedClusters.count
         render()
         wait("the updated marker never showed") { shows(updated, on: map) }
         always("the updated marker was folded into a cluster") { shows(updated, on: map) && !clustered(on: map) }
@@ -233,7 +239,7 @@ final class SelectedMarkerTests: XCTestCase {
         XCTAssertFalse(clustered(on: map), "clustered below zoom 6")
 
         for round in 0..<2 {
-            let drawn = coordinator.addedClusters.count
+            let drawn = addedClusters.count
             zoomedIn = true
             render()
             // The first time, MapKit folds it in and it is taken out; after that it stays out.
@@ -260,7 +266,7 @@ final class SelectedMarkerTests: XCTestCase {
         let a = event("usgs-volcano"), b = event("eonet")
         model.select(a)
         let map = try shownMap([a, b])
-        wait("MapKit never clustered them") { coordinator.addedClusters.contains { $0.contains(a.id) } }
+        wait("MapKit never clustered them") { addedClusters.contains { $0.contains(a.id) } }
         wait("the selected event never showed") { shows(a, on: map) }
         always("MapKit folded it into a cluster later") { shows(a, on: map) }
         XCTAssertEqual(model.selectedEventID, a.id)
