@@ -166,6 +166,9 @@ to every answer in both apps.
 - **Failover:** when a provider fails (outage, spend cap, refusal), the next provider that's on in `AGENT_FAILOVER_ORDER`
   answers. It starts a new conversation carrying a plain-text summary of the earlier turns, and the stream sends
   `notice`.
+- **Empty replies:** a model sometimes ends a step with nothing in it, often right after a lookup. It is asked once,
+  in the same turn, to answer from what it found; that request stays in the transcript. A second empty reply, or one
+  on the last step, counts as a failure and fails over.
 - **Privacy:** the privacy policy and the App Store privacy label name every provider that's on. Requests carry the
   question and the map state, never an identity.
 

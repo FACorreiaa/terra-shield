@@ -14,6 +14,11 @@ import (
 // last one, so the model answers with what it has.
 const lastStepNote = "Tool limit reached: answer now with what you have, without calling more tools, events_highlight included."
 
+// emptyNote asks once more after a reply with nothing in it. The API
+// sometimes ends a turn empty, an answer written next to a lookup the
+// likeliest, and its documented fix is a user message asking to go on.
+const emptyNote = "Your reply was empty. Answer the question now, from what you found."
+
 var (
 	// errSteps: the model kept calling tools after the last-step note.
 	errSteps = errors.New("agent: step limit")
@@ -62,6 +67,7 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 	}
 	specs := reg.Specs()
 	acting := false // the last step only drove the client's map and filters
+	asked := false  // emptyNote was sent this turn
 
 	for step := 0; step < maxSteps; step++ {
 		out, err := sess.Step(ctx, specs, onText)
@@ -81,7 +87,12 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 			// words, and an answer can come with its highlight. Ending in
 			// silence after a lookup is no answer, whatever came before it.
 			if strings.TrimSpace(out.Text) == "" && (!acting || !turn.Acted() && strings.TrimSpace(res.Text) == "") {
-				return res, errEmpty
+				if asked || step == maxSteps-1 {
+					return res, errEmpty
+				}
+				asked = true
+				sess.AddUser(emptyNote)
+				continue
 			}
 			return res, nil
 		}
