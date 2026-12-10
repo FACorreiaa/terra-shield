@@ -91,7 +91,11 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 					return res, errEmpty
 				}
 				asked = true
-				sess.AddUser(emptyNote)
+				ask := emptyNote
+				if step == maxSteps-2 {
+					ask += " " + lastStepNote
+				}
+				sess.AddUser(ask)
 				continue
 			}
 			return res, nil

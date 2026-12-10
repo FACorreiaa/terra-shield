@@ -589,6 +589,27 @@ func TestSilenceIsAskedOnce(t *testing.T) {
 	}
 }
 
+// Asked on the step before the last, the model is told it is the last.
+func TestSilenceBeforeTheLastStepCarriesTheLastStepNote(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Calls: []llm.ToolCall{call("search_events", `{}`)}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "Done."},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{MaxSteps: 3}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if rec.find("done") == nil {
+		t.Fatalf("events %s", rec.names())
+	}
+	id, _ := uuid.Parse(rec.find("conversation")["id"].(string))
+	var msgs []llmtest.Message
+	_ = json.Unmarshal(store.convs[id].Native, &msgs)
+	if len(msgs) != 6 || msgs[4].Text != emptyNote+" "+lastStepNote {
+		t.Errorf("transcript %+v", msgs)
+	}
+}
+
 // The last step has no room to ask again.
 func TestSilenceOnTheLastStepIsNotAskedAgain(t *testing.T) {
 	p := llmtest.New("anthropic",
