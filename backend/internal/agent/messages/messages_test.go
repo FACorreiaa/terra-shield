@@ -505,6 +505,39 @@ func TestSilentEndKeepsTheTranscriptValid(t *testing.T) {
 	}
 }
 
+// Asked again in the same session after a silent end, the request ends
+// with the tool results and the question, both from the user, and no
+// empty assistant message between them.
+func TestAskingAgainAfterASilentEnd(t *testing.T) {
+	stub, srv := newStub(t,
+		sse(textBlock(0, "Let me check."), toolBlock(1, "toolu_2", `{}`), msgEnd("tool_use", 5)),
+		sse(msgEnd("end_turn", 1)),
+		sse(textBlock(0, "One quake."), msgEnd("end_turn", 3)))
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("quakes?")
+	if _, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil {
+		t.Fatal(err)
+	}
+	sess.AddToolResults([]llm.ToolResult{{CallID: "toolu_2", Content: `{}`}}, "")
+	if res, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil || res.Text != "" {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	sess.AddUser("Please answer the question now.")
+	if res, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil || res.Text != "One quake." {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	msgs, _ := stub.body(2)["messages"].([]any)
+	var shape []string
+	for _, m := range msgs {
+		m := m.(map[string]any)
+		first := m["content"].([]any)[0].(map[string]any)["type"]
+		shape = append(shape, fmt.Sprintf("%v:%v", m["role"], first))
+	}
+	if got := strings.Join(shape, " "); got != "user:text assistant:text user:tool_result user:text" {
+		t.Errorf("request messages %s", got)
+	}
+}
+
 func TestACallIsRunWhateverTheStopReason(t *testing.T) {
 	_, srv := newStub(t, sse(toolBlock(0, "toolu_1", `{}`), msgEnd("end_turn", 5)))
 	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)

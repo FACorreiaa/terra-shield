@@ -543,11 +543,13 @@ func TestAnswersWithoutLastWords(t *testing.T) {
 		done    bool
 	}{
 		{"only an action", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}}, allCaps, true},
-		{"an action this app lacks", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}}, nil, false},
+		{"an action this app lacks, then silence twice", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}, {}}, nil, false},
+		{"an action this app lacks, explained when asked again", []llmtest.Reply{{Calls: []llm.ToolCall{fit}}, {}, {Text: "This app cannot move the map."}}, nil, true},
 		{"the answer came with its highlight", []llmtest.Reply{{Calls: []llm.ToolCall{search}}, {Text: "One quake.", Calls: []llm.ToolCall{highlight}}, {}}, nil, true},
-		{"silence after a lookup", []llmtest.Reply{{Text: "Let me check.", Calls: []llm.ToolCall{search}}, {}}, allCaps, false},
-		{"silence after an action and a lookup", []llmtest.Reply{{Calls: []llm.ToolCall{fit, search}}, {}}, allCaps, false},
-		{"silence", []llmtest.Reply{{}}, allCaps, false},
+		{"silence after a lookup, twice", []llmtest.Reply{{Text: "Let me check.", Calls: []llm.ToolCall{search}}, {}, {}}, allCaps, false},
+		{"silence after an action and a lookup, twice", []llmtest.Reply{{Calls: []llm.ToolCall{fit, search}}, {}, {}}, allCaps, false},
+		{"silence, twice", []llmtest.Reply{{}, {}}, allCaps, false},
+		{"an answer when asked again", []llmtest.Reply{{Text: "Let me check.", Calls: []llm.ToolCall{search}}, {}, {Text: "One quake."}}, allCaps, true},
 	} {
 		store := newMemStore()
 		s := newService(t, store, Config{}, llmtest.New("anthropic", c.replies...))
@@ -555,6 +557,110 @@ func TestAnswersWithoutLastWords(t *testing.T) {
 		if got := rec.find("done") != nil; got != c.done || (store.saves == 1) != c.done {
 			t.Errorf("%s: done %v, saves %d, events %s", c.name, got, store.saves, rec.names())
 		}
+		if !c.done && rec.find("error")["code"] != CodeUnavailable {
+			t.Errorf("%s: error %v", c.name, rec.find("error"))
+		}
+	}
+}
+
+// The API sometimes ends a turn with nothing in it; asked once more, it
+// answers. The request stays in the saved transcript, after the silence.
+func TestSilenceIsAskedOnce(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Text: "Let me check.", Calls: []llm.ToolCall{call("search_events", `{}`)}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "One quake near Tokyo."},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	// The text before the silence is withdrawn, so a restated answer is
+	// not shown twice.
+	if got := rec.names(); got != "conversation text text tool tool reset text text done" {
+		t.Fatalf("events %s", got)
+	}
+	id, _ := uuid.Parse(rec.find("conversation")["id"].(string))
+	var msgs []llmtest.Message
+	_ = json.Unmarshal(store.convs[id].Native, &msgs)
+	roles := make([]string, len(msgs))
+	for i, m := range msgs {
+		roles[i] = m.Role
+	}
+	if got := strings.Join(roles, " "); got != "user assistant tool user assistant" || msgs[3].Text != emptyNote {
+		t.Errorf("transcript %s, %+v", got, msgs)
+	}
+	if store.convs[id].Summary == "" || strings.Contains(store.convs[id].Summary, "Let me check.") {
+		t.Errorf("summary %q", store.convs[id].Summary)
+	}
+}
+
+// Silence before any text needs no reset; every step is paid for.
+func TestSilenceFirstIsAskedWithoutReset(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Usage: llm.Usage{InputTokens: 10}},
+		llmtest.Reply{Text: "Nothing near you.", Usage: llm.Usage{InputTokens: 12}},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if got := rec.names(); got != "conversation text text done" {
+		t.Fatalf("events %s", got)
+	}
+	if len(store.usage) != 1 || store.usage[0].InputTokens != 22 {
+		t.Errorf("usage = %+v", store.usage)
+	}
+}
+
+// Asked once a turn, even with a lookup between two silences.
+func TestSilenceIsAskedOncePerTurn(t *testing.T) {
+	search := call("search_events", `{}`)
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Calls: []llm.ToolCall{search}},
+		llmtest.Reply{},
+		llmtest.Reply{Calls: []llm.ToolCall{search}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "never asked"},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if rec.find("error")["code"] != CodeUnavailable || p.Left() != 1 || store.saves != 0 {
+		t.Errorf("events %s, left %d, saves %d", rec.names(), p.Left(), store.saves)
+	}
+}
+
+// Asked on the step before the last, the model is told it is the last.
+func TestSilenceBeforeTheLastStepCarriesTheLastStepNote(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Calls: []llm.ToolCall{call("search_events", `{}`)}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "Done."},
+	)
+	store := newMemStore()
+	s := newService(t, store, Config{MaxSteps: 3}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if rec.find("done") == nil {
+		t.Fatalf("events %s", rec.names())
+	}
+	id, _ := uuid.Parse(rec.find("conversation")["id"].(string))
+	var msgs []llmtest.Message
+	_ = json.Unmarshal(store.convs[id].Native, &msgs)
+	if len(msgs) != 5 || msgs[3].Text != emptyNote+" "+lastStepNote {
+		t.Errorf("transcript %+v", msgs)
+	}
+}
+
+// The last step has no room to ask again.
+func TestSilenceOnTheLastStepIsNotAskedAgain(t *testing.T) {
+	p := llmtest.New("anthropic",
+		llmtest.Reply{Calls: []llm.ToolCall{call("search_events", `{}`)}},
+		llmtest.Reply{},
+		llmtest.Reply{Text: "never asked"},
+	)
+	s := newService(t, newMemStore(), Config{MaxSteps: 2}, p)
+	rec := turn(t, s, Request{Message: "q"})
+	if rec.find("error")["code"] != CodeUnavailable || p.Left() != 1 {
+		t.Errorf("events %s, left %d", rec.names(), p.Left())
 	}
 }
 

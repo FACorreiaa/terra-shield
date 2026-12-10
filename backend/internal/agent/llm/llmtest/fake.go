@@ -114,7 +114,9 @@ func (s *Session) Step(ctx context.Context, tools []llm.ToolSpec, onText func(st
 	if len(r.Calls) > 0 {
 		stop = llm.StopToolUse
 	}
-	s.Messages = append(s.Messages, Message{Role: "assistant", Text: r.Text, Calls: r.Calls})
+	if r.Text != "" || len(r.Calls) > 0 { // as the adapters: nothing said, nothing kept
+		s.Messages = append(s.Messages, Message{Role: "assistant", Text: r.Text, Calls: r.Calls})
+	}
 	return llm.StepResult{Text: r.Text, Calls: r.Calls, Stop: stop, Usage: r.Usage}, nil
 }
 

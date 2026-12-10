@@ -66,7 +66,7 @@ Each event is an SSE `event:` name with a JSON `data:` line. A comment heartbeat
 | `tool` | `{name, status: "started" \| "done" \| "error"}` | Optional progress line ("Looking up earthquakes…"). |
 | `action` | `{type, …}` (see below) | Applies the action. Ignores an unknown `type`. |
 | `notice` | `{kind: "failover", provider}` | Shows "Answered by …". |
-| `reset` | `{}` | Discards the partial answer text (a failover happened mid-answer). |
+| `reset` | `{}` | Discards the partial answer text: a failover happened mid-answer, or the model was asked again after an empty reply. More text may follow. |
 | `done` | `{citations: [eventId], provider}` | Ends the turn. Citations become taps to the event (`?event=<id>` on web). |
 | `error` | `{code, message}` | Ends the turn with the message. `code` is `unavailable` (every provider failed), `steps` (too many lookups), `timeout` (90 s) or `internal`. |
 
@@ -166,6 +166,10 @@ to every answer in both apps.
 - **Failover:** when a provider fails (outage, spend cap, refusal), the next provider that's on in `AGENT_FAILOVER_ORDER`
   answers. It starts a new conversation carrying a plain-text summary of the earlier turns, and the stream sends
   `notice`.
+- **Empty replies:** a model sometimes ends a step with nothing in it, often right after a lookup. It is asked once,
+  in the same turn, to answer; that request stays in the transcript. Text already sent this turn is withdrawn with
+  `reset` first, so a restated answer is not shown twice. A second empty reply, or one
+  on the last step, counts as a failure and fails over.
 - **Privacy:** the privacy policy and the App Store privacy label name every provider that's on. Requests carry the
   question and the map state, never an identity.
 

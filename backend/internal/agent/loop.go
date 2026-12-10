@@ -14,6 +14,12 @@ import (
 // last one, so the model answers with what it has.
 const lastStepNote = "Tool limit reached: answer now with what you have, without calling more tools, events_highlight included."
 
+// emptyNote asks once more after a reply with nothing in it. The API
+// sometimes ends a turn empty, an answer written next to a lookup the
+// likeliest, and its documented last resort is a user message asking to
+// go on. Neutral words, so the answer does not talk about its silence.
+const emptyNote = "Please answer the question now."
+
 var (
 	// errSteps: the model kept calling tools after the last-step note.
 	errSteps = errors.New("agent: step limit")
@@ -33,6 +39,8 @@ type loopResult struct {
 	Text     string // every text delta of the turn
 	Usage    llm.Usage
 	Streamed bool // text reached the client
+	// Asked: an empty reply was followed by emptyNote.
+	Asked bool
 	// lastContext is the input size of the last step: the conversation's
 	// size for the growth cap.
 	lastContext int64
@@ -62,6 +70,7 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 	}
 	specs := reg.Specs()
 	acting := false // the last step only drove the client's map and filters
+	asked := false  // emptyNote was sent this turn
 
 	for step := 0; step < maxSteps; step++ {
 		out, err := sess.Step(ctx, specs, onText)
@@ -81,7 +90,25 @@ func runLoop(ctx context.Context, sess llm.Session, reg *tools.Registry, turn *t
 			// words, and an answer can come with its highlight. Ending in
 			// silence after a lookup is no answer, whatever came before it.
 			if strings.TrimSpace(out.Text) == "" && (!acting || !turn.Acted() && strings.TrimSpace(res.Text) == "") {
-				return res, errEmpty
+				if asked || step == maxSteps-1 {
+					return res, errEmpty
+				}
+				asked, res.Asked = true, true
+				// Text before the silence may be the answer itself: the
+				// client drops it, so the answer to come is not doubled.
+				if strings.TrimSpace(res.Text) != "" {
+					if err := emit(resetEvent()); err != nil {
+						return res, errors.Join(errClient, err)
+					}
+					text.Reset()
+					res.Text, res.Streamed = "", false
+				}
+				ask := emptyNote
+				if step == maxSteps-2 {
+					ask += " " + lastStepNote
+				}
+				sess.AddUser(ask)
+				continue
 			}
 			return res, nil
 		}
