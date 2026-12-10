@@ -118,11 +118,12 @@ struct HazardMapView {
             hazards.events[id] ?? conflictSet.events[id]
         }
         private var selectedID: UUID?
-        /// The event whose marker joins no local cluster: the selected one, once MapKit put it in one
-        /// and it was taken out again, until another is selected (see `apply(snapshot:)`).
+        /// The event whose marker joins no local cluster: the selected one, once MapKit put it in one,
+        /// or once it replaced a freed one without a tap (see `apply(snapshot:)`). Always nil or the
+        /// selected event after `apply`.
         private var freedID: UUID?
-        /// Local clusters MapKit has drawn, counted as their views arrive (tests).
-        private(set) var localClustersAdded = 0
+        /// The events in each local cluster MapKit has drawn, recorded as their views arrive (tests).
+        private(set) var addedClusters: [Set<UUID>] = []
         private var localClustering = false
         private var staleSources: Set<String> = []
         private var detectionOverlay: DetectionOverlay?
@@ -197,7 +198,8 @@ struct HazardMapView {
                   map.annotations.contains(where: { cluster in
                       (cluster as? MKClusterAnnotation)?.memberAnnotations.contains { $0 === annotation } == true
                   }) else { return }
-            // A marker freed before rejoins in the same pass.
+            // `apply` leaves no other event freed; renewing one anyway keeps its identifier from
+            // changing in place if that ever stops holding.
             var renewing: Set<UUID> = [selectedID]
             if let freedID { renewing.insert(freedID) }
             freedID = selectedID
@@ -488,7 +490,9 @@ struct HazardMapView {
         /// under Reduce Motion). Only events the model names as arrivals; a reload's markers
         /// just appear.
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
-            localClustersAdded += views.count(where: { $0.annotation is MKClusterAnnotation })
+            for case let cluster as MKClusterAnnotation in views.map(\.annotation) {
+                addedClusters.append(Set(cluster.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event.id }))
+            }
             freeSelection(after: views, on: mapView)
             for view in views {
                 guard let a = view.annotation as? EventAnnotation, model.arrivals.contains(a.event.id) else { continue }

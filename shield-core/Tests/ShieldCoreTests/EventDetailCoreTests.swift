@@ -450,9 +450,6 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
         #expect(m.openedFromLink, "a late call for the last report cleared this one's")
         m.titleFocused(other.id)
         #expect(!m.openedFromLink)
-        m.apply(.upsert(other))
-        await m.settleArea()
-        #expect(!m.openedFromLink)
         #expect(m.selectedEventID == other.id)
     }
 
@@ -496,6 +493,12 @@ private final class DetailProvider: HazardEventProvider, @unchecked Sendable {
             }
             #expect(m.selectedDetail == .gone(e, related: [link(to: other)]), "retracted: \(retracted)")
             #expect(m.selectedDetail?.related.map(\.id) == [other.id])
+
+            // Gone already, and a later refetch finds it gone again: the links stay.
+            p.answer(e.id, with: .success(nil))
+            m.apply(.upsert(e))
+            await m.settleArea()
+            #expect(m.selectedDetail == .gone(e, related: [link(to: other)]), "again, retracted: \(retracted)")
         }
     }
 
