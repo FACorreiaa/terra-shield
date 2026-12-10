@@ -122,6 +122,32 @@ test.describe("also reported by, desktop", () => {
   });
 });
 
+test.describe("also reported by, gone", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a report its source drops keeps the other sources' rows", async ({ page }) => {
+    await stub(page);
+    await page.goto(`/map?event=${VOLCANO}`);
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    const related = inspector.getByRole("region", { name: "Also reported by" });
+    await expect(related.getByRole("link")).toHaveCount(1);
+
+    // The source drops it: the list's next copy is newer, and its detail is gone.
+    const changed = { ...volcano, updatedAt: hoursFromNow(0) };
+    await page.route("**/v1/events?**", (route) =>
+      route.fulfill({ json: { events: [changed], clusters: [], truncated: false, generatedAt: hoursFromNow(0) } }),
+    );
+    await page.route(`**/v1/events/${VOLCANO}`, (route) =>
+      route.fulfill({ status: 404, json: { error: "not found", code: "not_found" } }),
+    );
+    await page.keyboard.press("r");
+    await expect(inspector.getByText(/no longer published by its source/u)).toBeVisible();
+    await expect(related.getByRole("link", { name: /USGS Volcano Hazards Program/u })).toBeVisible();
+    await related.getByRole("link").click();
+    await expect(inspector.getByRole("heading", { name: ALERT_TITLE })).toBeFocused();
+  });
+});
+
 test.describe("also reported by, both on the map", () => {
   test.use({ viewport: { width: 1280, height: 500 } });
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 
 import type { EventShape } from "@/domain/geo.ts";
 import { eventShape } from "@/domain/geo.ts";
-import type { DetailAnswer, DetailState } from "@/features/detail/detailState.ts";
+import type { DetailAnswer, DetailState, EventDetail, RelatedEvent } from "@/features/detail/detailState.ts";
 import { detailState } from "@/features/detail/detailState.ts";
 import { useEventDetail } from "@/features/detail/useEventDetail.ts";
 
@@ -23,6 +23,17 @@ function useHeldAnswer(id: string | undefined, data: DetailAnswer | undefined): 
     setHeld({ id, answer: data });
   }
   return data ?? (held !== undefined && held.id === id ? held.answer : undefined);
+}
+
+const NONE: readonly RelatedEvent[] = [];
+
+/** The related reports of the last detail that loaded for this id, kept once its source drops it. */
+function useLastRelated(id: string | undefined, loaded: EventDetail | undefined): readonly RelatedEvent[] {
+  const [kept, setKept] = useState<{ id: string; related: readonly RelatedEvent[] }>();
+  if (id !== undefined && loaded !== undefined && (kept?.id !== id || kept.related !== loaded.related)) {
+    setKept({ id, related: loaded.related });
+  }
+  return kept !== undefined && kept.id === id ? kept.related : NONE;
 }
 
 /**
@@ -46,10 +57,12 @@ function useSelectedEvent(
     setSeen(current);
   }
   const last = seen?.id === selectedId ? seen : undefined;
+  const related = useLastRelated(selectedId, loaded);
   const selectedShape = useMemo(() => (loaded === undefined ? undefined : eventShape(loaded.geometry)), [loaded]);
   return {
     selected: current ?? last,
-    detail: selectedId === undefined ? undefined : detailState(answer, query.isError, current ?? last),
+    detail:
+      selectedId === undefined ? undefined : detailState(answer, query.isError, { last: current ?? last, related }),
     selectedShape,
   };
 }

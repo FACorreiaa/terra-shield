@@ -1,4 +1,3 @@
-import type { components } from "@shield/api-client";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import type { ReactElement } from "react";
@@ -9,10 +8,8 @@ import { hazardTypeTokens } from "@/design/tokens.gen.ts";
 import { eventType, kindLabel } from "@/domain/taxonomy.ts";
 import { SourceLookupContext } from "@/features/events/sourceLookup.ts";
 
-import type { DetailState } from "./detailState.ts";
+import type { DetailState, RelatedEvent } from "./detailState.ts";
 import { Eyebrow } from "./Eyebrow.tsx";
-
-type RelatedEvent = components["schemas"]["RelatedEvent"];
 
 /** Opens the other report in this one's place, as a history step of its own: Back returns here. */
 function RelatedLink({ related }: { related: RelatedEvent }): ReactElement {
@@ -43,19 +40,29 @@ function RelatedLink({ related }: { related: RelatedEvent }): ReactElement {
   );
 }
 
+/** The reports to list: the detail's, or the last ones it had once its source dropped it. */
+function reportsOf(state: DetailState): readonly RelatedEvent[] {
+  if (state.kind === "loaded") {
+    return state.detail.related;
+  }
+  return state.kind === "gone" ? state.related : [];
+}
+
 /**
  * The other sources' records of the same volcano (ADR 41), in the server's order: linked, never
  * merged, so each keeps its own severity, times and official record. Nothing when there are none.
+ * Gone keeps them (DESIGN.md §10.3): the other sources may still publish theirs.
  */
 function RelatedEvents({ state }: { state: DetailState }): ReactElement | undefined {
-  if (state.kind !== "loaded" || state.detail.related.length === 0) {
+  const reports = reportsOf(state);
+  if (reports.length === 0) {
     return undefined;
   }
   return (
     <section aria-label="Also reported by" className="flex flex-col gap-1">
       <Eyebrow>Also reported by</Eyebrow>
       <ul className="flex flex-col">
-        {state.detail.related.map((related) => (
+        {reports.map((related) => (
           <RelatedLink key={related.id} related={related} />
         ))}
       </ul>

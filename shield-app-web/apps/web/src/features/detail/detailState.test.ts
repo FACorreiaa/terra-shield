@@ -24,20 +24,40 @@ const detail: EventDetail = {
 
 describe(detailState, () => {
   it("loads until the first answer", () => {
-    expect(detailState(undefined, false, undefined)).toStrictEqual({ kind: "loading" });
+    expect(detailState(undefined, false, { last: undefined, related: [] })).toStrictEqual({ kind: "loading" });
   });
 
   it("shows the detail, and keeps it when a refresh fails", () => {
-    expect(detailState({ found: true, detail }, false, event)).toStrictEqual({ kind: "loaded", detail });
-    expect(detailState({ found: true, detail }, true, event)).toStrictEqual({ kind: "loaded", detail });
+    const seen = { last: event, related: [] };
+    expect(detailState({ found: true, detail }, false, seen)).toStrictEqual({ kind: "loaded", detail });
+    expect(detailState({ found: true, detail }, true, seen)).toStrictEqual({ kind: "loaded", detail });
   });
 
   it("says gone with the event as last seen, or with nothing for a link never seen", () => {
-    expect(detailState({ found: false }, false, event)).toStrictEqual({ kind: "gone", last: event });
-    expect(detailState({ found: false }, false, undefined)).toStrictEqual({ kind: "gone", last: undefined });
+    expect(detailState({ found: false }, false, { last: event, related: [] })).toStrictEqual({
+      kind: "gone",
+      last: event,
+      related: [],
+    });
+    expect(detailState({ found: false }, false, { last: undefined, related: [] })).toStrictEqual({
+      kind: "gone",
+      last: undefined,
+      related: [],
+    });
+  });
+
+  it("keeps the other sources' reports when this one is gone: theirs may still be published", () => {
+    const related = [
+      { id: "b2", source: "usgs-volcano", type: "volcano", kind: "warning", status: "active", title: "Etna" },
+    ] as const;
+    expect(detailState({ found: false }, false, { last: event, related })).toStrictEqual({
+      kind: "gone",
+      last: event,
+      related,
+    });
   });
 
   it("fails only when nothing ever loaded", () => {
-    expect(detailState(undefined, true, event)).toStrictEqual({ kind: "failed" });
+    expect(detailState(undefined, true, { last: event, related: [] })).toStrictEqual({ kind: "failed" });
   });
 });
