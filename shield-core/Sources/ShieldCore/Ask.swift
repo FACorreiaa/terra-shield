@@ -321,7 +321,7 @@ extension AskRefusal: UserFacingError {
     }
 
     static func later(_ seconds: TimeInterval) -> String {
-        let minutes = Int((seconds / 60).rounded(.up))
+        let minutes = Int((min(seconds, 7 * 86400) / 60).rounded(.up))
         if minutes < 2 { return "in a minute" }
         if minutes < 60 { return "in \(minutes) minutes" }
         let hours = Int((Double(minutes) / 60).rounded(.up))

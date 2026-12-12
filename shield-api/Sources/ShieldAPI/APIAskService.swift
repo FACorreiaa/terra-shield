@@ -95,15 +95,17 @@ public struct APIAskService: AskService {
             data.append(byte)
             if data.count > 64 << 10 { break }
         }
-        let retryAfter = response.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+        // Whole seconds only, as the server sends: "inf" or "1e30" from a proxy must not trap.
+        let seconds = response.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }.flatMap { $0 >= 0 ? $0 : nil }
+        let retryAfter = seconds.map(TimeInterval.init)
         guard let envelope = try? JSONDecoder().decode(Components.Schemas._Error.self, from: data) else {
-            if response.statusCode == 429 { return APIError.rateLimited(retryAfter: retryAfter.map { Int($0) }) }
+            if response.statusCode == 429 { return APIError.rateLimited(retryAfter: seconds) }
             return APIError.server(status: response.statusCode, nil)
         }
         let reason = AskRefusal.Reason(code: envelope.code)
         if case .other = reason {
             // Not Ask's own refusal: the per-IP limit, a request timeout, a shutting-down pod.
-            if response.statusCode == 429 { return APIError.rateLimited(retryAfter: retryAfter.map { Int($0) }) }
+            if response.statusCode == 429 { return APIError.rateLimited(retryAfter: seconds) }
             if response.statusCode == 503 { return APIError.unavailable }
             Logger.ask.error("Ask refused a turn: \(response.statusCode) \(envelope.code, privacy: .public): \(envelope.reason, privacy: .public)")
         }
@@ -157,8 +159,13 @@ enum AskEventDecoder {
             case "reset":
                 return .reset
             case "done":
-                let e = try decoder.decode(Components.Schemas.AgentDoneEvent.self, from: data)
-                return .done(citations: e.citations.compactMap(UUID.init(uuidString:)), provider: e.provider)
+                // The turn completed even if its citations can't be read: never turn it into an
+                // interruption.
+                if let e = try? decoder.decode(Components.Schemas.AgentDoneEvent.self, from: data) {
+                    return .done(citations: e.citations.compactMap(UUID.init(uuidString:)), provider: e.provider)
+                }
+                let e = try decoder.decode(LooseDone.self, from: data)
+                return .done(citations: (e.citations ?? []).compactMap(UUID.init(uuidString:)), provider: e.provider ?? "")
             case "error":
                 // A newer code still ends the turn, with the server's words.
                 if let e = try? decoder.decode(Components.Schemas.AgentErrorEvent.self, from: data) {
@@ -179,6 +186,7 @@ enum AskEventDecoder {
 
     private struct LooseTool: Decodable { let name: String; let status: String }
     private struct LooseError: Decodable { let code: String; let message: String }
+    private struct LooseDone: Decodable { let citations: [String]?; let provider: String? }
 }
 
 /// `action` payloads (docs/agent.md "Client actions"): `type` names the action, its fields sit

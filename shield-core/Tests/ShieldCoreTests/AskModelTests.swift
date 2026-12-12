@@ -17,6 +17,8 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
     private var _requests: [AskRequest] = []
     private var _log: [String] = []
     var availabilityResult: AskAvailability = .on(info)
+    /// Yields a script's events as the stream is made, so they are all buffered before the model reads.
+    var buffered = false
 
     init(_ scripts: [[Step]] = []) {
         self.scripts = scripts
@@ -36,6 +38,12 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
             _requests.append(request)
             _log.append("ask")
             return scripts.isEmpty ? [] : scripts.removeFirst()
+        }
+        if buffered {
+            return AsyncThrowingStream { c in
+                for case .event(let e) in script { c.yield(e) }
+                c.finish()
+            }
         }
         return AsyncThrowingStream { c in
             let task = Task {
@@ -92,7 +100,8 @@ private func ready(_ service: ScriptedAsk, performed: @escaping @MainActor (AskA
 /// Lets the turn's task run until the model has nothing running.
 @MainActor
 private func settle(_ m: AskModel) async {
-    for _ in 0..<1000 where m.isRunning { await Task.yield() }
+    let deadline = ContinuousClock.now + .seconds(5)
+    while m.isRunning, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
 }
 
 private func conversation(_ id: String, _ provider: String = "anthropic") -> ScriptedAsk.Step {
@@ -117,8 +126,8 @@ private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude:
 
     /// A failover mid-answer: the new provider's answer replaces the partial one, and says who wrote it.
     @Test func aFailoverReplacesThePartialAnswerAndTheConversation() async {
-        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half an")), .event(.failover(provider: "gemini")),
-                              conversation("c2", "gemini"), .event(.reset), .event(.text("Whole answer.")),
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half an")), .event(.reset), .event(.failover(provider: "gemini")),
+                              conversation("c2", "gemini"), .event(.text("Whole answer.")),
                               .event(.done(citations: [], provider: "gemini"))]])
         let m = await ready(s)
         m.send("volcanoes?", context: context)
@@ -212,6 +221,113 @@ private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude:
         #expect(m.providerInUse == "gemini")
     }
 
+    /// The server saves a turn only when it completes. A stopped first turn saved nothing, so the
+    /// next question starts the conversation again, with the chosen provider.
+    @Test func aStoppedFirstTurnLeavesNoConversation() async {
+        let s = ScriptedAsk([[conversation("c1", "gemini"), .event(.text("Half")), .hang],
+                             [conversation("c2", "gemini"), .event(.done(citations: [], provider: "gemini"))]])
+        let m = await ready(s)
+        await m.choose(provider: "gemini")
+        m.send("one", context: context)
+        for _ in 0..<1000 where m.turns.last?.answer != "Half" { await Task.yield() }
+        m.stop()
+        await settle(m)
+        #expect(m.conversationID == nil)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.last?.conversationID == nil)
+        #expect(s.requests.last?.provider == "gemini")
+        #expect(m.conversationID == "c2")
+    }
+
+    /// A failover announces a new conversation, saved only if the turn completes. When it fails, the
+    /// next question continues the last saved one.
+    @Test func aFailedFailoverKeepsTheSavedConversation() async {
+        let done = ScriptedAsk.Step.event(.done(citations: [], provider: "anthropic"))
+        let s = ScriptedAsk([[conversation("c1"), done],
+                             [conversation("c1"), .event(.reset), .event(.failover(provider: "gemini")), conversation("c2", "gemini"),
+                              .event(.failed(code: "unavailable", message: "Try again."))],
+                             [conversation("c1"), done]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(m.conversationID == "c1")
+        #expect(m.conversationProvider == "anthropic")
+        m.send("three", context: context)
+        await settle(m)
+        #expect(s.requests.map(\.conversationID) == [nil, "c1", "c1"])
+    }
+
+    /// Choosing another provider while the first turn is still running, before it announced its
+    /// conversation, stops it and starts over: the next question goes to the new provider.
+    @Test func choosingDuringTheFirstTurnStartsOver() async {
+        let s = ScriptedAsk([[.hang], [conversation("c2", "gemini"), .event(.done(citations: [], provider: "gemini"))]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await m.choose(provider: "gemini")
+        #expect(m.turns.isEmpty)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.last?.provider == "gemini")
+    }
+
+    /// Once Ask has answered something, a dropped connection cut the turn short: not "offline".
+    @Test func aDropAfterTextIsAnInterruption() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half")), .fail(URLError(.networkConnectionLost))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.outcome == .interrupted)
+        #expect(m.turns.last?.answer == "Half")
+    }
+
+    /// What the stream had buffered when Stop was pressed is not applied: the map doesn't move after Stop.
+    @Test func nothingIsAppliedAfterStop() async {
+        final class Performed { var actions: [AskAction] = [] }
+        let performed = Performed()
+        let s = ScriptedAsk([[conversation("c1"), .event(.action(.fit(lisbon))), .event(.done(citations: [], provider: "anthropic"))]])
+        s.buffered = true
+        let m = await ready(s) { performed.actions.append($0) }
+        m.send("zoom to Lisbon", context: context)
+        m.stop()  // before the turn's task first runs: everything is in the buffer
+        await settle(m)
+        #expect(performed.actions.isEmpty)
+        #expect(m.turns.last?.outcome == .stopped)
+        #expect(m.conversationID == nil)
+    }
+
+    /// Two tools at once: the progress line lasts until both are done.
+    @Test func parallelToolsKeepTheProgressLine() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.tool(name: "search_events", running: true)),
+                              .event(.tool(name: "get_event", running: true)), .event(.tool(name: "search_events", running: false)),
+                              .hang]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        for _ in 0..<1000 where m.turns.last?.lookingUp != "get_event" { await Task.yield() }
+        #expect(m.turns.last?.lookingUp == "get_event")
+        m.stop()
+        await settle(m)
+        #expect(m.turns.last?.lookingUp == nil)
+    }
+
+    /// The server's limit counts code points: three family emoji are 3 characters but 21 code points.
+    @Test func theLimitCountsWhatTheServerCounts() async {
+        let m = await ready(ScriptedAsk())
+        #expect(!m.canSend(String(repeating: "👨‍👩‍👧‍👦", count: 3)))
+        #expect(m.canSend(String(repeating: "a", count: 20)))
+    }
+
+    @Test func theDisclaimerOutlivesAskGoingOff() async {
+        let s = ScriptedAsk([[.fail(AskRefusal(reason: .resting))]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        #expect(m.status == .resting)
+        #expect(m.disclaimer == "Ask explains official sources.")
+    }
+
     /// Another provider mid-conversation starts a new one: the old is cleared on the server.
     @Test func choosingAnotherProviderStartsOver() async {
         let s = ScriptedAsk([[conversation("c1"), .event(.done(citations: [], provider: "anthropic"))],
@@ -236,7 +352,8 @@ private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude:
         let s = ScriptedAsk([[conversation("c1"), .hang]])
         let m = await ready(s)
         m.send("one", context: context)
-        for _ in 0..<1000 where m.conversationID == nil { await Task.yield() }
+        for _ in 0..<1000 where m.conversationProvider == nil { await Task.yield() }
+        #expect(m.conversationID == nil, "announced, not saved")
         await m.startOver()
         #expect(s.log == ["ask", "cancelled", "clear c1"])
         #expect(m.turns.isEmpty)
@@ -312,6 +429,7 @@ private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude:
         await settle(m)
         m.send("three", context: context)
         await settle(m)
+        #expect(m.highlighted == ids)
         m.clearHighlight()
         #expect(m.highlighted.isEmpty)
     }

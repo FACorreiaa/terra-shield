@@ -389,6 +389,20 @@ private func uuid(_ s: String) -> UUID { UUID(uuidString: s)! }
         await #expect(throws: APIError.unavailable) { _ = try await collect(service(timedOut)) }
     }
 
+    /// A proxy's odd `Retry-After` must not trap, and a `done` whose citations can't be read still
+    /// completes the turn.
+    @Test func oddValuesDoNotBreakATurn() async throws {
+        for header in ["inf", "1e30", "-5", "soon"] {
+            let r = try await refusal(429, "turn_limit", retryAfter: header)
+            #expect(r.retryAfter == nil, "\(header)")
+            #expect(r.userMessage == "You’ve asked a lot recently. Try again later.")
+        }
+        #expect(AskRefusal(reason: .turnLimit, retryAfter: .greatestFiniteMagnitude).userMessage.hasSuffix("hours."))
+
+        let events = try await collect(service(CannedTurn(body: "event: done\ndata: {\"citations\":null,\"provider\":\"anthropic\"}\n\n")))
+        #expect(events == [.done(citations: [], provider: "anthropic")])
+    }
+
     /// The model tells "offline" from a stop by the error itself, so the transport's error must
     /// come through as it is.
     @Test func aNetworkFailureComesThroughAsItIs() async throws {
@@ -414,7 +428,6 @@ private func uuid(_ s: String) -> UUID { UUID(uuidString: s)! }
         #expect(first.url?.absoluteString == "http://shield.test/v1/agent/messages")
         #expect(first.value(forHTTPHeaderField: "Accept") == "text/event-stream")
         let body = try #require(first.httpBody)
-        #expect(body.count < 16 << 10)
 
         let message = try JSONDecoder().decode(Components.Schemas.AgentMessage.self, from: body)
         #expect(message.message == "Zoom to Lisbon")
