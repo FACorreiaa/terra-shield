@@ -11,6 +11,13 @@ import SwiftUI
 /// sidebar and show the selected event as a card on the map.
 struct MapScreen: View {
     @Bindable var model: LiveMapModel
+    /// Nil without an API (sample data): no Ask.
+    var ask: AskController? = nil
+    /// What Ask stacked over its panel: something opened while Ask was open, shown with "‹ Ask"
+    /// (DESIGN.md §10.9).
+    @State private var askStack: AskFront?
+    /// What was already open when Ask opened: it stays open, under the panel.
+    @State private var frontBeforeAsk: Set<AskFront> = []
     @State private var fitWorldRequest = 0
     @State private var search = MapSearch()
     @State private var showsFilters = false
@@ -45,6 +52,22 @@ struct MapScreen: View {
         shell
             .background(Color.canvas)
             .task { await model.keepFresh() }
+            // Whether Ask is on decides whether its entry shows.
+            .task { await ask?.model.refresh() }
+            .onChange(of: ask?.moves.last?.id) {
+                for move in ask?.takeMoves() ?? [] { handle(move.move) }
+            }
+            .onChange(of: ask?.isOpen) { _, open in
+                askStack = nil
+                frontBeforeAsk = open == true ? Set(fronts) : []
+                #if os(iOS)
+                if open == true, !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
+                #endif
+            }
+            .onChange(of: front) { _, new in
+                guard ask?.isOpen == true else { return }
+                askStack = new.flatMap { frontBeforeAsk.contains($0) ? nil : $0 }
+            }
             // Flights refresh on their own minute while the layer is on (ADR 28).
             .task(id: model.showsFlights && scenePhase != .background) {
                 if model.showsFlights, scenePhase != .background { await model.keepFlightsFresh() }
@@ -146,6 +169,24 @@ struct MapScreen: View {
                 }
                 model.selectedHistoricID = id
             }
+            // Automation: `SHIELD_ASK=1` opens Ask; `SHIELD_ASK_SEND=<question>` asks it once Ask is on;
+            // `SHIELD_ASK_SIMULATE=filters|layer|country:PT|open:<event id>` applies one action the
+            // local stub can't send.
+            .task {
+                let env = ProcessInfo.processInfo.environment
+                guard let ask, env["SHIELD_ASK"] == "1" else { return }
+                for _ in 0..<40 where !ask.isOffered { try? await Task.sleep(for: .milliseconds(250)) }
+                try? await Task.sleep(for: .seconds(1))
+                ask.open()
+                if let question = env["SHIELD_ASK_SEND"] {
+                    try? await Task.sleep(for: .seconds(1))
+                    ask.send(question, country: country?.iso2)
+                }
+                if let action = env["SHIELD_ASK_SIMULATE"] {
+                    try? await Task.sleep(for: .seconds(2))
+                    ask.simulate(action)
+                }
+            }
             // Screenshot automation: `SHIELD_COUNTRY=PT` opens Portugal's overview.
             .task {
                 guard let code = ProcessInfo.processInfo.environment["SHIELD_COUNTRY"] else { return }
@@ -163,12 +204,20 @@ struct MapScreen: View {
                     sidebarSearchFocused = false
                     return .handled
                 }
+                if askShowsStack {
+                    askBack()
+                    return .handled
+                }
                 if model.selectedEventID != nil || model.selectedAircraftHex != nil || model.selectedBaseID != nil
                     || model.selectedHistoricID != nil {
                     model.selectedEventID = nil
                     model.selectedAircraftHex = nil
                     model.selectedBaseID = nil
                     model.selectedHistoricID = nil
+                    return .handled
+                }
+                if let ask, ask.isOpen {
+                    ask.close()
                     return .handled
                 }
                 guard country != nil else { return .ignored }
@@ -236,38 +285,29 @@ struct MapScreen: View {
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { mapTrailingInset = $0 }
                 #endif
                 .toolbar(removing: .title)
+                .toolbar {
+                    if let ask, ask.isOffered || ask.isOpen {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { ask.toggle() } label: {
+                                Label("Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
+                            }
+                            .keyboardShortcut("k", modifiers: .command)
+                            .help(ask.isOpen ? "Close Ask (⌘K)" : "Ask (⌘K)")
+                        }
+                    }
+                }
                 .focusedSceneValue(\.sidebarNavigation, SidebarNavigation(section: section, go: go))
                 // DESIGN.md §10 (macOS): the selected event in the inspector, beside the map.
                 .inspector(isPresented: inspectorShown) {
-                    if let aircraft = model.selectedAircraft {
-                        ScrollView {
-                            AircraftDetailView(aircraft: aircraft, layer: model.flights,
-                                               close: { model.selectedAircraftHex = nil })
-                                .padding(ShieldSpace.s5)
+                    if let ask, ask.isOpen, !askShowsStack {
+                        askPanel(ask)
+                            .background(Color.panel)
+                            .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
+                    } else {
+                        VStack(spacing: 0) {
+                            if askShowsStack { AskBackBar(back: askBack) }
+                            selectionInspector
                         }
-                        .background(Color.panel)
-                        .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
-                    } else if let base = model.selectedBase {
-                        ScrollView {
-                            BaseDetailView(base: base, layer: model.bases, close: { model.selectedBaseID = nil })
-                                .padding(ShieldSpace.s5)
-                        }
-                        .background(Color.panel)
-                        .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
-                    } else if let site = model.selectedHistoricSite {
-                        ScrollView {
-                            HistoricDetailView(site: site, layer: model.historic,
-                                               close: { model.selectedHistoricID = nil })
-                                .padding(ShieldSpace.s5)
-                        }
-                        .background(Color.panel)
-                        .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
-                    } else if let event = model.selectedEvent {
-                        ScrollView {
-                            eventDetail(event)
-                                .padding(ShieldSpace.s5)
-                        }
-                        .id(event.id) // each event opens at its top
                         .background(Color.panel)
                         .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
                     }
@@ -287,6 +327,34 @@ struct MapScreen: View {
         }
     }
 
+    /// The selection in the inspector (Mac and iPad).
+    @ViewBuilder
+    private var selectionInspector: some View {
+        if let aircraft = model.selectedAircraft {
+            ScrollView {
+                AircraftDetailView(aircraft: aircraft, layer: model.flights,
+                                   close: { model.selectedAircraftHex = nil })
+                    .padding(ShieldSpace.s5)
+            }
+        } else if let base = model.selectedBase {
+            ScrollView {
+                BaseDetailView(base: base, layer: model.bases, close: { model.selectedBaseID = nil })
+                    .padding(ShieldSpace.s5)
+            }
+        } else if let site = model.selectedHistoricSite {
+            ScrollView {
+                HistoricDetailView(site: site, layer: model.historic,
+                                   close: { model.selectedHistoricID = nil })
+                    .padding(ShieldSpace.s5)
+            }
+        } else if let event = model.selectedEvent {
+            ScrollView {
+                eventDetail(event)
+                    .padding(ShieldSpace.s5)
+            }
+            .id(event.id) // each event opens at its top
+        }
+    }
 
     /// Monitor: search, the stat strip and the events in view (or an open country).
     @ViewBuilder
@@ -383,20 +451,7 @@ struct MapScreen: View {
                  bottomCover: detent == .medium ? max(sheetHeight, peekHeight) : peekHeight)
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: peekHeight) }
             .sheet(isPresented: .constant(true)) {
-                MapSheet(model: model, search: search, country: country, showsFilters: $showsFilters,
-                         showsSources: $showsSources,
-                         isPeek: detent == .height(peekHeight),
-                         zoomOut: fitWorld,
-                         selectEvent: { event in
-                             model.select(event)
-                             withAnimation(ShieldMotion.spring) { detent = .medium }
-                         },
-                         selectPlace: { place in Task { await go(to: place) } },
-                         selectCountry: { open($0) },
-                         closeCountry: closeCountry,
-                         eventDetail: eventDetail,
-                         peekHeightChanged: setPeekHeight,
-                         heightChanged: { sheetHeight = $0.rounded(.up) })
+                sheetContent
                     .presentationDetents([.height(peekHeight), .medium, .large], selection: $detent)
                     // The map stays usable at peek and medium (DESIGN.md §10 shells).
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -473,6 +528,47 @@ struct MapScreen: View {
             #endif
     }
 
+    /// The sheet: Ask while it is open (it takes the sheet over), else the map's own sheet, with
+    /// "‹ Ask" over what Ask stacked.
+    @ViewBuilder
+    private var sheetContent: some View {
+        if let ask, ask.isOpen, !askShowsStack {
+            askPanel(ask)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0.rounded(.up) }
+                // The chips over the map open the filters from here while Ask has the sheet.
+                .sheet(isPresented: $showsFilters) {
+                    NavigationStack {
+                        FilterSheet(model: model, done: { showsFilters = false })
+                    }
+                    .presentationDetents([.large])
+                    .presentationBackground(Color.panel)
+                    .preferredColorScheme(.dark)
+                }
+        } else {
+            VStack(spacing: 0) {
+                if askShowsStack { AskBackBar(back: askBack) }
+                mapSheet
+            }
+        }
+    }
+
+    private var mapSheet: some View {
+        MapSheet(model: model, search: search, country: country, showsFilters: $showsFilters,
+                 showsSources: $showsSources,
+                 isPeek: detent == .height(peekHeight),
+                 zoomOut: fitWorld,
+                 selectEvent: { event in
+                     model.select(event)
+                     withAnimation(ShieldMotion.spring) { detent = .medium }
+                 },
+                 selectPlace: { place in Task { await go(to: place) } },
+                 selectCountry: { open($0) },
+                 closeCountry: closeCountry,
+                 eventDetail: eventDetail,
+                 peekHeightChanged: setPeekHeight,
+                 heightChanged: { sheetHeight = $0.rounded(.up) })
+    }
+
     /// Keeps the peek detent as tall as the stat strip, and the sheet on it if it was there.
     private func setPeekHeight(_ height: CGFloat) {
         let height = height.rounded(.up)
@@ -530,9 +626,10 @@ struct MapScreen: View {
     /// The inspector is open while an event is selected and there is one to show.
     private var inspectorShown: Binding<Bool> {
         Binding(get: { (model.selectedEventID != nil && model.selectedEvent != nil) || model.selectedAircraft != nil
-                    || model.selectedBase != nil || model.selectedHistoricSite != nil },
+                    || model.selectedBase != nil || model.selectedHistoricSite != nil || ask?.isOpen == true },
                 set: {
                     if !$0 {
+                        ask?.close()
                         model.selectedEventID = nil
                         model.selectedAircraftHex = nil
                         model.selectedBaseID = nil
@@ -608,6 +705,97 @@ struct MapScreen: View {
         focus = MapFocus(region: region)
     }
 
+    // MARK: Ask
+
+    /// The split shell (macOS, iPad): Ask in the inspector, countries in the sidebar.
+    private var isSplit: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass == .regular
+        #endif
+    }
+
+    /// What is in front: the selection, then (iPhone, where it shares the sheet) the open country.
+    private var front: AskFront? { fronts.first }
+
+    private var fronts: [AskFront] {
+        var all: [AskFront] = []
+        if let hex = model.selectedAircraftHex, model.selectedAircraft != nil { all.append(.aircraft(hex)) }
+        if let id = model.selectedBaseID, model.selectedBase != nil { all.append(.base(id)) }
+        if let id = model.selectedHistoricID, model.selectedHistoricSite != nil { all.append(.site(id)) }
+        if let id = model.selectedEventID, model.selectedEvent != nil { all.append(.event(id)) }
+        if !isSplit, let country { all.append(.country(ObjectIdentifier(country))) }
+        return all
+    }
+
+    /// Something Ask opened is showing over its panel.
+    private var askShowsStack: Bool {
+        ask?.isOpen == true && askStack != nil && askStack == front
+    }
+
+    /// "‹ Ask": puts away what was stacked and goes back to the conversation as it was.
+    private func askBack() {
+        switch askStack {
+        case .country?:
+            closeCountry()
+        default:
+            model.selectedEventID = nil
+            model.selectedAircraftHex = nil
+            model.selectedBaseID = nil
+            model.selectedHistoricID = nil
+        }
+    }
+
+    private func askPanel(_ ask: AskController) -> some View {
+        AskPanel(ask: ask, country: country?.iso2, openEvent: { id in
+            ask.map.open(eventID: id)
+            handle(.openEvent(id))
+        }, close: ask.close)
+    }
+
+    /// iPhone: Ask's entry sits in the status capsule while Ask is offered.
+    private var capsuleAsk: (() -> Void)? {
+        #if os(iOS)
+        guard !isSplit, let ask, ask.isOffered else { return nil }
+        return { ask.isOpen ? ask.close() : ask.open() }
+        #else
+        nil
+        #endif
+    }
+
+    /// What an Ask action leaves to the screen: framing in the room the sheet or inspector leaves,
+    /// and showing what it opened.
+    private func handle(_ move: AskMapMove) {
+        switch move {
+        case .frame(let box):
+            let target = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast)
+            #if os(iOS)
+            if !isSplit, detent == .large {
+                // Down to medium first, so the move happens where it can be seen.
+                withAnimation(ShieldMotion.spring) { detent = .medium }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    focus = target
+                }
+                return
+            }
+            #endif
+            focus = target
+        case .openEvent(let id):
+            // Already selected when Ask opened: nothing changes, so stack it here.
+            if model.selectedEventID == id, ask?.isOpen == true { askStack = front }
+            #if os(iOS)
+            if !isSplit, detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
+            #endif
+        case .openCountry(let iso2):
+            if isSplit, section != .monitor { go(.monitor) }
+            open(search.countries.first { $0.iso2 == iso2 }, iso2: iso2)
+        case .filtersChanged:
+            break
+        }
+    }
+
     // MARK: Map
 
     /// How much of the map's trailing edge the inspector covers: zero beside it, its width over it.
@@ -624,7 +812,9 @@ struct MapScreen: View {
     private func mapLayer(showsNotices: Bool, bottomCover: CGFloat = 0, trailingCover: CGFloat = 0) -> some View {
         ZStack {
             HazardMapView(model: model, fitWorldRequest: fitWorldRequest, focus: focus,
-                          bottomCover: bottomCover, trailingCover: trailingCover)
+                          bottomCover: bottomCover, trailingCover: trailingCover,
+                          highlighted: Set(ask?.model.highlighted ?? []),
+                          tapped: { ask?.model.clearHighlight() })
                 .ignoresSafeArea()
 
             VStack(spacing: ShieldSpace.s2) {
@@ -632,7 +822,7 @@ struct MapScreen: View {
                     // iPhone: the chips sit under the capsule, left of the controls (DESIGN.md
                     // §10 shells); the Mac puts them top-centre.
                     VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-                        StatusCapsule(model: model)
+                        StatusCapsule(model: model, ask: capsuleAsk)
                         #if os(iOS)
                         filterChips
                         #endif
@@ -660,6 +850,11 @@ struct MapScreen: View {
                     }, dismiss: model.dismissToast)
                     .id(toast.id)
                     .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
+                }
+                if let ask, let undo = ask.undo {
+                    FiltersChangedToast(undo: ask.undoFilters, dismiss: ask.dismissUndo)
+                        .id(undo.id)
+                        .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
                 if case .failed(.unreachable(let reason)) = model.phase {
                     ErrorBanner(message: reason, retry: model.reload)
@@ -726,6 +921,13 @@ struct MapScreen: View {
             .animation(ShieldMotion.standard, value: model.showsBases)
             .animation(ShieldMotion.standard, value: model.showsHistoric)
             .animation(ShieldMotion.standard, value: model.toast)
+            .animation(ShieldMotion.standard, value: ask?.undo)
+        }
+        // The undo toast leaves after 6 s, like the new-event one.
+        .task(id: ask?.undo?.id) {
+            guard let id = ask?.undo?.id else { return }
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            if ask?.undo?.id == id { ask?.dismissUndo() }
         }
         // A toast is read out once and leaves after 6 s; a newer one restarts the clock.
         .task(id: model.toast?.id) {
@@ -755,6 +957,8 @@ struct MapScreen: View {
 /// `AEGIS TERRA` · live dot · freshness (DESIGN.md §10 shells). Re-reads the clock every 10 s.
 private struct StatusCapsule: View {
     let model: LiveMapModel
+    /// iPhone: Ask's entry, at the capsule's end (DESIGN.md §10.9); nil hides it.
+    var ask: (() -> Void)?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -783,14 +987,16 @@ private struct StatusCapsule: View {
                 }
             .padding(.horizontal, ShieldSpace.s3)
             .padding(.vertical, ShieldSpace.s2)
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(model.isLive ? "Live" : "")
+            // Its own element: the status above reads as one.
+            .modifier(AskEntry(ask: ask))
             // An overlay, so the line takes the capsule's width instead of widening it.
             .overlay(alignment: .bottom) { ProgressLine(isActive: model.phase == .loading) }
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
             .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md)
                 .strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
             .clipShape(RoundedRectangle(cornerRadius: ShieldRadius.md))
-            .accessibilityElement(children: .combine)
-            .accessibilityValue(model.isLive ? "Live" : "")
         }
     }
 
@@ -819,6 +1025,32 @@ private struct StatusCapsule: View {
     private var textColor: Color {
         if case .failed(.offline) = model.phase { return Color.warning }
         return model.dataIsStale ? Color.warning : Color.ink
+    }
+}
+
+/// Ask's button at the end of the status capsule (iPhone, DESIGN.md §10.9): a hairline, then
+/// `sparkles` (a draft glyph for the owner).
+private struct AskEntry: ViewModifier {
+    var ask: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 0) {
+            content
+            if let ask {
+                Rectangle().fill(Color.ink.opacity(ShieldAlpha.hairline)).frame(width: 1)
+                Button(action: ask) {
+                    Image(systemName: "sparkles")
+                        .font(ShieldFont.body.weight(.semibold))
+                        .foregroundStyle(Color.accent)
+                        .frame(width: 44)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ask")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -1119,4 +1351,13 @@ private struct Notice: View {
             .padding(.vertical, ShieldSpace.s2)
             .background(.ultraThinMaterial, in: Capsule())
     }
+}
+
+/// What can sit in front of Ask's panel (DESIGN.md §10.9 "stacks").
+enum AskFront: Hashable {
+    case event(UUID)
+    case aircraft(String)
+    case base(String)
+    case site(String)
+    case country(ObjectIdentifier)
 }

@@ -13,6 +13,9 @@ struct HazardMarker: View {
     /// Resolved wins over stale: a finished event isn't waiting on its source.
     var isResolved: Bool = false
     var isSelected: Bool = false
+    /// Ask pointed at it (`events.highlight`): an accent ring, until the next question or a map tap.
+    /// The selection's own ring wins.
+    var isHighlighted: Bool = false
     /// Point size of a `moderate` marker; other severities scale from it.
     var baseSize: CGFloat = 28
     /// The extreme-severity halo. On the map only (DESIGN.md §8, §13); lists and cards hold still.
@@ -65,6 +68,12 @@ struct HazardMarker: View {
                 .offset(y: size * shape.glyphOffsetY)
         }
         .frame(width: size, height: size)
+        .overlay {
+            // Inside the marker view's frame, which leaves 5 pt around the marker (MapAnnotations).
+            if isHighlighted && !isSelected {
+                shape.stroke(Color.accent, lineWidth: 2).padding(-3)
+            }
+        }
         .background {
             if isApproximate {
                 Circle()

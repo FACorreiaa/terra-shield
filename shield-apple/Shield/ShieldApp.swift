@@ -6,7 +6,17 @@ import SwiftUI
 struct ShieldApp: App {
     /// The API when the build has one (Debug: localhost, BACKLOG "Local-first"), else sample
     /// data, which `MapScreen` then badges (DESIGN.md §15).
-    @State private var model: LiveMapModel = {
+    @State private var model: LiveMapModel
+    /// Ask (ADR 40) when the build has an API; nil on sample data.
+    @State private var ask: AskController?
+
+    init() {
+        let model = Self.makeModel()
+        _model = State(initialValue: model)
+        _ask = State(initialValue: Self.makeAsk(map: model))
+    }
+
+    private static func makeModel() -> LiveMapModel {
         let filters = FilterStore()
         #if DEBUG
         // Screenshot runs start clean (`SHIELD_RESET_FILTERS=1`): saved filters would leak
@@ -44,7 +54,13 @@ struct ShieldApp: App {
         if env["SHIELD_RESOLVED"] == "1" { model.query.includeResolved = true }
         #endif
         return model
-    }()
+    }
+
+    private static func makeAsk(map: LiveMapModel) -> AskController? {
+        guard let url = AppConfig.apiBaseURL, !map.provider.isSampleData else { return nil }
+        return AskController(service: APIAskService(client: .shield(baseURL: url), stream: LiveStreamConfig(baseURL: url)),
+                             map: map)
+    }
 
     /// Finished or skipped the first-run cards (DESIGN.md §10.8).
     @AppStorage(Onboarding.completedKey) private var onboardingCompleted = false
@@ -107,7 +123,7 @@ struct ShieldApp: App {
             }
             .transition(.opacity)
         } else {
-            MapScreen(model: model)
+            MapScreen(model: model, ask: ask)
         }
     }
 

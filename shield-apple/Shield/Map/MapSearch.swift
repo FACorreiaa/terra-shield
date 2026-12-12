@@ -122,6 +122,8 @@ extension MKCoordinateRegion {
 struct MapFocus: Equatable {
     let id = UUID()
     let region: MKCoordinateRegion
+    /// False jumps instead of flying (Ask's moves under Reduce Motion).
+    var animated = true
 
     static func == (a: MapFocus, b: MapFocus) -> Bool { a.id == b.id }
 }
