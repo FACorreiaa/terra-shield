@@ -31,6 +31,8 @@ interface Page {
   regionId: string | undefined;
   /** The alert center. */
   alerts: boolean;
+  /** Ask, the agent (ADR 40). */
+  ask: boolean;
   /** A page that takes the phone's sheet with its title and Done, and the button that opened it. */
   sheetPage: SheetPage | undefined;
   /** A page with no use for the map's search field: the Countries list (its own filter) and the sheet pages. */
@@ -78,6 +80,7 @@ function usePage(): Page {
     select: (match) => match.params.regionId,
   });
   const alerts = useMatch({ from: "/_app/alerts", shouldThrow: false }) !== undefined;
+  const ask = useMatch({ from: "/_app/ask", shouldThrow: false }) !== undefined;
   const sheetPage = sheetPageOf({ sources, settings, savedList, newRegion, alerts });
   return {
     onMap,
@@ -89,8 +92,9 @@ function usePage(): Page {
     newRegion,
     regionId,
     alerts,
+    ask,
     sheetPage,
-    fieldless: listing || sheetPage !== undefined,
+    fieldless: listing || ask || sheetPage !== undefined,
   };
 }
 

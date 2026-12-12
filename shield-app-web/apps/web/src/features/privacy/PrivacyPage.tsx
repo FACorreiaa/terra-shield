@@ -4,6 +4,8 @@ import type { ReactElement, ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter.tsx";
 import { SiteHeader } from "@/components/SiteHeader.tsx";
 
+import { AskPrivacy } from "./AskPrivacy.tsx";
+
 /** Underlined: inside a paragraph, colour alone doesn't mark a link. */
 const LINK = "text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent";
 
@@ -33,7 +35,7 @@ function PrivacyPage(): ReactElement {
           <p className="text-body text-ink">
             Aegis Terra has no accounts, no tracking and no ads. What you save stays in this browser.
           </p>
-          <p className="text-meta text-muted">Last updated 9 December 2026.</p>
+          <p className="text-meta text-muted">Last updated 12 December 2026.</p>
         </div>
         <Part title="Kept in this browser">
           <p>
@@ -72,6 +74,9 @@ function PrivacyPage(): ReactElement {
             The site and our server are delivered through Cloudflare, which sees your network address as part of
             delivering them.
           </p>
+        </Part>
+        <Part title="Ask">
+          <AskPrivacy />
         </Part>
         <Part title="Notifications">
           <p>
