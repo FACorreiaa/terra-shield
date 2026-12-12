@@ -791,6 +791,57 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        advisory". Its times end with "Next advisory due". The severity note: "Advice for aviation
        about ash in the air. Advisories carry no severity; every one is shown as moderate." The kind
        stays the record's own, "Official warning". A volcano's "Also reported by" opens it too.
+   - **W12: Ask** (ADR 40, `docs/agent.md`; built 2026-12-12, shown once the server has a model on). A section,
+     `/ask` (key `6`), listed in the sidebar and as a button in the phone sheet's header only while
+     `GET /v1/agent` answers; with no model on, nothing of it shows, and `/ask` says "Ask isn’t
+     available right now." On a desktop it sits in the sidebar beside the live map; on a phone it
+     takes the sheet at full height with its own "Ask" header and Close. The conversation is kept
+     in memory only (a reload starts afresh) and survives moving between sections. Drafted before
+     Apple's design (DESIGN §10.9, #128) landed and not yet reconciled with it; drafts for the
+     owner's verdict:
+     - **Intro:** "Ask about the hazards on the map. Answers come from Shield’s sources and list the
+       events they are about.", three questions to start with ("What is happening in this view?",
+       "What changed in the last 24 hours?", "Are there severe storms right now?"), and "Your
+       question and the map’s state (the view, filters, layers and what is open) go to Shield’s
+       server and on to {model}. Nothing that identifies you is sent." with a Privacy link.
+     - **A turn:** the question on the right; the answer streams in below it, with the lookup
+       running ("Looking up events…", "Looking up satellite heat detections…", "Thinking…"). A
+       `reset` withdraws the text so far, with or without a failover's notice; "Answered by
+       {model}" after a failover. Once done: "Events in this answer" as rows that open them (at most
+       8, then "N more not listed."), and the disclaimer under every answer. An answer that only
+       moved the map reads "Map moved."; one with nothing reads "No answer this time. Try asking
+       another way." The answer is read to screen readers once whole, never word by word.
+     - **Field:** "Ask about what’s on the map"; Enter asks, Shift+Enter breaks the line; "Ask"
+       turns into "Stop" while answering, and a stopped turn reads "Stopped."; "N characters left"
+       near the 2,000 limit. "New conversation" forgets it here and on the server.
+     - **Why there is no answer:** "Ask couldn’t reach a model just now. Try again in a moment."
+       (`unavailable`), "That question needed too many lookups. Try asking something narrower."
+       (`steps`), "That took too long to answer. Try again, or ask something narrower." (`timeout`),
+       "Ask is resting until 00:00 UTC: today’s budget is spent.", "Another question from this
+       network is still being answered. Try again when it ends.", "This network has asked as many
+       questions as it can for now. Try again in 12 minutes." (from `Retry-After`), else "Something
+       went wrong answering this. Try again.", each with "Ask again".
+     - **Actions:** `map.fit` and `map.flyTo` (the phone's sheet comes down to half height
+       first), `event.open`, `country.open`, and from part 2 `filters.set`, `layer.set` and
+       `events.highlight`. An answer with no text that only moved the map reads "Map moved."; one
+       that only changed a layer, the filters or the ring reads "Map updated."
+       - `filters.set` applies and saves the filters as the sheet would, and the answer says
+         "Filters changed · Undo". Undo puts back the filters from before the answer; once anything
+         else changes them, the line reads "Filters changed" alone, and after Undo "Filters changed
+         back." Only hazard types count (it never turns conflicts on), satellite heat is the heat
+         layer rather than a kind, and an empty list keeps the current one.
+       - `layer.set` turns satellite heat, armed conflicts or live flights on or off, as their
+         switches would (flights still say "Zoom in" when the view is too big). Military bases and
+         historic sites aren't on the web, so they aren't offered.
+       - `events.highlight` rings the events in the accent colour, just outside the selection ring,
+         and brings the phone's sheet to half height. Only drawn markers are ringed: an event inside
+         a cluster or hidden by the filters has no ring until it is drawn. The next question, or any
+         tap on the map, clears it. Citations are never ringed on their own.
+     - **Context sent:** the view, zoom, projection, filters, layers, selection, the open country or
+       region, and saved regions as name and box (a country region as its code). Never a location.
+     - **Privacy** gains an "Ask" part, read from the server: the models that are on, by name and
+       company, what goes to them, and that a conversation is kept 24 hours or until a new one.
+10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
 10. **S3.11 Ask (ADR 40, `docs/agent.md`).** Apple first (mobile first).
     - **Part A, merged 2026-12-12 (#121):** `shield-core` `AskService`, `AskModel` and `AskContext` from
       `LiveMapModel`; `shield-api` `APIAskService`. Tests replay turns captured from the local stub (no key);

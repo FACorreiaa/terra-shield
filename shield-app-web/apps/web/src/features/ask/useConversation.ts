@@ -2,14 +2,24 @@ import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useRef, useState } from "react";
 
 import type { AskTurn, StreamEvent } from "@/domain/askTurn.ts";
-import { applyEvent, endTurn, startTurn } from "@/domain/askTurn.ts";
+import { applyEvent, endTurn, startTurn, withEffect } from "@/domain/askTurn.ts";
 
 import type { AgentMessage, TurnEnd } from "./askApi.ts";
 import { askTurn, clearConversation } from "./askApi.ts";
 import type { SendOptions } from "./askState.ts";
 
 /** The capabilities this panel applies (docs/agent.md "Client actions"); the model offers no others. */
-const CAPABILITIES = ["map.fit", "map.flyTo", "event.open", "country.open"];
+const CAPABILITIES = [
+  "map.fit",
+  "map.flyTo",
+  "filters.set",
+  "layer.set:detections",
+  "layer.set:conflicts",
+  "layer.set:flights",
+  "event.open",
+  "country.open",
+  "events.highlight",
+];
 
 type Update = (turn: AskTurn) => AskTurn;
 
@@ -86,8 +96,9 @@ function useConversation(): Conversation {
         conversation.current = event.data.id;
         setProvider((was) => was ?? event.data.provider);
       }
-      if (event.name === "action" && apply(event.data)) {
-        update((turn) => ({ ...turn, moved: true }));
+      const effect = event.name === "action" ? apply(event.data) : undefined;
+      if (effect !== undefined) {
+        update((turn) => withEffect(turn, effect));
       }
       update((turn) => applyEvent(turn, event));
     };

@@ -5,6 +5,7 @@ import type { AskTurn } from "@/domain/askTurn.ts";
 import { emptyAnswerWords, errorWords, toolWords } from "@/domain/askWords.ts";
 import { EventList } from "@/features/events/EventList.tsx";
 
+import { FiltersChanged } from "./FiltersChanged.tsx";
 import { useCitedEvents } from "./useCitedEvents.ts";
 
 interface AskTurnViewProps {
@@ -63,9 +64,7 @@ function Answer({ turn, onAskAgain }: Pick<AskTurnViewProps, "turn" | "onAskAgai
   const empty = turn.answer.trim() === "";
   return (
     <div className="flex flex-col gap-1">
-      {empty && turn.status === "done" ? (
-        <p className="text-body text-muted">{emptyAnswerWords(turn.moved)}</p>
-      ) : undefined}
+      {empty && turn.status === "done" ? <p className="text-body text-muted">{emptyAnswerWords(turn)}</p> : undefined}
       {empty ? undefined : <p className="text-body whitespace-pre-wrap text-ink">{turn.answer}</p>}
       {turn.status === "running" ? (
         <p className="text-meta text-muted motion-safe:animate-pulse">{toolWords(turn.tool)}</p>
@@ -85,6 +84,7 @@ function AskTurnView(props: AskTurnViewProps): ReactElement {
         {turn.question}
       </p>
       <Answer turn={turn} onAskAgain={onAskAgain} />
+      {turn.filters === undefined ? undefined : <FiltersChanged change={turn.filters} />}
       {turn.failover === undefined ? undefined : (
         <p className="text-meta text-muted">{`Answered by ${labelOf(turn.failover)}`}</p>
       )}

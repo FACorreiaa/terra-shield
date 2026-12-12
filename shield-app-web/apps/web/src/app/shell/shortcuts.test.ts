@@ -31,6 +31,12 @@ describe(shortcutFor, () => {
     expect(shortcutFor(press("x"))).toBeUndefined();
   });
 
+  it("goes to every section by its number, Ask's 6 included", () => {
+    expect(["1", "2", "3", "4", "5", "6"].map((key) => shortcutFor(press(key)))).toStrictEqual(
+      ["1", "2", "3", "4", "5", "6"].map((key) => ({ action: "section", key })),
+    );
+  });
+
   it("leaves the browser's own shortcuts alone", () => {
     expect(shortcutFor(press("r", { metaKey: true }))).toBeUndefined();
     expect(shortcutFor(press("1", { ctrlKey: true }))).toBeUndefined();

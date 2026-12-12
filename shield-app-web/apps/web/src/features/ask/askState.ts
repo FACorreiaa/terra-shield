@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 
-import type { AskAction, AskTurn } from "@/domain/askTurn.ts";
+import type { AskAction, AskEffect, AskTurn } from "@/domain/askTurn.ts";
 
 import type { AgentInfo } from "./askApi.ts";
 
@@ -8,7 +8,7 @@ import type { AgentInfo } from "./askApi.ts";
 interface SendOptions {
   context: Record<string, unknown>;
   /** Applies a client action; true when it did something the person can see. */
-  apply: (action: AskAction) => boolean;
+  apply: (action: AskAction) => AskEffect | undefined;
 }
 
 /** Ask (ADR 40): whether it is on, the conversation so far, and the ways to change it. In memory only. */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { AskTurn, StreamEvent } from "./askTurn.ts";
-import { applyEvent, endTurn, parseEvent, startTurn } from "./askTurn.ts";
+import { applyEvent, endTurn, parseEvent, startTurn, withEffect } from "./askTurn.ts";
+import { DEFAULT_QUERY } from "./filters.ts";
 
 function run(events: readonly [string, unknown][]): AskTurn {
   let turn = startTurn(1, "What is happening near Lisbon?");
@@ -67,5 +68,17 @@ describe(endTurn, () => {
     expect(endTurn(running, { status: "stopped" }).status).toBe("stopped");
     const done = run([["done", { citations: [], provider: "anthropic" }]]);
     expect(endTurn(done, { status: "stopped" }).status).toBe("done");
+  });
+});
+
+describe(withEffect, () => {
+  it("keeps the filters from before the turn's first change for Undo, and the latest after", () => {
+    const quakes = { ...DEFAULT_QUERY, types: new Set(["earthquake" as const]) };
+    const severe = { ...quakes, minimumSeverity: "severe" as const };
+    let turn = withEffect(startTurn(1, "q"), { kind: "filters", before: DEFAULT_QUERY, after: quakes });
+    turn = withEffect(turn, { kind: "filters", before: quakes, after: severe });
+    expect(turn.filters).toStrictEqual({ before: DEFAULT_QUERY, after: severe });
+    expect(withEffect(turn, { kind: "changed" })).toMatchObject({ changed: true, moved: false });
+    expect(withEffect(turn, { kind: "moved" })).toMatchObject({ moved: true });
   });
 });

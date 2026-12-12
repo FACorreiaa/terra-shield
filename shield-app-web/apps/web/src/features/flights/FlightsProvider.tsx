@@ -49,7 +49,10 @@ function FlightsProvider({ view, aircraftHex, selectAircraft, children }: Flight
       selectAircraft(undefined);
     }
   }, [gone, aircraftHex, selectAircraft]);
-  const value = useMemo<FlightsLayer>(() => ({ ...flights, toggle, selected }), [flights, toggle, selected]);
+  const value = useMemo<FlightsLayer>(
+    () => ({ ...flights, toggle, set: setWanted, selected }),
+    [flights, toggle, selected],
+  );
   return <FlightsContext value={value}>{children}</FlightsContext>;
 }
 

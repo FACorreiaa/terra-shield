@@ -9,6 +9,7 @@ import { flatWorldZoom, globeZoom, viewOf } from "@/domain/viewport.ts";
 import { basemapStyle } from "./basemapStyle.ts";
 import type { Projection } from "./basemapStyle.ts";
 import { fallbackStyle } from "./fallbackStyle.ts";
+import { useHighlightRing } from "./highlightLayer.ts";
 import { mapInsets } from "./mapInsets.ts";
 import { registerBundledWorker } from "./maplibreWorker.ts";
 
@@ -165,6 +166,7 @@ function useHazardMap(container: RefObject<HTMLDivElement | null>, options: Haza
       map.setProjection({ type: options.projection });
     }
   }, [map, styleEpoch, options.projection]);
+  useHighlightRing(map, styleEpoch);
 
   return state;
 }

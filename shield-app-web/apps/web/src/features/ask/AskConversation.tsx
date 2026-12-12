@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useCallback, useEffect, useRef } from "react";
 
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
+import { clearHighlight } from "@/features/map/highlight.ts";
 
 import type { AgentInfo } from "./askApi.ts";
 import { AskComposer } from "./AskComposer.tsx";
@@ -19,6 +20,7 @@ function AskConversation({ info, now }: { info: AgentInfo; now: Date }): ReactEl
   const apply = useAskActions();
   const onAsk = useCallback(
     (question: string) => {
+      clearHighlight();
       send(question, { context: context(), apply });
     },
     [send, context, apply],
