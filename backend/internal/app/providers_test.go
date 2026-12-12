@@ -17,6 +17,7 @@ func TestAgentProviders(t *testing.T) {
 	openai := map[string]string{
 		"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "gpt-test",
 		"OPENAI_PRICE_IN_PER_MTOK": "0.25", "OPENAI_PRICE_OUT_PER_MTOK": "2", "OPENAI_PRICE_CACHE_READ_PER_MTOK": "0.025",
+		"OPENAI_PRICE_CACHE_WRITE_PER_MTOK": "0.3125",
 	}
 	for _, tc := range []struct {
 		name    string
@@ -31,13 +32,14 @@ func TestAgentProviders(t *testing.T) {
 		{name: "both", env: merge(openai, map[string]string{"ANTHROPIC_API_KEY": "test-key"}), want: "anthropic,openai"},
 		{name: "openai without a model", env: openai, unset: []string{"OPENAI_MODEL"}, want: "OPENAI_MODEL", wantErr: true},
 		{name: "openai without a price", env: openai, unset: []string{"OPENAI_PRICE_CACHE_READ_PER_MTOK"}, want: "OPENAI_PRICE_CACHE_READ_PER_MTOK", wantErr: true},
+		{name: "openai without a cache-write price", env: openai, unset: []string{"OPENAI_PRICE_CACHE_WRITE_PER_MTOK"}, want: "OPENAI_PRICE_CACHE_WRITE_PER_MTOK", wantErr: true},
 		{name: "openai with a negative price", env: merge(openai, map[string]string{"OPENAI_PRICE_OUT_PER_MTOK": "-1"}), want: "OPENAI_PRICE_OUT_PER_MTOK", wantErr: true},
 		{name: "openai with a bad effort", env: merge(openai, map[string]string{"OPENAI_REASONING_EFFORT": "extreme"}), want: "chatcompletions: reasoning effort", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, k := range []string{
 				"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL", "OPENAI_REASONING_EFFORT",
-				"OPENAI_PRICE_IN_PER_MTOK", "OPENAI_PRICE_OUT_PER_MTOK", "OPENAI_PRICE_CACHE_READ_PER_MTOK",
+				"OPENAI_PRICE_IN_PER_MTOK", "OPENAI_PRICE_OUT_PER_MTOK", "OPENAI_PRICE_CACHE_READ_PER_MTOK", "OPENAI_PRICE_CACHE_WRITE_PER_MTOK",
 			} {
 				t.Setenv(k, "")
 			}
@@ -67,7 +69,7 @@ func TestAgentProviders(t *testing.T) {
 			if got := strings.Join(ids, ","); got != tc.want {
 				t.Errorf("providers = %q, want %q", got, tc.want)
 			}
-			if p, ok := prices[chatcompletions.ID]; ok && (p.Input != 0.25 || p.Output != 2 || p.CacheRead != 0.025 || p.CacheWrite != 0) {
+			if p, ok := prices[chatcompletions.ID]; ok && (p.Input != 0.25 || p.Output != 2 || p.CacheRead != 0.025 || p.CacheWrite != 0.3125) {
 				t.Errorf("openai price = %+v", p)
 			}
 			if _, ok := prices[messages.ID]; ok && prices[messages.ID].Input != 0.10 {

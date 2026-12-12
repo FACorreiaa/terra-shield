@@ -217,11 +217,15 @@ func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(s
 	stream := s.p.client.Chat.Completions.NewStreaming(ctx, s.params(tools))
 	defer func() { _ = stream.Close() }()
 
-	var acc openai.ChatCompletionAccumulator
+	var (
+		acc    openai.ChatCompletionAccumulator
+		writes int64 // the accumulator drops cache_write_tokens; summed here
+	)
 	for stream.Next() {
 		chunk := stream.Current()
+		writes += chunk.Usage.PromptTokensDetails.CacheWriteTokens
 		if !acc.AddChunk(chunk) {
-			return llm.StepResult{Usage: usage(&acc.Usage)}, fmt.Errorf("%w: openai stream: a chunk out of order", llm.ErrUnavailable)
+			return llm.StepResult{Usage: usage(&acc.Usage, writes)}, fmt.Errorf("%w: openai stream: a chunk out of order", llm.ErrUnavailable)
 		}
 		for i := range chunk.Choices {
 			if c := &chunk.Choices[i]; c.Index == 0 && c.Delta.Content != "" && onText != nil {
@@ -229,7 +233,7 @@ func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(s
 			}
 		}
 	}
-	res := llm.StepResult{Usage: usage(&acc.Usage)}
+	res := llm.StepResult{Usage: usage(&acc.Usage, writes)}
 	if err := stream.Err(); err != nil {
 		return res, classify(turn, err)
 	}
@@ -289,14 +293,15 @@ func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(s
 	return res, nil
 }
 
-// usage splits the prompt into its uncached and cached parts: prompt_tokens
-// counts both. The SDK's accumulator drops cache_write_tokens, so any cache
-// writes are counted as ordinary input (not verified against a bill).
-func usage(u *openai.CompletionUsage) llm.Usage {
+// usage splits prompt_tokens into its three billed parts: each input token
+// is billed at the uncached, cached-read or cache-write rate, never two
+// (OpenAI's prompt caching guide). writes is cache_write_tokens, which the
+// SDK's accumulator does not keep.
+func usage(u *openai.CompletionUsage, writes int64) llm.Usage {
 	cached := u.PromptTokensDetails.CachedTokens
 	return llm.Usage{
-		InputTokens: max(0, u.PromptTokens-cached), OutputTokens: u.CompletionTokens,
-		CacheReadTokens: cached,
+		InputTokens: max(0, u.PromptTokens-cached-writes), OutputTokens: u.CompletionTokens,
+		CacheReadTokens: cached, CacheWriteTokens: writes,
 	}
 }
 

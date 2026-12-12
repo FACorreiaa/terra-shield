@@ -38,12 +38,13 @@ type openaiConfig struct {
 	BaseURL         string `env:"OPENAI_BASE_URL"` // another compatible endpoint, or a local stub
 	Model           string `env:"OPENAI_MODEL"`
 	ReasoningEffort string `env:"OPENAI_REASONING_EFFORT"` // for reasoning models; unset sends none
-	// Prices are USD per million tokens; cached input has its own rate.
-	// Cache writes are counted as ordinary input (not verified against a
-	// bill; the live check compares).
-	PriceIn        *float64 `env:"OPENAI_PRICE_IN_PER_MTOK"`
-	PriceOut       *float64 `env:"OPENAI_PRICE_OUT_PER_MTOK"`
-	PriceCacheRead *float64 `env:"OPENAI_PRICE_CACHE_READ_PER_MTOK"`
+	// Prices are USD per million tokens. Each input token is billed at one
+	// rate: uncached, cached read, or cache write (1.25x input on GPT-5.6
+	// and later, for the default 30-minute lifetime).
+	PriceIn         *float64 `env:"OPENAI_PRICE_IN_PER_MTOK"`
+	PriceOut        *float64 `env:"OPENAI_PRICE_OUT_PER_MTOK"`
+	PriceCacheRead  *float64 `env:"OPENAI_PRICE_CACHE_READ_PER_MTOK"`
+	PriceCacheWrite *float64 `env:"OPENAI_PRICE_CACHE_WRITE_PER_MTOK"`
 }
 
 func (c *openaiConfig) price() (agent.Price, error) {
@@ -51,13 +52,14 @@ func (c *openaiConfig) price() (agent.Price, error) {
 		return agent.Price{}, errors.New("OPENAI_MODEL is required with OPENAI_API_KEY")
 	}
 	for name, v := range map[string]*float64{
-		"OPENAI_PRICE_IN_PER_MTOK": c.PriceIn, "OPENAI_PRICE_OUT_PER_MTOK": c.PriceOut, "OPENAI_PRICE_CACHE_READ_PER_MTOK": c.PriceCacheRead,
+		"OPENAI_PRICE_IN_PER_MTOK": c.PriceIn, "OPENAI_PRICE_OUT_PER_MTOK": c.PriceOut,
+		"OPENAI_PRICE_CACHE_READ_PER_MTOK": c.PriceCacheRead, "OPENAI_PRICE_CACHE_WRITE_PER_MTOK": c.PriceCacheWrite,
 	} {
 		if v == nil || *v < 0 || math.IsNaN(*v) || math.IsInf(*v, 0) {
 			return agent.Price{}, fmt.Errorf("%s is required with OPENAI_API_KEY, 0 or more", name)
 		}
 	}
-	return agent.Price{Input: *c.PriceIn, Output: *c.PriceOut, CacheRead: *c.PriceCacheRead}, nil
+	return agent.Price{Input: *c.PriceIn, Output: *c.PriceOut, CacheRead: *c.PriceCacheRead, CacheWrite: *c.PriceCacheWrite}, nil
 }
 
 // agentProviders builds every provider whose key is set, with its price.
