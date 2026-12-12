@@ -109,7 +109,11 @@ describe(useConversation, () => {
 
   it("carries the conversation on to the next question, and moves the map once per action", async () => {
     expect.hasAssertions();
-    const apply = vi.fn<(action: unknown) => boolean>(() => true);
+    const moves: unknown[] = [];
+    const apply = (action: unknown): boolean => {
+      moves.push(action);
+      return true;
+    };
     const { result } = renderHook(() => useConversation());
     act(() => {
       result.current.send("Hello", { context: {}, apply });
@@ -124,7 +128,7 @@ describe(useConversation, () => {
     await waitFor(() => {
       expect(result.current.running).toBe(false);
     });
-    expect(apply).toHaveBeenCalledTimes(1);
+    expect(moves).toStrictEqual([FIT.data]);
     expect(result.current.turns[0]).toMatchObject({ status: "done", moved: true });
     act(() => {
       result.current.send("More", { context: {}, apply });
