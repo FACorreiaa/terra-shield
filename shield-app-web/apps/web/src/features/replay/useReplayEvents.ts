@@ -9,7 +9,7 @@ import type { View } from "@/domain/viewport.ts";
 import { LoadFailureError } from "@/features/events/useEvents.ts";
 import { sameSession, useLastGood, useSession } from "@/features/map/layerSession.ts";
 import { api } from "@/lib/api/client.ts";
-import { noteServerTime } from "@/lib/serverClock.ts";
+import { noteServerAgrees, noteServerTime } from "@/lib/serverClock.ts";
 
 /** The server caches a past minute this long: it changes only when rows are deleted. */
 const FRAME_MS = 300_000;
@@ -23,7 +23,13 @@ const UNREACHABLE = "Shield’s server isn’t responding.";
 const FAILED = "Something went wrong loading this time.";
 const TOO_OLD = "Replay goes back 90 days.";
 
-type Answer = { list: EventList } | { refused: string; server: Date | undefined };
+type Answer = { list: EventList; server: Date | undefined } | { refused: string; server: Date | undefined };
+
+/** The response's `Date`, to the second. */
+function dateOf(response: Response): Date | undefined {
+  const parsed = Date.parse(response.headers.get("Date") ?? "");
+  return Number.isNaN(parsed) ? undefined : new Date(parsed);
+}
 
 async function ask(query: ReplayQuery, at: Date, signal: AbortSignal): Promise<Answer> {
   try {
@@ -35,7 +41,7 @@ async function ask(query: ReplayQuery, at: Date, signal: AbortSignal): Promise<A
       return { refused: error.code, server: serverMinute(response.headers.get("Date")) };
     }
     // The endpoint also serves GeoJSON; JSON is what we ask for.
-    return "events" in data ? { list: data } : { refused: "", server: undefined };
+    return "events" in data ? { list: data, server: dateOf(response) } : { refused: "", server: undefined };
   } catch (error) {
     // `fetch` rejects with a TypeError when the host can't be reached; aborts pass through.
     if (error instanceof TypeError) {
@@ -56,6 +62,7 @@ async function requestReplay(query: ReplayQuery, at: Date, signal: AbortSignal):
     answer = await ask(query, answer.server, signal);
   }
   if ("list" in answer) {
+    noteServerAgrees(answer.server, Date.now());
     return answer.list;
   }
   throw new LoadFailureError(answer.refused === "replay_too_old" ? TOO_OLD : FAILED);
