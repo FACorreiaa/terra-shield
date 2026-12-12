@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { use } from "react";
 
 import { FilterChips } from "@/features/filters/FilterChips.tsx";
 import { ReplayBar } from "@/features/replay/ReplayBar.tsx";
@@ -7,6 +8,7 @@ import { ArrivalToast } from "./ArrivalToast.tsx";
 import { useLiveMap } from "./liveMapContext.ts";
 import { MapNotices } from "./MapNotices.tsx";
 import { MapStatStrip } from "./MapStatStrip.tsx";
+import { RestingDetent } from "./sheetDetents.ts";
 import { StatusCapsule } from "./StatusCapsule.tsx";
 
 /**
@@ -14,12 +16,14 @@ import { StatusCapsule } from "./StatusCapsule.tsx";
  * fails (DESIGN.md §10.1), and the keys of the layers that are on.
  */
 function PhoneTopStack(): ReactElement {
-  const { query, setQuery, now } = useLiveMap();
+  const { query, setQuery } = useLiveMap();
+  // With the sheet up the map is short; the bar keeps one row of itself.
+  const compact = use(RestingDetent) !== "peek";
   return (
     <>
       <StatusCapsule />
       <div className="pointer-events-none absolute inset-x-3 top-[4.25rem] z-20 flex flex-col gap-2 *:pointer-events-auto">
-        <ReplayBar now={now} />
+        <ReplayBar compact={compact} />
         <FilterChips query={query} onChange={setQuery} />
         {/* Clear of the map controls' column on the right. */}
         <ArrivalToast className="mr-14" />

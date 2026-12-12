@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures.ts";
 import { HOUR_MS, LATER, LIVE_TITLE, QUAKE_TITLE, STATUS, stub } from "./replayStubs.ts";
@@ -12,6 +12,11 @@ async function expectAccessible(page: Page): Promise<void> {
   expect(whole.violations.map((each) => each.id)).not.toContain("landmark-unique");
   const bar = await new AxeBuilder({ page }).include("section[aria-label='Replay controls']").analyze();
   expect(bar.violations.map((each) => each.id)).toStrictEqual([]);
+}
+
+async function heightOf(locator: Locator): Promise<number | undefined> {
+  const box = await locator.boundingBox();
+  return box?.height;
 }
 
 test.describe("replay, desktop", () => {
@@ -223,5 +228,69 @@ test.describe("replay, phone", () => {
     await expectAccessible(page);
     await bar.getByRole("button", { name: "Back to live" }).tap();
     await expect(bar).toHaveCount(0);
+  });
+
+  test("with the sheet up, the bar keeps one row, so the map keeps room", async ({ page }) => {
+    const served = await stub(page);
+    await page.goto("/map");
+    await page.getByRole("button", { name: "Replay", exact: true }).tap();
+    const bar = page.getByRole("region", { name: "Replay controls" });
+    await expect(page.getByText(STATUS)).toBeVisible();
+    const handle = page.getByRole("button", { name: /^Resize sheet/u });
+    await handle.tap();
+    await expect(handle).toHaveAccessibleName(/half/u);
+    await expect.poll(() => heightOf(bar)).toBe(52);
+    await expect(bar.getByRole("radiogroup")).toHaveCount(0);
+    await expect(bar.getByText(/ UTC$/u)).toBeVisible();
+    const parts = await bar.getByRole("button").all();
+    const sizes = await Promise.all(parts.map((part) => part.boundingBox()));
+    expect(Math.min(...sizes.flatMap((size) => [size?.width ?? 0, size?.height ?? 0]))).toBeGreaterThanOrEqual(44);
+    await expectAccessible(page);
+
+    await expect.poll(() => served.asked.length).toBeGreaterThan(0);
+    const newest = Date.parse(served.asked.at(-1)?.get("at") ?? "");
+    await bar.getByRole("button", { name: "1 hour earlier" }).tap();
+    await expect.poll(() => served.asked.at(-1)?.get("at")).toBe(new Date(newest - HOUR_MS).toISOString());
+
+    // Down to peek, the whole bar is back.
+    await handle.tap();
+    await handle.tap();
+    await expect(handle).toHaveAccessibleName(/collapsed/u);
+    await expect.poll(() => heightOf(bar)).toBe(140);
+    await bar.getByRole("button", { name: "Back to live" }).tap();
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+test.describe("replay, a browser clock 2 h ahead", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("the bar moves onto the server's clock and never names a minute to come", async ({ page }) => {
+    const served = await stub(page);
+    const server = Date.now();
+    await page.clock.install({ time: server + 2 * HOUR_MS });
+    // The server refuses minutes past its own now, as it does (ADR 39), and says its time.
+    await page.route("**/v1/replay?**", async (route) => {
+      const at = Date.parse(new URL(route.request().url()).searchParams.get("at") ?? "");
+      if (at <= server) {
+        await route.fallback();
+        return;
+      }
+      served.asked.push(new URL(route.request().url()).searchParams);
+      await route.fulfill({
+        status: 400,
+        headers: { date: new Date(server).toUTCString() },
+        json: { error: true, code: "replay_future", reason: "at is in the future" },
+      });
+    });
+    await page.goto("/map");
+    await page.getByRole("button", { name: "Replay", exact: true }).click();
+    const bar = page.getByRole("region", { name: "Replay controls" });
+    // The newest frame is the last whole hour by the server's clock, not by this browser's.
+    const newest = new Date(Math.floor(server / HOUR_MS) * HOUR_MS);
+    const month = newest.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+    const hour = String(newest.getUTCHours()).padStart(2, "0");
+    await expect(bar.getByText(`${newest.getUTCDate()} ${month}, ${hour}:00 UTC · `)).toBeVisible();
+    await expect.poll(() => served.asked.at(-1)?.get("at")).toBe(newest.toISOString());
   });
 });

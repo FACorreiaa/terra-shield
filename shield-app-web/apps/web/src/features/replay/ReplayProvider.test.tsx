@@ -3,6 +3,8 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { noteServerTime, resetServerClock } from "@/lib/serverClock.ts";
+
 import { leaveReplay } from "./leaveReplay.ts";
 import type { Replay } from "./replayContext.ts";
 import { useReplay } from "./replayContext.ts";
@@ -10,6 +12,7 @@ import { ReplayProvider } from "./ReplayProvider.tsx";
 
 const NOW = new Date("2026-12-03T14:37:20Z");
 const HOURS_5_MS = 18_000_000;
+const HOURS_2_MS = 7_200_000;
 
 /** Where the person is: on the Monitor or another section. */
 const page = { shown: true };
@@ -32,6 +35,7 @@ describe(ReplayProvider, () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    resetServerClock();
     page.shown = true;
   });
 
@@ -68,5 +72,22 @@ describe(ReplayProvider, () => {
     rerender();
     expect(result.current.at?.toISOString()).toBe(at);
     expect(result.current.bar?.position).toBe(95);
+  });
+
+  it("on a browser clock 2 h ahead, moves onto the server's clock once a refusal says so", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(NOW.getTime() + HOURS_2_MS);
+    const { result } = mount();
+    act(() => {
+      result.current.toggle();
+    });
+    expect(result.current.at?.getTime()).toBeGreaterThan(NOW.getTime());
+    act(() => {
+      noteServerTime(NOW, Date.now());
+    });
+    expect(result.current.now.getTime()).toBe(NOW.getTime());
+    // The newest frame: the last whole hour of the 7-day range by the server's clock, not one to come.
+    expect(result.current.at?.toISOString()).toBe("2026-12-03T14:00:00.000Z");
+    expect(result.current.bar?.position).toBe(result.current.bar?.range.steps);
   });
 });

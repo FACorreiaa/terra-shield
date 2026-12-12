@@ -11,6 +11,8 @@ import { useReplay } from "./replayContext.ts";
 
 /** The bar's height in px (its own `h-[140px]`), for the shells' insets. */
 const REPLAY_BAR_HEIGHT = 140;
+/** The one-row bar's height in px (its own `h-[52px]`). */
+const REPLAY_BAR_COMPACT_HEIGHT = 52;
 /** A scrub asks for a frame once it has paused this long, not for each one it passes. */
 const SCRUB_MS = 250;
 
@@ -148,13 +150,17 @@ function Scrubber({
   );
 }
 
+/** The time as the bar names it: "1 Dec, 14:00 UTC" and "3 h ago". */
+function useWords(bar: ReplayPosition, position: number, now: Date): { time: string; ago: string } {
+  const at = frameAt({ ...bar, position });
+  return { time: replayTime(at), ago: relative(at, now) };
+}
+
 /** The slider and the time it stands at. */
 function Timeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
   const { show } = useReplay();
   const [position, move] = useScrub(bar, show);
-  const at = frameAt({ ...bar, position });
-  const time = replayTime(at);
-  const ago = relative(at, now);
+  const { time, ago } = useWords(bar, position, now);
   return (
     <>
       <Scrubber bar={bar} position={position} onMove={move} words={`${time}, ${ago}`} />
@@ -166,25 +172,93 @@ function Timeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElemen
   );
 }
 
-function OpenBar({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+/** One row, for a phone whose sheet is up: a step either way, the time, and the way back to live. */
+function CompactTimeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+  const { show, close } = useReplay();
+  const [position, move] = useScrub(bar, show);
+  const { time, ago } = useWords(bar, position, now);
+  const { range } = bar;
+  const earlier = useCallback(() => {
+    move(clamped(range, position - 1));
+  }, [move, range, position]);
+  const later = useCallback(() => {
+    move(clamped(range, position + 1));
+  }, [move, range, position]);
+  return (
+    <div className="flex h-full items-center gap-1">
+      <button
+        type="button"
+        aria-label={`${range.step} earlier`}
+        disabled={position === 0}
+        onClick={earlier}
+        className={STEP_BUTTON}
+      >
+        <ChevronLeft className="size-5" aria-hidden />
+      </button>
+      <p className="flex min-w-0 flex-1 flex-col items-center text-center text-meta leading-tight">
+        {/* The time is read when a step moves it; "ago" changes each minute and would be read each time. */}
+        <span aria-live="polite" className="truncate font-mono text-ink">
+          {time}
+        </span>
+        <span className="text-muted">{ago}</span>
+      </p>
+      <button
+        type="button"
+        aria-label={`${range.step} later`}
+        disabled={position === range.steps}
+        onClick={later}
+        className={STEP_BUTTON}
+      >
+        <ChevronRight className="size-5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={close}
+        className={`h-11 shrink-0 rounded-sm px-3 text-body font-semibold text-accent hover:bg-ink/8 ${FOCUS}`}
+      >
+        Back to live
+      </button>
+    </div>
+  );
+}
+
+interface OpenBarProps {
+  bar: ReplayPosition;
+  now: Date;
+  compact: boolean;
+}
+
+function OpenBar({ bar, now, compact }: OpenBarProps): ReactElement {
   const section = useFocusBack();
   return (
     <section
       ref={section}
       aria-label="Replay controls"
-      className="flex h-[140px] w-full max-w-[30rem] flex-col rounded-lg border border-hairline-strong px-2 py-1 shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none"
+      className={cn(
+        "flex w-full max-w-[30rem] flex-col rounded-lg border border-hairline-strong px-2 py-1 shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none",
+        compact ? "h-[52px] px-1" : "h-[140px]",
+      )}
     >
-      <BarTop bar={bar} />
-      {/* A new range starts the slider over: a thumb still in flight was a position in the old one. */}
-      <Timeline key={bar.range.id} bar={bar} now={now} />
+      {compact ? (
+        <CompactTimeline key={bar.range.id} bar={bar} now={now} />
+      ) : (
+        <>
+          <BarTop bar={bar} />
+          {/* A new range starts the slider over: a thumb still in flight was a position in the old one. */}
+          <Timeline key={bar.range.id} bar={bar} now={now} />
+        </>
+      )}
     </section>
   );
 }
 
-/** The time bar (ADR 39), while replaying: the range, the time, and the way back to live. */
-function ReplayBar({ now }: { now: Date }): ReactElement | undefined {
-  const { bar } = useReplay();
-  return bar === undefined ? undefined : <OpenBar bar={bar} now={now} />;
+/**
+ * The time bar (ADR 39), while replaying: the range, the time, and the way back to live. `compact`
+ * keeps one row of it, for a phone whose sheet is up and leaves little map.
+ */
+function ReplayBar({ compact = false }: { compact?: boolean }): ReactElement | undefined {
+  const { bar, now } = useReplay();
+  return bar === undefined ? undefined : <OpenBar bar={bar} now={now} compact={compact} />;
 }
 
-export { REPLAY_BAR_HEIGHT, ReplayBar };
+export { REPLAY_BAR_COMPACT_HEIGHT, REPLAY_BAR_HEIGHT, ReplayBar };

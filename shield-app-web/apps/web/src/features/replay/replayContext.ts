@@ -8,6 +8,8 @@ interface Replay {
   bar: ReplayPosition | undefined;
   /** The minute asked for; undefined while the map is live. */
   at: Date | undefined;
+  /** The present the bar measures from: the server's, when this browser's clock is off. */
+  now: Date;
   /** Shows the frame at `position` of the open range. */
   show: (position: number) => void;
   setRange: (range: ReplayRange) => void;
