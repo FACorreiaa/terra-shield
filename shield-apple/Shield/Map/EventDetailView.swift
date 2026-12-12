@@ -24,11 +24,13 @@ struct EventDetailView: View {
     var openRelated: ((RelatedEvent) -> Void)? = nil
     /// VoiceOver starts at the title: this report replaced the one whose link was tapped.
     var focusesTitle = false
+    /// Called with the event once VoiceOver was moved there, so it happens once per link.
+    var titleFocused: (UUID) -> Void = { _ in }
     /// The type's background behind the header (DESIGN.md §12); the gallery turns it off.
     var headerArt = true
     var close: () -> Void
 
-    @AccessibilityFocusState private var titleFocused: Bool
+    @AccessibilityFocusState private var titleHasFocus: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s5) {
@@ -68,8 +70,9 @@ struct EventDetailView: View {
                 // The source list hasn't loaded: the official record still opens.
                 OfficialSourceButton(url: url)
             }
-            if case .loaded(let detail) = state, !detail.related.isEmpty {
-                RelatedReports(related: detail.related, opening: relatedOpening, sourceName: sourceName,
+            // Kept under the Gone banner: the other sources may still publish theirs.
+            if let related = state?.related, !related.isEmpty {
+                RelatedReports(related: related, opening: relatedOpening, sourceName: sourceName,
                                open: openRelated)
             }
             divider
@@ -81,7 +84,8 @@ struct EventDetailView: View {
         .task {
             // Once the new report is laid out: focus set in the same update is dropped.
             guard focusesTitle, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-            titleFocused = true
+            titleHasFocus = true
+            titleFocused(event.id)
         }
     }
 
@@ -114,7 +118,7 @@ struct EventDetailView: View {
                     .foregroundStyle(event.isResolved || isGone ? Color.muted : Color.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($titleFocused)
+                    .accessibilityFocused($titleHasFocus)
                 places
                 if let note = event.locationNote {
                     Text(note)

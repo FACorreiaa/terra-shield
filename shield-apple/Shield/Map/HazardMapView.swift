@@ -113,11 +113,18 @@ struct HazardMapView {
         private var hazards = AnnotationSet(isConflict: false)
         /// The conflicts layer (ADR 27): its own events and clusters, never mixed with hazards.
         private var conflictSet = AnnotationSet(isConflict: true)
-        private var events: [UUID: EventAnnotation] { hazards.events.merging(conflictSet.events) { a, _ in a } }
+        /// An event's live annotation, in either layer.
+        private func annotation(for id: UUID) -> EventAnnotation? {
+            hazards.events[id] ?? conflictSet.events[id]
+        }
         private var selectedID: UUID?
-        /// The selected event, once MapKit put it in a local cluster and it was taken out again: its
-        /// marker joins none until another is selected.
+        /// The event whose marker joins no local cluster: the selected one, once MapKit put it in one,
+        /// or once it replaced a freed one without a tap (see `apply(snapshot:)`). Always nil or the
+        /// selected event after `apply`.
         private var freedID: UUID?
+        /// Told the events of each local cluster MapKit draws, as its view arrives. Tests only: they
+        /// catch a cluster that forms and goes between two polls. Nil in the app, which keeps nothing.
+        var clusterAdded: ((Set<UUID>) -> Void)?
         private var localClustering = false
         private var staleSources: Set<String> = []
         private var detectionOverlay: DetectionOverlay?
@@ -152,9 +159,18 @@ struct HazardMapView {
             self.selectedID = selectedID
             self.localClustering = localClustering
             self.staleSources = staleSources
-            // The last one to leave a cluster may join one again.
-            let returning = freedID.flatMap { $0 == selectedID ? nil : $0 }
-            if returning != nil { freedID = nil }
+            // The freed marker rejoins clusters once another event is selected. A marker tapped on
+            // the map was standing apart from it (colliding, MapKit would have hidden or clustered
+            // it), so it keeps its view, and VoiceOver its place. Opened any other way (a link in
+            // the detail, a list), the new selection may be the freed one's twin at the same spot:
+            // it takes the freed place in the same pass, or MapKit folds the two into a "2" for a
+            // moment before `freeSelection(after:)` takes it out (SelectedMarkerTests).
+            var renewing: Set<UUID> = []
+            if let freed = freedID, freed != selectedID {
+                freedID = isShowingSelected(selectedID, on: map) ? nil : selectedID
+                renewing = [freed]
+                if let freedID { renewing.insert(freedID) }
+            }
 
             // A marker's `clusteringIdentifier` must never change while it is on the map: MapKit
             // keeps clustered views under their identifier, and on macOS a stale entry later
@@ -164,8 +180,8 @@ struct HazardMapView {
             if reclustering {
                 hazards.renewEvents().apply(to: map)
                 conflictSet.renewEvents().apply(to: map)
-            } else if let returning {
-                renew(returning, on: map)
+            } else if !renewing.isEmpty {
+                renew(renewing, on: map)
             }
             if let snapshot { hazards.diff(snapshot).apply(to: map) }
             if restyle { restyleVisibleMarkers(on: map) }
@@ -178,17 +194,28 @@ struct HazardMapView {
         /// its view, and VoiceOver its place. Replaced like the others crossing zoom 6, because its
         /// `clusteringIdentifier` can't change in place.
         private func freeSelection(on map: MKMapView) {
-            guard let selectedID, freedID != selectedID, let annotation = events[selectedID],
+            guard localClustering, let selectedID, freedID != selectedID,
+                  let annotation = annotation(for: selectedID),
                   map.annotations.contains(where: { cluster in
                       (cluster as? MKClusterAnnotation)?.memberAnnotations.contains { $0 === annotation } == true
                   }) else { return }
+            // `apply` leaves no other event freed; renewing one anyway keeps its identifier from
+            // changing in place if that ever stops holding.
+            var renewing: Set<UUID> = [selectedID]
+            if let freedID { renewing.insert(freedID) }
             freedID = selectedID
-            renew(selectedID, on: map)
+            renew(renewing, on: map)
         }
 
-        private func renew(_ id: UUID, on map: MKMapView) {
-            hazards.renewEvents(only: id).apply(to: map)
-            conflictSet.renewEvents(only: id).apply(to: map)
+        /// MapKit already shows `id` as selected: the reader tapped its marker.
+        private func isShowingSelected(_ id: UUID?, on map: MKMapView) -> Bool {
+            guard let id else { return false }
+            return map.selectedAnnotations.contains { ($0 as? EventAnnotation)?.event.id == id }
+        }
+
+        private func renew(_ ids: Set<UUID>, on map: MKMapView) {
+            hazards.renewEvents(only: ids).apply(to: map)
+            conflictSet.renewEvents(only: ids).apply(to: map)
         }
 
         /// The conflicts layer's snapshot; nil (layer off) removes every conflict annotation.
@@ -376,7 +403,7 @@ struct HazardMapView {
         }
 
         private func restyleVisibleMarkers(on map: MKMapView) {
-            for annotation in events.values {
+            for annotation in [hazards.events.values, conflictSet.events.values].joined() {
                 guard let view = map.view(for: annotation) as? EventMarkerView else { continue }
                 configure(view, for: annotation)
             }
@@ -385,7 +412,7 @@ struct HazardMapView {
         private func syncSelection(on map: MKMapView) {
             let current = map.selectedAnnotations.compactMap { $0 as? EventAnnotation }.first
             guard current?.event.id != selectedID else { return }
-            if let selectedID, let annotation = events[selectedID] {
+            if let selectedID, let annotation = annotation(for: selectedID) {
                 map.selectAnnotation(annotation, animated: true)
             } else if let current {
                 map.deselectAnnotation(current, animated: true)
@@ -464,6 +491,11 @@ struct HazardMapView {
         /// under Reduce Motion). Only events the model names as arrivals; a reload's markers
         /// just appear.
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            if let clusterAdded {
+                for case let cluster as MKClusterAnnotation in views.map(\.annotation) {
+                    clusterAdded(Set(cluster.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event.id }))
+                }
+            }
             freeSelection(after: views, on: mapView)
             for view in views {
                 guard let a = view.annotation as? EventAnnotation, model.arrivals.contains(a.event.id) else { continue }
@@ -559,7 +591,9 @@ struct HazardMapView {
             guard selectedID != nil, views.contains(where: { $0.annotation is MKClusterAnnotation }) else { return }
             // Not while MapKit is still adding them.
             Task { @MainActor [weak self, weak map] in
-                guard let self, let map else { return }
+                // A tap on empty map in between already cleared the model; the next update
+                // deselects. Selecting it again here would undo the tap.
+                guard let self, let map, self.selectedID == self.model.selectedEventID else { return }
                 self.freeSelection(on: map)
                 self.syncSelection(on: map)
             }
@@ -612,7 +646,7 @@ struct HazardMapView {
             }
             // A refresh replaces a changed event's annotation, which deselects the old one; only
             // a deselect of the live annotation means the user cleared the selection.
-            guard let a = annotation as? EventAnnotation, events[a.event.id] === a,
+            guard let a = annotation as? EventAnnotation, self.annotation(for: a.event.id) === a,
                   model.selectedEventID == a.event.id else { return }
             model.selectedEventID = nil
         }
@@ -663,11 +697,12 @@ private struct AnnotationSet {
         }
     }
 
-    /// Replaces every event annotation with a new one for the same event, so MapKit drops the
-    /// old views and asks `viewFor` again. Replaced in the set before removal: `didDeselect`
-    /// then sees the old selected annotation is no longer the live one and keeps the selection.
-    mutating func renewEvents(only id: UUID? = nil) -> Changes {
-        let old = events.filter { id == nil || $0.key == id }
+    /// Replaces every event annotation (or those in `ids`) with a new one for the same event, so
+    /// MapKit drops the old views and asks `viewFor` again. Replaced in the set before removal:
+    /// `didDeselect` then sees the old selected annotation is no longer the live one and keeps
+    /// the selection.
+    mutating func renewEvents(only ids: Set<UUID>? = nil) -> Changes {
+        let old = events.filter { ids?.contains($0.key) ?? true }
         let new = old.mapValues { EventAnnotation($0.event) }
         events.merge(new) { $1 }
         return Changes(removed: Array(old.values), added: Array(new.values))

@@ -331,10 +331,20 @@ public final class LiveMapModel {
         case loading
         case loaded(EventDetail)
         /// The source no longer publishes it: a 404, or retracted on the stream. Carries the
-        /// event as last seen, if it was, so the detail can still say what it was.
-        case gone(HazardEvent?)
+        /// event as last seen, if it was, so the detail can still say what it was, and the other
+        /// sources' reports it listed (ADR 41): they may well still be published.
+        case gone(HazardEvent?, related: [RelatedEvent] = [])
         /// The first load failed. A failed refresh keeps the last detail instead.
         case failed
+
+        /// The other sources' reports of the same event, loaded or last seen (ADR 41).
+        public var related: [RelatedEvent] {
+            switch self {
+            case .loaded(let detail): detail.related
+            case .gone(_, let related): related
+            case .loading, .failed: []
+            }
+        }
     }
 
     public private(set) var selectedDetail: DetailState?
@@ -368,7 +378,7 @@ public final class LiveMapModel {
         // copy keeps it on screen.
         switch selectedDetail {
         case .loaded(let detail): return detail.event
-        case .gone(let last?): return last
+        case .gone(let last?, _): return last
         default: return nil
         }
     }
@@ -401,8 +411,16 @@ public final class LiveMapModel {
 
     public private(set) var relatedOpening: RelatedOpening?
     /// The selected event was opened from another report's link: VoiceOver goes to its title, since
-    /// the row it was on is gone.
+    /// the row it was on is gone. Once: `titleFocused()` clears it, so the detail shown again later
+    /// (after a search, say) leaves VoiceOver where the reader put it.
     public private(set) var openedFromLink = false
+
+    /// The detail moved VoiceOver to the title of `id`, a report opened from a link. A late call for
+    /// a report no longer shown leaves the next one's request alone.
+    public func titleFocused(_ id: UUID) {
+        guard id == selectedEventID else { return }
+        openedFromLink = false
+    }
     /// Internal for tests.
     private(set) var relatedRequest: Task<Void, Never>?
     /// The detail `open` fetched, for the selection it then makes.
@@ -594,7 +612,7 @@ public final class LiveMapModel {
             // the reader would hide why the marker went.
             if id == selectedEventID {
                 areaTask?.cancel()
-                selectedDetail = .gone(selectedEvent)
+                selectedDetail = .gone(selectedEvent, related: selectedDetail?.related ?? [])
             }
             if relatedOpening == .loading(id) {
                 relatedRequest?.cancel()
@@ -795,13 +813,16 @@ public final class LiveMapModel {
                 // Gone needs the event as last seen to say what it was; an id never seen (a
                 // stale link) has nothing to show, so the selection goes.
                 if let last = self.selectedEvent {
-                    self.selectedDetail = .gone(last)
+                    self.selectedDetail = .gone(last, related: self.selectedDetail?.related ?? [])
                 } else {
                     self.selectedEventID = nil
                 }
             case .failure:
-                if case .loaded = self.selectedDetail { return }
-                self.selectedDetail = .failed
+                // A failed refresh keeps what is shown: the last detail, or Gone with its links.
+                switch self.selectedDetail {
+                case .loaded, .gone: return
+                default: self.selectedDetail = .failed
+                }
             }
         }
     }

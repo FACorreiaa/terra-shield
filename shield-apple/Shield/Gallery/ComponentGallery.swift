@@ -70,7 +70,10 @@ struct ComponentGallery: View {
                 EventCountry(iso2: "PT", relation: .within), EventCountry(iso2: "ES", relation: .within),
                 EventCountry(iso2: "FR", relation: .within), EventCountry(iso2: "MA", relation: .nearby, distanceKm: 38),
             ]
-            let states: [(String, LiveMapModel.DetailState)] = [("Gone", .gone(event)), ("Loading", .loading), ("Failed", .failed)]
+            // Gone keeps the reports it was linked to: the reader's way on.
+            let twin = RelatedEvent(id: UUID(), source: "eonet", type: event.type, kind: event.kind,
+                                    status: event.status, title: event.title)
+            let states: [(String, LiveMapModel.DetailState)] = [("Gone", .gone(event, related: [twin])), ("Loading", .loading), ("Failed", .failed)]
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: ShieldSpace.s4) { detailCards(event, states) }
                 VStack(alignment: .leading, spacing: ShieldSpace.s4) { detailCards(event, states) }
