@@ -161,10 +161,27 @@ to every answer in both apps.
 |---|---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY` is set | `ANTHROPIC_MODEL`, default `claude-haiku-5-5` | Default provider. Effort `ANTHROPIC_EFFORT` (`low`), adaptive thinking. House rules: `platform/infra/docs/llm-haiku-trial.md`. |
 | `gemini` | `GEMINI_API_KEY` is set | `GEMINI_MODEL` (required) | Paid tier only: the free tier lets Google use prompts, and Google's terms require paid services for users in the EEA, UK and Switzerland. |
-| `openai` | `OPENAI_API_KEY` is set | `OPENAI_MODEL` (required) | Chat Completions, strict function tools, no sampling parameters. Prices are required too (`OPENAI_PRICE_IN_PER_MTOK`, `OPENAI_PRICE_OUT_PER_MTOK`, `OPENAI_PRICE_CACHE_READ_PER_MTOK`): the server will not start with the key and without them. `OPENAI_REASONING_EFFORT` is sent only when set. `OPENAI_BASE_URL` can point at a compatible endpoint; a plain `http://` one must be on this machine. |
+| `openai` | `OPENAI_API_KEY` is set | `OPENAI_MODEL` (required) | Chat Completions, strict function tools, no sampling parameters. Prices are required too (`OPENAI_PRICE_IN_PER_MTOK`, `OPENAI_PRICE_OUT_PER_MTOK`, `OPENAI_PRICE_CACHE_READ_PER_MTOK`, `OPENAI_PRICE_CACHE_WRITE_PER_MTOK`): the server will not start with the key and without them. `OPENAI_REASONING_EFFORT` is sent only when set. `OPENAI_BASE_URL` can point at a compatible endpoint; a plain `http://` one must be on this machine. |
 
-- **Status:** the OpenAI adapter is built and tested on stub servers only. Stubs prove the adapter parses OpenAI's
-  stream, not that OpenAI accepts what it sends. It stays off until a live check with the owner's key passes.
+- **OpenAI status:** built and tested on stub servers only, which prove the adapter parses OpenAI's stream, not that
+  OpenAI accepts what it sends. The owner chose a cheap model and no live check (2026-12-12): it goes on, untested,
+  whenever a key is set. Watch the first turns' logs (`agent provider on`, then any `openai 400`, which does not fail
+  over).
+- **OpenAI config** (checked against OpenAI's model, pricing and prompt-caching pages on 2026-12-12; Standard tier,
+  short context). `gpt-6-luna` is OpenAI's cheapest current model and the named replacement for the retired nano
+  models.
+
+  ```sh
+  OPENAI_MODEL=gpt-6-luna
+  OPENAI_REASONING_EFFORT=none           # required: on Chat Completions, luna calls functions only with effort none
+  OPENAI_PRICE_IN_PER_MTOK=0.10
+  OPENAI_PRICE_OUT_PER_MTOK=0.50
+  OPENAI_PRICE_CACHE_READ_PER_MTOK=0.01
+  OPENAI_PRICE_CACHE_WRITE_PER_MTOK=0.125 # the default 30-minute lifetime, 1.25x input
+  ```
+
+  Each input token is billed at one rate: uncached, cached read, or cache write. The adapter reads
+  `cache_write_tokens` itself, since the SDK's stream accumulator drops it.
 - **Failover:** when a provider fails (outage, spend cap, refusal), the next provider that's on in `AGENT_FAILOVER_ORDER`
   answers. It starts a new conversation carrying a plain-text summary of the earlier turns, and the stream sends
   `notice`.
