@@ -433,6 +433,26 @@ public final class LiveMapModel {
         openRelated(related.id)
     }
 
+    /// Opens an event known only by its id (Ask's citations and `event.open`): at once when the map
+    /// already has it, else once its detail has loaded, with `relatedOpening` saying how that went.
+    public func open(eventID id: UUID) {
+        guard id != selectedEventID else { return }
+        if let known = event(id: id) {
+            select(known)
+        } else {
+            openRelated(id)
+        }
+    }
+
+    /// An event the map has now, hazard or conflict.
+    public func event(id: UUID) -> HazardEvent? {
+        snapshot?.events.first { $0.id == id } ?? conflicts?.events.first { $0.id == id }
+    }
+
+    /// Events Ask pointed at, ringed on the map (`events.highlight`). Style only: a highlighted
+    /// event in a cluster, or off the map, shows no ring.
+    public var highlightedEventIDs: Set<UUID> = []
+
     private func openRelated(_ id: UUID) {
         relatedRequest?.cancel()
         relatedOpening = .loading(id)
