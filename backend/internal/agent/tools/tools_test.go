@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,49 @@ func TestSchemaRules(t *testing.T) {
 // properties and 10 levels of nesting, at most 1000 enum values, and
 // 120,000 characters of property names and enum values. Counted over every
 // tool together, which is stricter than per schema.
+// Gemini takes the plain rendering as parametersJsonSchema. Its function
+// names allow letters, digits, underscores and dashes (dots and colons in
+// declarations only), up to 128; the schema keywords used must be in the
+// subset Google documents.
+func TestSchemasFitGemini(t *testing.T) {
+	name := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	allowed := map[string]bool{"type": true, "description": true, "enum": true, "items": true, "properties": true, "required": true, "additionalProperties": true}
+	types := map[string]bool{"object": true, "string": true, "integer": true, "number": true, "boolean": true, "array": true}
+	var walk func(tool string, m map[string]any)
+	walk = func(tool string, m map[string]any) {
+		for k := range m {
+			if !allowed[k] {
+				t.Errorf("%s: keyword %q", tool, k)
+			}
+		}
+		if ty, _ := m["type"].(string); !types[ty] {
+			t.Errorf("%s: type %v", tool, m["type"])
+		}
+		if ps, ok := m["properties"].(map[string]any); ok {
+			for _, v := range ps {
+				walk(tool, v.(map[string]any))
+			}
+		}
+		if items, ok := m["items"].(map[string]any); ok {
+			walk(tool, items)
+		}
+	}
+	specs := newRegistry(t, &stubs{}).Specs()
+	for _, spec := range specs {
+		if !name.MatchString(spec.Name) {
+			t.Errorf("name %q", spec.Name)
+		}
+		root := spec.Input.Plain()
+		if root["type"] != "object" {
+			t.Errorf("%s: the root must be an object", spec.Name)
+		}
+		walk(spec.Name, root)
+	}
+	if len(specs) == 0 {
+		t.Fatal("no tools")
+	}
+}
+
 func TestSchemasFitOpenAIStrictLimits(t *testing.T) {
 	var props, enums, chars, deepest int
 	var walk func(m map[string]any, depth int)
