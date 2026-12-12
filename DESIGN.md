@@ -222,7 +222,7 @@ targets, `floating` material: layers, locate me, recentre the world, and (macOS/
 
 ## 10. Screens
 
-Five primary screens, plus Filters, Sources, and Onboarding. Every screen handles **loading,
+Five primary screens, plus Filters, Sources, Onboarding and Ask. Every screen handles **loading,
 empty, stale, offline, error and no-coverage** states. They are listed under each screen.
 
 ### Platform shells
@@ -253,6 +253,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 | ⌘1–⌘5 | Map · Countries · Saved · Alerts · Sources |
 | ⌘F | Search places / countries / events (countries with S3.4) |
 | ⌥⌘I | Toggle inspector |
+| ⌘K | Ask (§10.9; a draft) |
 | ⌘L | Open official source of selected event |
 | ⌘R | Refresh now |
 | ⌘0 | Fit world |
@@ -412,6 +413,56 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
 
 There is no account and no permission prompt in the MVP. Location permission is asked only when the user
 taps Locate.
+
+### 10.9 Ask (ADR 40)
+*"What's going on near the Philippines?" answered from Shield's own data, with the map following.*
+
+- **Contract:** `docs/agent.md`. Ask explains official sources; it never replaces them, and every answer
+  points back to the events it is about.
+- **Entry.** iPhone: a button in the status capsule (`sparkles`, a draft glyph for the owner). Mac and iPad:
+  a toolbar button and ⌘K (a draft). The entry is hidden while `GET /v1/agent` says Ask is off (`agent_off`).
+  While it is resting, the panel opens and says so.
+- **Where it lives** (owner, 2026-12-12):
+  - *iPhone:* Ask takes over the map's sheet; there is no second sheet. It opens at medium, so the map stays in
+    view above it and every map move Ask makes is seen. ✕ returns the sheet to the list.
+  - *Mac and iPad:* Ask fills the inspector.
+  - *Both:* a citation, or an `event.open` from Ask, **stacks** the event detail in the same panel with
+    "‹ Ask" at the top; the map selects and rings the event. Back returns to the conversation as it was.
+    `country.open` stacks the country overview the same way.
+- **Data:** `GET /v1/agent` when the panel opens (providers, message limit, disclaimer);
+  `POST /v1/agent/messages` per question (SSE); `DELETE /v1/agent/conversations/{id}` on New conversation.
+- **Layout, top to bottom:**
+  1. **Header:** "Ask" (`title`), the provider in use as a menu ("Claude ▾") only when more than one is on,
+     **New conversation**, and ✕. Changing the provider starts a new conversation (agent.md); the menu says so.
+  2. **Turns**, oldest first. Each question is in `meta` on a `raised` row. Each answer is `body` text, as it
+     streams:
+     - While it is written: a progress line from the running tool ("Looking up earthquakes…", `muted`), and
+       **Stop** in place of Send.
+     - Under a finished answer: its **citations** as compact `EventRow`s (type glyph in its severity shape,
+       title, kind, source, freshness). A tap stacks the detail. "Answered by Gemini" (`meta`) after a failover.
+     - An answer with no text, when Ask only moved the map: a "Map moved" line, never an empty bubble.
+     - Endings, said once under the turn: *Stopped* (`muted`); *cut off* ("The answer was cut off. Ask
+       again."); the server's own message for an `error`; the refusal's words ("You've asked a lot recently.
+       Try again in 2 minutes."); offline ("You're offline.").
+  3. **Composer:** one text field ("Ask about what's on the map"), a count that appears near the limit, and
+     Send ⇄ Stop. One question at a time.
+  4. **Footer:** the disclaimer from `GET /v1/agent`, always, next to every answer (ADR 40).
+- **What Ask does to the app** (`action` events, applied as they arrive):
+  - `map.fit` and `map.flyTo` frame the map in the room the sheet or inspector leaves.
+  - `filters.set` changes the app's own filters (they persist as usual), with a "Filters changed · Undo" toast.
+  - `layer.set` turns a layer on or off. For flights when the view is too large, the layer's own hint says so.
+  - `events.highlight` rings events like the selection ring, until the next question or any map tap.
+- **What it is told** (the request's `context`): the view, zoom, filters, layers, selection and the open
+  country. Never a location: the apps have no Locate button (VIEWS, W4). Saved regions are Phase 3 on Apple.
+- **States:**
+  - *Resting* (`agent_resting`): "Ask is resting until midnight UTC." The composer is disabled; earlier turns stay.
+  - *Unreachable:* "Ask can't be reached right now." with Retry; the map is untouched.
+  - *Empty:* three example questions as buttons ("What's erupting right now?", "Any strong earthquakes
+    today?", "Zoom to the biggest storm").
+- **Closing** stops a running answer: actions from an answer nobody can see would move the map unseen.
+  The conversation stays for this launch only; the app does not restore it.
+- **Accessibility:** VoiceOver reads an answer once it is finished, not each piece as it streams. Reduce
+  Motion makes Ask's map moves jump instead of fly.
 
 ---
 
