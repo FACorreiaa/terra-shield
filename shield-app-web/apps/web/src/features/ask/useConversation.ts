@@ -76,6 +76,10 @@ function useConversation(): Conversation {
     setTurns((all) => [...all, startTurn(id, question)]);
     setRunning(true);
     const onEvent = (event: StreamEvent): void => {
+      // A chunk read before Stop or New conversation can still hold events: none of them count.
+      if (controller.signal.aborted) {
+        return;
+      }
       if (event.name === "conversation") {
         conversation.current = event.data.id;
         setProvider((was) => was ?? event.data.provider);
