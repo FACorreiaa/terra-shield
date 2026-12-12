@@ -94,6 +94,8 @@ describe(useConversation, () => {
     act(() => {
       call.onEvent(CONVERSATION);
       result.current.startOver();
+      // Deleted only once the stopped turn has ended, so a save in flight can't outlive it.
+      expect(cleared).toStrictEqual([]);
       call.onEvent({ name: "conversation", data: { id: "late", provider: "anthropic", model: "m" } });
     });
     await waitFor(() => {
