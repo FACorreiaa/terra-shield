@@ -3,12 +3,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { AppProviders } from "@/app/providers/AppProviders.tsx";
+import { RouteError } from "@/components/RouteError.tsx";
 
 import { routeTree } from "./routeTree.gen.ts";
 
 import "./styles/app.css";
 
-const router = createRouter({ routeTree, defaultPreload: "intent" });
+// A part that fails to draw shows its own error in place; the rest of the app keeps working.
+const router = createRouter({ routeTree, defaultPreload: "intent", defaultErrorComponent: RouteError });
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -583,6 +583,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        every page.
      - **Head:** title and description meta, Open Graph tags, and an apple-touch-icon from the
        app icon.
+     - **Error page** (launch prep, 2026-12-12; new words for the owner's verdict): a part that
+       fails to draw shows, in its own place (a sidebar section, the sheet, a whole page), "Error",
+       "This part of Aegis Terra couldn’t be shown.", "Try again" and "Open the live map" (a reload
+       onto the map). It replaces the router's default, which shows the raw error with an
+       exclamation mark.
      - **Settings and Alerts not in the header or footer yet.** They arrive with W9; no link goes
        nowhere meanwhile.
      - **One closing link, no "Before you start".** The apps' third card shows the disclaimer over
