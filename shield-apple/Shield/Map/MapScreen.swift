@@ -297,7 +297,7 @@ struct MapScreen: View {
                     if let ask, ask.isOffered || ask.isOpen {
                         ToolbarItem(placement: .primaryAction) {
                             Button { ask.toggle() } label: {
-                                Label("Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
+                                Label(ask.isOpen ? "Close Ask" : "Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
                             }
                             .keyboardShortcut("k", modifiers: .command)
                             .help(ask.isOpen ? "Close Ask (⌘K)" : "Ask (⌘K)")
@@ -834,7 +834,9 @@ struct MapScreen: View {
         #if os(iOS)
         // Down to medium first, so the move happens where it can be seen; not while typing, when the
         // keyboard needs the room. Moves arriving meanwhile replace this one.
-        if !isSplit, !askEditing, detent == .large || sheetComingDown {
+        // Stacked over the panel, the composer is gone even if its focus change never arrived.
+        let typing = askEditing && !askShowsStack
+        if !isSplit, !typing, detent == .large || sheetComingDown {
             withAnimation(ShieldMotion.spring) { detent = .medium }
             framing = Task {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -857,6 +859,7 @@ struct MapScreen: View {
     }
     .onChange(of: ask?.isOpen) { _, open in
         askCountry = nil
+        askEditing = false
         framing?.cancel()
         coveredByAsk = open == true ? Set(fronts) : []
         guard open == true else { return }
