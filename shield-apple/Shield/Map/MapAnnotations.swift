@@ -169,7 +169,7 @@ final class EventMarkerView: SwiftUIAnnotationView {
             : event.severity.displayPriority
         zPriority = isSelected ? .max
             : MKAnnotationViewZPriority(rawValue: Float(event.severity.rank) * 10 + (event.isResolved || isConflict ? 0 : 100))
-        speak(Self.spoken(event, isStale: isStale), isSelected: isSelected)
+        speak(Self.spoken(event, isStale: isStale) + (isHighlighted ? ", pointed out by Ask" : ""), isSelected: isSelected)
     }
 
     /// "Severe earthquake, observed, M 6.1 - 38 km W of Coquimbo, updated 12 min ago" (DESIGN.md §14).

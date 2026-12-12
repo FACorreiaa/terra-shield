@@ -63,9 +63,9 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `MapControls` | `layers, onLocate, onFitWorld` | Floating material buttons | local |
 | `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
-| `AskPanel` | `ask: AskController, country, openEvent, close` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
-| `AskTurnView` | `turn: AskTurn, citations, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
-| `AskComposer` | `text, limit, isRunning, isEnabled, canSend, send, stop` | Text field, count near the limit, Send ⇄ Stop | local |
+| `AskPanel` | `ask: AskController, country, openEvent, close, editingChanged, sent` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
+| `AskTurnView` | `turn: AskTurn, citations, sources, isStale, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
+| `AskComposer` | `text, limit, isRunning, isEnabled, canSend, focused, send, stop` | Text field, count near the limit, Send ⇄ Stop | local |
 | `SavedRegionCard` | `region, summary` | Mini-map, counts, `SeverityBadge`, last change | Phase 3 |
 | `RegionEditor` | `geometry?, filters` | Draw / pick country, name, filters | Phase 3 |
 | `AlertRow` | `alert{severity, urgency, certainty, kind, region, source, at, read}` | CAP axes as separate labelled fields | Phase 3 |

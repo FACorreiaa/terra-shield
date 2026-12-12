@@ -32,6 +32,8 @@ final class AskController {
     private(set) var undo: Undo?
     /// The question being typed: kept while something stacks over the panel, and across closing.
     var draft = ""
+    /// The event a citation or `event.open` is opening, so the panel says only its failure.
+    var opening: UUID?
 
     init(service: any AskService, map: LiveMapModel) {
         self.map = map
@@ -52,6 +54,8 @@ final class AskController {
 
     func open() {
         isOpen = true
+        // `GET /v1/agent` each time: providers, limit and disclaimer may have changed.
+        Task { await model.refresh() }
     }
 
     /// Closing stops a running answer; the conversation stays for the next open.
@@ -68,10 +72,12 @@ final class AskController {
     /// Sends a question with what the map shows. `country` is the open overview, if any.
     func send(_ text: String, country: String?) {
         undo = nil
+        opening = nil
         model.send(text, context: map.askContext(country: country))
     }
 
     func startOver() async {
+        opening = nil
         await model.startOver()
         // A question sent while the server cleared may already have cited events.
         if model.turns.isEmpty { citations.reset() }
@@ -128,6 +134,7 @@ final class AskController {
             // A second change in the same answer undoes back to before the first.
             undo = Undo(previous: undo?.previous ?? previous, applied: map.query)
         case let move?:
+            if case .openEvent(let id) = move { opening = id }
             moves.append(Move(move: move))
         case nil:
             break

@@ -36,11 +36,16 @@ struct AskPanel: View {
                             examples
                         }
                         ForEach(model.turns) { turn in
-                            AskTurnView(turn: turn, citations: ask.citations,
+                            // Equatable: a streamed piece redraws only the turn it belongs to.
+                            AskTurnView(turn: turn,
+                                        citations: turn.uniqueCitations.reduce(into: [:]) { states, id in
+                                            states[id] = ask.citations.states[id]
+                                        },
                                         sources: ask.map.sources,
                                         isStale: ask.map.isStale,
                                         providerLabel: label(for:),
-                                        openEvent: openEvent)
+                                        openEvent: openCitation)
+                                .equatable()
                                 .id(turn.id)
                                 .task(id: turn.citations) {
                                     await ask.citations.resolve(turn.citations, known: ask.map.event(id:))
@@ -63,7 +68,7 @@ struct AskPanel: View {
             AskComposer(text: Bindable(ask).draft, limit: model.info?.messageLimit,
                         isRunning: model.isRunning,
                         isEnabled: { if case .on = model.status { true } else { false } }(),
-                        canSend: model.canSend(text),
+                        canSend: model.canSend,
                         focused: $composerFocused,
                         send: send, stop: model.stop)
             if let disclaimer = model.disclaimer {
@@ -78,7 +83,6 @@ struct AskPanel: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         // `GET /v1/agent` each time the panel opens: providers, limit and disclaimer may have changed.
-        .task { await model.refresh() }
         .onChange(of: composerFocused) { _, focused in editingChanged(focused) }
         #if DEBUG
         // Automation: `SHIELD_ASK_FOCUS=1` puts the cursor in the composer (keyboard checks).
@@ -106,7 +110,6 @@ struct AskPanel: View {
             }
             Spacer(minLength: ShieldSpace.s2)
             Button {
-                text = ""
                 Task { await ask.startOver() }
             } label: {
                 Image(systemName: "square.and.pencil")
@@ -138,7 +141,10 @@ struct AskPanel: View {
     private func providerMenu(_ info: AskInfo) -> some View {
         let current = model.providerInUse ?? info.defaultProvider
         return Menu {
-            Section(model.turns.isEmpty ? "" : "Changing it starts a new conversation") {
+            if !model.turns.isEmpty {
+                Text("Changing it starts a new conversation")
+            }
+            Section {
                 ForEach(info.providers) { provider in
                     Button {
                         Task { await ask.choose(provider: provider.id) }
@@ -226,11 +232,16 @@ struct AskPanel: View {
         sent()
     }
 
+    private func openCitation(_ id: UUID) {
+        ask.opening = id
+        openEvent(id)
+    }
+
     /// A citation or `event.open` that is still loading, or didn't open: said here, since its
-    /// detail never comes up over the panel.
+    /// detail never comes up over the panel. Only for the event Ask was opening.
     @ViewBuilder
     private var openingNotice: some View {
-        switch ask.map.relatedOpening {
+        switch ask.map.relatedOpening.flatMap({ $0.id == ask.opening ? $0 : nil }) {
         case .loading?:
             HStack(spacing: ShieldSpace.s2) {
                 ProgressView().controlSize(.small)
@@ -249,9 +260,10 @@ struct AskPanel: View {
 // MARK: - A turn
 
 /// One question and its answer as it streams (DESIGN.md §10.9 "Turns").
-struct AskTurnView: View {
+struct AskTurnView: View, Equatable {
     let turn: AskTurn
-    let citations: AskCitations
+    /// The states of this turn's citations only.
+    let citations: [UUID: AskCitations.State]
     var sources: [String: Source]
     var isStale: (HazardEvent) -> Bool
     var providerLabel: (String) -> String
@@ -276,8 +288,9 @@ struct AskTurnView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     // Read once finished (the panel announces it), not piece by piece.
                     .accessibilityHidden(turn.outcome == nil)
-            } else if turn.outcome == .answered, movedTheMap {
-                ending("Map moved", systemImage: "map", color: .muted)
+            } else if turn.outcome == .answered {
+                // Never an empty bubble: what the answer did instead.
+                ending(Self.done(turn), systemImage: "checkmark.circle", color: .muted)
             }
             if turn.outcome == nil {
                 HStack(spacing: ShieldSpace.s2) {
@@ -290,7 +303,7 @@ struct AskTurnView: View {
             }
             if turn.outcome == .answered, !turn.citations.isEmpty {
                 VStack(alignment: .leading, spacing: ShieldSpace.s1) {
-                    ForEach(turn.citations, id: \.self) { id in
+                    ForEach(turn.uniqueCitations, id: \.self) { id in
                         citation(id)
                     }
                 }
@@ -304,18 +317,24 @@ struct AskTurnView: View {
         }
     }
 
-    private var movedTheMap: Bool {
-        turn.actions.contains { action in
-            switch action {
-            case .fit, .flyTo: true
-            default: false
-            }
-        }
+    /// Closures aside, a turn redraws only when what it shows changed.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.turn == b.turn && a.citations == b.citations && a.sources == b.sources
+    }
+
+    /// An answer with no text: what Ask did instead, the camera first.
+    static func done(_ turn: AskTurn) -> String {
+        func did(_ match: (AskAction) -> Bool) -> Bool { turn.actions.contains(where: match) }
+        if did({ if case .fit = $0 { true } else if case .flyTo = $0 { true } else { false } }) { return "Map moved" }
+        if did({ if case .setFilters = $0 { true } else { false } }) { return "Filters changed" }
+        if did({ if case .setLayer = $0 { true } else { false } }) { return "Layers changed" }
+        if did({ if case .openEvent = $0 { true } else if case .openCountry = $0 { true } else { false } }) { return "Opened" }
+        return "Done"
     }
 
     @ViewBuilder
     private func citation(_ id: UUID) -> some View {
-        switch citations.states[id] {
+        switch citations[id] {
         case .loaded(let event)?:
             Button { openEvent(id) } label: {
                 EventRow(event: event, source: sources[event.source], isStale: isStale(event))
@@ -367,7 +386,7 @@ struct AskTurnView: View {
     static func spoken(_ turn: AskTurn) -> String? {
         switch turn.outcome {
         case .answered?:
-            return turn.answer.isEmpty ? "Map moved." : String(markdown(turn.answer).characters)
+            return turn.answer.isEmpty ? done(turn) + "." : String(markdown(turn.answer).characters)
         case .stopped?: return "Stopped."
         case .interrupted?: return "The answer was cut off. Ask again."
         case .failed(let message)?: return message
@@ -378,10 +397,15 @@ struct AskTurnView: View {
         }
     }
 
-    /// Inline Markdown (bold, links) as models write it; plain text if it doesn't parse.
+    /// Inline Markdown (bold, links) as models write it; plain text if it doesn't parse. Only https
+    /// links stay tappable: citations are the designed way back to sources.
     static func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
+        guard var parsed = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        else { return AttributedString(text) }
+        for run in parsed.runs where run.link != nil && run.link?.scheme?.lowercased() != "https" {
+            parsed[run.range].link = nil
+        }
+        return parsed
     }
 
     /// The progress line, from the tool running now.
@@ -411,7 +435,8 @@ struct AskComposer: View {
     var limit: Int?
     var isRunning: Bool
     var isEnabled: Bool
-    var canSend: Bool
+    /// Asked here, with the text as typed, so a keystroke redraws the composer only.
+    var canSend: (String) -> Bool
     var focused: FocusState<Bool>.Binding
     var send: () -> Void
     var stop: () -> Void
@@ -426,7 +451,7 @@ struct AskComposer: View {
                     .focused(focused)
                     .disabled(!isEnabled)
                     .submitLabel(.send)
-                    .onSubmit { if canSend { send() } }
+                    .onSubmit { if canSend(text) { send() } }
                     .padding(.horizontal, ShieldSpace.s3)
                     .padding(.vertical, ShieldSpace.s2)
                     .background(Color.raised, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
@@ -453,12 +478,12 @@ struct AskComposer: View {
                 Button(action: send) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 30))
-                        .foregroundStyle(canSend ? Color.accent : Color.muted)
+                        .foregroundStyle(canSend(text) ? Color.accent : Color.muted)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!canSend)
+                .disabled(!canSend(text))
                 .accessibilityLabel("Send")
             }
         }
@@ -557,5 +582,21 @@ struct FiltersChangedToast: View {
         .padding(.trailing, ShieldSpace.s1)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
         .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md).strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
+    }
+}
+
+extension AskTurn {
+    /// Its citations once each, in the order given.
+    var uniqueCitations: [UUID] {
+        var seen = Set<UUID>()
+        return citations.filter { seen.insert($0).inserted }
+    }
+}
+
+extension LiveMapModel.RelatedOpening {
+    var id: UUID {
+        switch self {
+        case .loading(let id), .failed(let id), .gone(let id): id
+        }
     }
 }
