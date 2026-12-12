@@ -26,7 +26,6 @@ func main() {
 	flag.Parse()
 	srv := &http.Server{Addr: *addr, Handler: stub.Handler(*delay), ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		// Open streams end when their clients do; give them a moment, then go.
@@ -35,7 +34,9 @@ func main() {
 		_ = srv.Shutdown(shutdown)
 	}()
 	log.Printf("Ask stub on http://%s (scripted, no model, no key)", *addr)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	err := srv.ListenAndServe()
+	stop()
+	if !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
