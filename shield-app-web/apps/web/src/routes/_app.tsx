@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { AppFrame } from "@/app/shell/AppFrame.tsx";
 import { LiveMapProvider } from "@/app/shell/LiveMapProvider.tsx";
-import { MapSearchProvider } from "@/app/shell/MapSearchProvider.tsx";
+import { MapProviders } from "@/app/shell/MapProviders.tsx";
 import { usePage } from "@/app/shell/usePage.ts";
 import { AlertAnnouncer } from "@/features/alerts/AlertAnnouncer.tsx";
 import { useAlertWatch } from "@/features/alerts/useAlertWatch.ts";
@@ -25,12 +25,12 @@ function AppLayout(): ReactElement {
   return (
     <ReplayProvider onMap={onMap} goToMap={goToMap}>
       <LiveMapProvider>
-        <MapSearchProvider>
+        <MapProviders>
           <AppFrame>
             <Outlet />
           </AppFrame>
           <AlertAnnouncer />
-        </MapSearchProvider>
+        </MapProviders>
       </LiveMapProvider>
     </ReplayProvider>
   );

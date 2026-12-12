@@ -41,6 +41,7 @@ const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "3", does: "Saved regions" },
   { keys: "4", does: "Alerts" },
   { keys: "5", does: "Sources" },
+  { keys: "6", does: "Ask, when it is on" },
   { keys: "/", does: "Search countries and events in view" },
   { keys: "↑ ↓", does: "Previous or next event in the list" },
   { keys: "Esc", does: "End the search, then clear the selection, then close the country" },
@@ -72,7 +73,7 @@ const SINGLE = new Map<string, Shortcut>([
   ["/", { action: "search" }],
   [",", { action: "settings" }],
 ]);
-const SECTION_KEYS = new Set(["1", "2", "3", "4", "5"]);
+const SECTION_KEYS = new Set(["1", "2", "3", "4", "5", "6"]);
 const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "flights", "replay"]);
 /**
  * Typing here, or keys these already use: radios move with arrows, and a dialog closes on Escape

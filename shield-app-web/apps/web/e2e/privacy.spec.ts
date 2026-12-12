@@ -19,9 +19,11 @@ test.describe("privacy", () => {
       "Kept in this browser",
       "What our server sees",
       "Others who see your requests",
+      "Ask",
       "Notifications",
       "Hazard data",
     ]);
+    await expect(page.getByText(/^Ask, the question box, is off\./u)).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((each) => each.id)).toStrictEqual([]);
     expect(tiles).toStrictEqual([]);
@@ -33,4 +35,32 @@ test.describe("privacy", () => {
     await page.getByRole("region", { name: "On this device" }).getByRole("link", { name: "Privacy" }).click();
     await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
   });
+});
+
+test("privacy names the models that answer Ask while it is on", async ({ page }) => {
+  await page.route("**/v1/agent", (route) =>
+    route.fulfill({
+      json: {
+        providers: [
+          { id: "anthropic", model: "claude-haiku-5-5", label: "Claude" },
+          { id: "openai", model: "gpt-6-luna", label: "GPT" },
+        ],
+        defaultProvider: "anthropic",
+        limits: {
+          messageChars: 2000,
+          turnsPerHour: 20,
+          turnsPerDay: 60,
+          maxSteps: 8,
+          turnSeconds: 90,
+          retentionHours: 24,
+        },
+        disclaimer: "Ask explains official sources; it does not replace them.",
+      },
+    }),
+  );
+  await page.goto("/privacy");
+  await expect(
+    page.getByText("The models that answer: Claude, from Anthropic; GPT, from OpenAI. If one fails, the next answers."),
+  ).toBeVisible();
+  await expect(page.getByText(/keeps a conversation for 24 hours/u)).toBeVisible();
 });
