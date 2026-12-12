@@ -1,0 +1,134 @@
+# Builds the backend image on every push to main that touches backend/, pushes
+# it to GHCR tagged with the commit SHA, and opens a promote PR against
+# LuminaVault/LuminaVaultInfra. Production runs the SHA pinned there, so merging
+# that PR is the deploy: ArgoCD syncs shield-api-production and
+# shield-worker-production in the horus namespace (one image, two releases).
+# Nothing in this repository can put a new image in front of users on its own.
+#
+# Required repo secret: INFRA_TOKEN, with contents:write and pull-requests:write
+# on LuminaVault/LuminaVaultInfra. Without it the image is still pushed and the
+# promote job FAILS (it does not skip green): a built-but-undeployed image that
+# reports success looks exactly like a deploy.
+name: Image
+
+on:
+  push:
+    branches: [main]
+    # Apple, web and docs changes build nothing, so their SHAs are not
+    # rollback targets.
+    paths:
+      - 'backend/**'
+      - '!backend/**.md'
+      - '.github/workflows/image.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+# One promote at a time, in order: two merges in quick succession must not race
+# to open PRs that each move the tag.
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          tags: |
+            ghcr.io/facorreiaa/shield:${{ github.sha }}
+            ghcr.io/facorreiaa/shield:latest
+
+  promote:
+    name: Open promote PR against the infra repo
+    needs: build-push
+    runs-on: ubuntu-latest
+    # Only the secret named below; this job needs nothing from this repository.
+    permissions: {}
+    steps:
+      - name: Check delivery is configured
+        id: gate
+        env:
+          INFRA_TOKEN: ${{ secrets.INFRA_TOKEN }}
+        run: |
+          if [ -n "${INFRA_TOKEN}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout LuminaVaultInfra
+        if: steps.gate.outputs.configured == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: LuminaVault/LuminaVaultInfra
+          token: ${{ secrets.INFRA_TOKEN }}
+          ref: main
+
+      - name: Open pull request
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_TOKEN }}
+          TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short="${TAG:0:7}"
+          branch="promote/shield-${short}"
+          # Both releases run the same image. Moving one without the other
+          # would put an API and a worker from different commits on one
+          # database.
+          files=(apps/shield/api/values-production.yaml apps/shield/worker/values-production.yaml)
+
+          # sed rather than yq: yq -i drops the blank lines between commented
+          # blocks, so every promote PR would carry whitespace churn.
+          for f in "${files[@]}"; do
+            sed -i -E "s|^( *tag: ).*|\1\"${TAG}\"|" "$f"
+          done
+
+          if git diff --quiet; then
+            echo "already at ${short}; nothing to promote"
+            exit 0
+          fi
+
+          git config user.name "shield-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -b "${branch}"
+          git add "${files[@]}"
+          git commit -m "chore(shield): promote image to ${short}"
+          git push origin "${branch}"
+
+          cat > /tmp/pr-body.md <<EOF
+          Promotes Shield (API and worker) to \`${TAG}\`.
+
+          Built from ${{ github.repository }}@${TAG} by the Image workflow.
+          Merging this makes ArgoCD sync \`shield-api-production\` and
+          \`shield-worker-production\` in the \`horus\` namespace; the API's PreSync
+          hook dumps the database and runs migrations (and first-run seeds) first.
+          EOF
+
+          gh pr create \
+            --repo LuminaVault/LuminaVaultInfra \
+            --base main \
+            --head "${branch}" \
+            --title "chore(shield): promote image to ${short}" \
+            --body-file /tmp/pr-body.md
+
+      - name: Report when delivery is not configured
+        if: steps.gate.outputs.configured == 'false'
+        run: |
+          echo "::error title=Not deployed::INFRA_TOKEN is not set, so no promote PR was opened. The image is pushed; nothing deploys until the secret exists (contents:write and pull-requests:write on LuminaVault/LuminaVaultInfra), or a promote PR is opened by hand."
+          exit 1
