@@ -3,6 +3,7 @@ package stub_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -180,5 +181,68 @@ func TestHaikuRulesAreEnforced(t *testing.T) {
 		if res.StatusCode != http.StatusBadRequest {
 			t.Errorf("%s: %d", name, res.StatusCode)
 		}
+	}
+}
+
+// post sends one first-step request for question and reads the stream to
+// its end, or until ctx ends.
+func post(ctx context.Context, t *testing.T, url, question string) error {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{
+		"model": stub.Model, "max_tokens": 1024,
+		"messages": []any{map[string]any{"role": "user", "content": "<context>{}</context>\n" + question}},
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url+"/v1/messages", strings.NewReader(string(body)))
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, err = io.Copy(io.Discard, resp.Body)
+	return err
+}
+
+// "slow" slows its own answer only. It used to multiply the handler's
+// shared delay, so every "slow" message made every later answer ten times
+// slower, until each turn hit the step timeout (Apple session, 2026-12-12).
+func TestSlowDoesNotCarryOver(t *testing.T) {
+	srv := httptest.NewServer(stub.Handler(20 * time.Millisecond))
+	t.Cleanup(srv.Close)
+	for range 2 {
+		if err := post(t.Context(), t, srv.URL, "slow quakes?"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := time.Now()
+	if err := post(t.Context(), t, srv.URL, "quakes?"); err != nil {
+		t.Fatal(err)
+	}
+	// "Let me check.\n\n" is two pauses: 40 ms. Two carried-over "slow"s
+	// would make it 4 s.
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("a plain answer took %s after two slow ones", d)
+	}
+}
+
+// When the client leaves (Stop), the handler stops at the next pause
+// instead of writing out the rest of the answer.
+func TestLeavingEndsTheStream(t *testing.T) {
+	done := make(chan struct{}, 1)
+	h := stub.Handler(time.Second)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r)
+		done <- struct{}{}
+	}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	_ = post(ctx, t, srv.URL, "slow quakes?") // 10 s of pauses
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the handler kept streaming after the client left")
 	}
 }

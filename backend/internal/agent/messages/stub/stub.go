@@ -16,6 +16,7 @@
 package stub
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -75,10 +76,13 @@ func Handler(delay time.Duration) http.Handler {
 			apiError(w, 529, "overloaded_error", "Overloaded (ask-stub: the message asked for an error)")
 			return
 		}
+		// Per request: the handler's delay is shared by every request, and
+		// multiplying it in place made each "slow" message slow every later
+		// one ten times more, until every turn timed out.
+		s := &stream{w: w, ctx: r.Context(), delay: delay}
 		if strings.Contains(q, "slow") {
-			delay *= 10
+			s.delay *= 10
 		}
-		s := &stream{w: w, delay: delay}
 		s.start()
 		switch {
 		case last == "" && containsAny(q, "zoom", "fly", "show"):
@@ -282,12 +286,16 @@ func events(results []string) []found {
 
 type stream struct {
 	w     http.ResponseWriter
+	ctx   context.Context // the request's: done when the client leaves (Stop)
 	delay time.Duration
 	index int
 	stop  string
 }
 
 func (s *stream) event(name string, data any) {
+	if s.ctx.Err() != nil {
+		return // the client left; nothing more to send
+	}
 	b, _ := json.Marshal(data)
 	fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, b)
 	if f, ok := s.w.(http.Flusher); ok {
@@ -307,13 +315,25 @@ func (s *stream) start() {
 func (s *stream) text(t string) {
 	s.event("content_block_start", map[string]any{"type": "content_block_start", "index": s.index, "content_block": map[string]any{"type": "text", "text": ""}})
 	for i, word := range strings.SplitAfter(t, " ") {
-		if i > 0 {
-			time.Sleep(s.delay)
+		if i > 0 && !s.pause() {
+			return
 		}
 		s.event("content_block_delta", map[string]any{"type": "content_block_delta", "index": s.index, "delta": map[string]any{"type": "text_delta", "text": word}})
 	}
 	s.event("content_block_stop", map[string]any{"type": "content_block_stop", "index": s.index})
 	s.index++
+}
+
+// pause waits between words, or until the client leaves; false then.
+func (s *stream) pause() bool {
+	t := time.NewTimer(s.delay)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-s.ctx.Done():
+		return false
+	}
 }
 
 func (s *stream) toolUse(id, name string, input any) {
