@@ -826,6 +826,12 @@ struct MapScreen: View {
                         #if os(iOS)
                         filterChips
                         #endif
+                        // Under the chips it changed, beside the controls rather than below them.
+                        if let ask, let undo = ask.undo {
+                            FiltersChangedToast(undo: ask.undoFilters, dismiss: ask.dismissUndo)
+                                .id(undo.id)
+                                .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
+                        }
                     }
                     Spacer(minLength: ShieldSpace.s2)
                     #if os(macOS)
@@ -850,11 +856,6 @@ struct MapScreen: View {
                     }, dismiss: model.dismissToast)
                     .id(toast.id)
                     .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
-                }
-                if let ask, let undo = ask.undo {
-                    FiltersChangedToast(undo: ask.undoFilters, dismiss: ask.dismissUndo)
-                        .id(undo.id)
-                        .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
                 if case .failed(.unreachable(let reason)) = model.phase {
                     ErrorBanner(message: reason, retry: model.reload)

@@ -38,6 +38,13 @@ struct HazardMarker: View {
         }
         .opacity(isFaded ? ShieldAlpha.stale : 1)
         .saturation(isFaded ? 0 : 1)
+        .overlay {
+            // After the fade: Ask pointing at a stale event must still show. Inside the marker
+            // view's frame, which leaves 5 pt around the marker (MapAnnotations).
+            if isHighlighted && !isSelected && kind != .detection {
+                shape.stroke(Color.accent, lineWidth: 2).padding(-3).frame(width: size, height: size)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             // A 6 pt detection dot would vanish under the badge; it only fades.
             if kind != .detection {
@@ -68,12 +75,6 @@ struct HazardMarker: View {
                 .offset(y: size * shape.glyphOffsetY)
         }
         .frame(width: size, height: size)
-        .overlay {
-            // Inside the marker view's frame, which leaves 5 pt around the marker (MapAnnotations).
-            if isHighlighted && !isSelected {
-                shape.stroke(Color.accent, lineWidth: 2).padding(-3)
-            }
-        }
         .background {
             if isApproximate {
                 Circle()
