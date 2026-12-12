@@ -449,10 +449,6 @@ public final class LiveMapModel {
         snapshot?.events.first { $0.id == id } ?? conflicts?.events.first { $0.id == id }
     }
 
-    /// Events Ask pointed at, ringed on the map (`events.highlight`). Style only: a highlighted
-    /// event in a cluster, or off the map, shows no ring.
-    public var highlightedEventIDs: Set<UUID> = []
-
     private func openRelated(_ id: UUID) {
         relatedRequest?.cancel()
         relatedOpening = .loading(id)

@@ -37,8 +37,8 @@ extension LiveMapModel {
 /// What an Ask action leaves for the view to do: the camera and navigation, which need the
 /// sheet or inspector's room. Everything else `perform(_:)` does itself.
 public enum AskMapMove: Sendable, Hashable {
+    /// Frame this box (`map.fit`, and `map.flyTo` as the box it would show).
     case frame(GeoBox)
-    case fly(Coordinate, zoom: Double?)
     /// The event is being opened (`open(eventID:)`): show its detail.
     case openEvent(UUID)
     case openCountry(iso2: String)
@@ -47,14 +47,14 @@ public enum AskMapMove: Sendable, Hashable {
 }
 
 extension LiveMapModel {
-    /// Applies one of Ask's actions (docs/agent.md "Client actions"). Filters, layers, the
-    /// highlight and opening an event happen here; what's left for the view comes back.
+    /// Applies one of Ask's actions (docs/agent.md "Client actions"). Filters, layers and opening
+    /// an event happen here; what's left for the view comes back.
     public func perform(_ action: AskAction) -> AskMapMove? {
         switch action {
         case .fit(let box):
             return .frame(box)
         case .flyTo(let point, let zoom):
-            return .fly(point, zoom: zoom)
+            return .frame(flyBox(to: point, zoom: zoom))
         case .setFilters(let change):
             let previous = query
             let next = change.applied(to: previous)
@@ -76,10 +76,26 @@ extension LiveMapModel {
             return .openEvent(id)
         case .openCountry(let iso2):
             return .openCountry(iso2: iso2.uppercased())
-        case .highlight(let ids):
-            highlightedEventIDs = Set(ids)
+        case .highlight:
+            // `AskModel.highlighted` keeps it, and ends it with the next question or a map tap.
             return nil
         }
+    }
+
+    /// What `map.flyTo` shows: the point in the middle, at `zoom` (nil keeps today's), scaled from
+    /// the box in view now, since one zoom step halves the degrees across the same map.
+    public func flyBox(to point: Coordinate, zoom: Double?) -> GeoBox {
+        let now = viewport.box
+        let factor = zoom.map { pow(2, Double(viewport.zoom) - $0) } ?? 1
+        let lonSpan = min(max(now.longitudeSpan * factor, 0.01), 359)
+        let latSpan = min(max((now.maxLatitude - now.minLatitude) * factor, 0.01), 170)
+        let limit = GeoBox.mercatorLatitudeLimit
+        return GeoBox(
+            minLongitude: MapViewport.wrap(point.longitude - lonSpan / 2),
+            minLatitude: max(-limit, point.latitude - latSpan / 2),
+            maxLongitude: MapViewport.wrap(point.longitude + lonSpan / 2),
+            maxLatitude: min(limit, point.latitude + latSpan / 2)
+        )
     }
 
     /// The actions this build applies: the server assumes each listed one was done, so layers the

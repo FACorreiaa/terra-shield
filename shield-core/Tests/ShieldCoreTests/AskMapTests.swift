@@ -97,16 +97,30 @@ private func loaded(_ p: AskMapProvider) async -> LiveMapModel {
         let m = await loaded(AskMapProvider())
         let box = GeoBox(minLongitude: 170, minLatitude: -25, maxLongitude: -170, maxLatitude: -5)
         #expect(m.perform(.fit(box)) == .frame(box))
+    }
+
+    /// `map.flyTo` becomes the box it would show: two zoom steps in is a quarter of the degrees;
+    /// no zoom keeps today's; near ±180° the box wraps instead of running off the map.
+    @Test func flyingIsFramingAroundThePoint() async {
+        let m = await loaded(AskMapProvider()) // 10° wide at zoom 6
         let point = Coordinate(latitude: 19.42, longitude: -155.29)
-        #expect(m.perform(.flyTo(point, zoom: nil)) == .fly(point, zoom: nil))
+        guard case .frame(let box)? = m.perform(.flyTo(point, zoom: 8)) else { Issue.record("no frame"); return }
+        #expect(abs(box.longitudeSpan - 2.5) < 1e-9)
+        #expect(abs((box.minLongitude + box.maxLongitude) / 2 - point.longitude) < 1e-9)
+        #expect(abs(m.flyBox(to: point, zoom: nil).longitudeSpan - 10) < 1e-9)
+        let fiji = m.flyBox(to: Coordinate(latitude: -17.7, longitude: 179), zoom: 6)
+        #expect(fiji.crossesAntimeridian)
+        #expect(abs(fiji.longitudeSpan - 10) < 1e-9)
+        #expect(m.flyBox(to: Coordinate(latitude: 89, longitude: 0), zoom: 0).maxLatitude <= GeoBox.mercatorLatitudeLimit)
         #expect(m.perform(.openCountry(iso2: "pt")) == .openCountry(iso2: "PT"))
     }
 
-    @Test func theHighlightIsTheModels() async {
+    /// The ring is `AskModel`'s to keep: the map does nothing with it here.
+    @Test func theHighlightIsLeftToAsk() async {
         let m = await loaded(AskMapProvider())
-        let ids = [UUID(), UUID()]
-        #expect(m.perform(.highlight(ids)) == nil)
-        #expect(m.highlightedEventIDs == Set(ids))
+        let before = m.query
+        #expect(m.perform(.highlight([UUID()])) == nil)
+        #expect(m.query == before)
     }
 
     /// An event the map holds opens at once; another opens once its detail loads, or says why not.
