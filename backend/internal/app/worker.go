@@ -17,6 +17,7 @@ func worker(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 		return err
 	}
 	defer c.Close()
+	logger.Info("starting worker", cpuAttrs()...)
 
 	// The worker serves no API, only what the cluster probes and scrapes.
 	opsCtx, stopOps := context.WithCancel(ctx)
