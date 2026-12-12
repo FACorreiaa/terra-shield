@@ -64,7 +64,7 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	logger.Info("listening", "port", cfg.Port, "env", cfg.Environment)
+	logger.Info("listening", append([]any{"port", cfg.Port, "env", cfg.Environment}, cpuAttrs()...)...)
 	return listen(ctx, logger, newHTTPServer(cfg.Port, srv.Handler))
 }
 
