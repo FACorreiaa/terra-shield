@@ -59,7 +59,8 @@ public final class AskModel {
     private var announced: String?
     /// What `conversationProvider` was before the running turn, restored if the turn isn't saved.
     private var providerBefore: String?
-    /// True while `startOver` waits on the running turn: nothing is sent in that window.
+    /// True while `startOver` waits on the running turn (not on the server's clear): nothing is
+    /// sent in that window.
     private var startingOver = false
 
     /// - Parameters:
@@ -94,10 +95,10 @@ public final class AskModel {
     /// Picks the provider for the next conversation. Changing it mid-conversation starts a new one.
     public func choose(provider: String?) async {
         // A running first turn is establishing a conversation on the provider it was sent with.
-        if conversationID != nil || isRunning, (provider ?? info?.defaultProvider) != providerInUse {
-            await startOver()
-        }
+        let startsOver = (conversationID != nil || isRunning) && (provider ?? info?.defaultProvider) != providerInUse
+        // Set first: a question sent while the old conversation is being cleared goes to the new provider.
         chosenProvider = provider
+        if startsOver { await startOver() }
     }
 
     /// Whether `text` can be sent now.
@@ -136,7 +137,6 @@ public final class AskModel {
     /// saves a new conversation's first turn only when it ends).
     public func startOver() async {
         startingOver = true
-        defer { startingOver = false }
         // A turn that completed just as it was stopped may have been saved under the id it
         // announced: clear that one too. Clearing an unknown id is harmless. Read before the
         // cancel: nothing is applied after it, and the turn forgets the id as it ends.
@@ -151,6 +151,8 @@ public final class AskModel {
         conversationProvider = nil
         announced = nil
         highlighted = []
+        // Cleared here: the reader can ask again while the server forgets the old conversation.
+        startingOver = false
         for id in ids.sorted() { try? await service.clear(conversation: id) }
     }
 
@@ -216,7 +218,8 @@ public final class AskModel {
             perform(action)
         case .done(let citations, let provider):
             if let announced { conversationID = announced }
-            conversationProvider = provider
+            // An unreadable done carries no provider: keep the one the conversation announced.
+            if !provider.isEmpty { conversationProvider = provider }
             update(id) { $0.citations = citations }
             finish(id, .answered)
         case .failed(_, let message):

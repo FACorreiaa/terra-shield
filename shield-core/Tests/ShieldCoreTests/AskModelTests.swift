@@ -71,9 +71,12 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
 
     /// Thrown by `clear`: a 409 while the server winds the turn down, a 404 once it expired, offline.
     var clearError: (any Error)?
+    /// `clear` waits until cancelled, like a server that doesn't answer.
+    var clearHangs = false
 
     func clear(conversation id: String) async throws {
         lock.withLock { _log.append("clear \(id)") }
+        if clearHangs { try? await Task.sleep(for: .seconds(3600)) }
         if let clearError { throw clearError }
     }
 }
@@ -378,6 +381,25 @@ private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude:
         await m.startOver()
         #expect(m.turns.isEmpty)
         #expect(s.log == ["ask", "clear c1", "ask", "clear c2"])
+    }
+
+    /// A slow clear on the server doesn't hold the reader up, and what they ask meanwhile goes
+    /// to the provider they just chose.
+    @Test func askingWhileTheServerClears() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.done(citations: [], provider: "anthropic"))],
+                             [conversation("c2", "gemini"), .event(.done(citations: [], provider: "gemini"))]])
+        s.clearHangs = true
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        let choosing = Task { await m.choose(provider: "gemini") }
+        for _ in 0..<1000 where !s.log.contains("clear c1") { await Task.yield() }
+        #expect(m.canSend("two"))
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.last?.provider == "gemini")
+        #expect(s.requests.last?.conversationID == nil)
+        choosing.cancel()
     }
 
     @Test func theContextIsWhatTheMapShows() {

@@ -184,14 +184,20 @@ private final class CannedTurn: StreamTransport, @unchecked Sendable {
     let openError: (any Error)?
     /// Thrown after `body`, as a dropped connection does.
     let dropError: (any Error)?
+    /// Keeps the stream open after `body`, like a turn still being written.
+    let hangs: Bool
+    private var _closed = false
+    /// The stream was terminated: in the app, URLSession closes the request.
+    var closed: Bool { lock.withLock { _closed } }
 
     init(status: Int = 200, headers: [String: String] = ["Content-Type": "text/event-stream"], body: String,
-         openError: (any Error)? = nil, dropError: (any Error)? = nil) {
+         openError: (any Error)? = nil, dropError: (any Error)? = nil, hangs: Bool = false) {
         self.status = status
         self.headers = headers
         self.body = body
         self.openError = openError
         self.dropError = dropError
+        self.hangs = hangs
     }
 
     var requests: [URLRequest] { lock.withLock { _requests } }
@@ -201,10 +207,11 @@ private final class CannedTurn: StreamTransport, @unchecked Sendable {
         if let openError { throw openError }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         let bytes = Array(body.utf8)
-        let drop = dropError
+        let drop = dropError, hangs = hangs
         return (response, AsyncThrowingStream { c in
+            c.onTermination = { _ in self.lock.withLock { self._closed = true } }
             for b in bytes { c.yield(b) }
-            c.finish(throwing: drop)
+            if !hangs { c.finish(throwing: drop) }
         })
     }
 }
@@ -401,6 +408,18 @@ private func uuid(_ s: String) -> UUID { UUID(uuidString: s)! }
 
         let events = try await collect(service(CannedTurn(body: "event: done\ndata: {\"citations\":null,\"provider\":\"anthropic\"}\n\n")))
         #expect(events == [.done(citations: [], provider: "anthropic")])
+    }
+
+    /// Stop is the client closing the request (docs/agent.md): when the reader stops reading, the
+    /// transport's stream is terminated, which closes the URLSession request.
+    @Test func stoppingClosesTheRequest() async throws {
+        let t = CannedTurn(body: capturedError.components(separatedBy: "event: error")[0], hangs: true)
+        for try await e in service(t).ask(request()) {
+            if case .conversation = e { break }
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !t.closed, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(t.closed)
     }
 
     /// The model tells "offline" from a stop by the error itself, so the transport's error must
