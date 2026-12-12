@@ -183,8 +183,9 @@ to every answer in both apps.
   Each input token is billed at one rate: uncached, cached read, or cache write. The adapter reads
   `cache_write_tokens` itself, since the SDK's stream accumulator drops it.
 - **Gemini status:** built and tested on stub servers only, like OpenAI. Thought signatures are replayed exactly as
-  received, each on its own part; the stubs prove the replay, not that Gemini accepts it. Stays off until the owner
-  decides on a live check.
+  received, each on its own part; the stubs prove the replay, not that Gemini accepts it. The owner chose no live check
+  (2026-12-12): it goes on, untested, whenever a key is set. Watch the first turns' logs for `gemini 400` (does not
+  fail over) and `MISSING_THOUGHT_SIGNATURE` (fails over, and means the replay is wrong).
 - **Gemini config** (checked against Google's models, pricing, thinking and Gemini 3.6 pages on 2026-12-12; Standard
   tier). `gemini-3.5-flash-lite` is the cheapest current model with no shutdown date (`gemini-3.1-flash-lite` is
   cheaper but shuts down 2027-05-07).
