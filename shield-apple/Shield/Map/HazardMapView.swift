@@ -67,9 +67,9 @@ struct HazardMapView {
 
     private func update(_ coordinator: Coordinator) {
         coordinator.trailingCover = trailingCover
+        coordinator.tapped = tapped
         // Reading these here registers them with Observation: SwiftUI calls update again
         // when any of them changes.
-        coordinator.tapped = tapped
         coordinator.apply(
             snapshot: model.snapshot,
             selectedID: model.selectedEventID,
@@ -89,17 +89,16 @@ struct HazardMapView {
         }
         if let focus, focus.id != coordinator.focusID {
             coordinator.focusID = focus.id
-            coordinator.lastFocus = (focus.region, .now, bottomCover)
-            coordinator.show(focus.region, bottomCover: bottomCover, animated: focus.animated,
-                             keepsScale: focus.keepsScale)
+            coordinator.lastFocus = (focus, .now, bottomCover)
+            coordinator.show(focus, bottomCover: bottomCover)
         } else if let pending = coordinator.pendingFocus {
-            coordinator.show(pending.region, bottomCover: bottomCover)
+            coordinator.show(pending.focus, bottomCover: bottomCover)
         } else if let last = coordinator.lastFocus, last.cover != bottomCover,
                   Date.now.timeIntervalSince(last.at) < 1.5 {
             // The sheet the focus framed around is still moving (opening a country takes it to
-            // medium): frame again as its height settles.
+            // medium): frame again as its height settles, the same way (scale kept, or not).
             coordinator.lastFocus?.cover = bottomCover
-            coordinator.show(last.region, bottomCover: bottomCover)
+            coordinator.show(last.focus, bottomCover: bottomCover)
         }
     }
 
@@ -461,25 +460,26 @@ struct HazardMapView {
 
         var focusID: UUID?
         /// The last focus, when it came and the cover it was framed for.
-        var lastFocus: (region: MKCoordinateRegion, at: Date, cover: CGFloat)?
+        var lastFocus: (focus: MapFocus, at: Date, cover: CGFloat)?
         /// The inspector's cover of the trailing edge (iPad). MapKit leaves the bottom margin out
         /// of `setVisibleMapRect` by itself but not this one, so `show` pads for it.
         var trailingCover: CGFloat = 0
         /// A focus that came before the map had a size.
-        var pendingFocus: (region: MKCoordinateRegion, cover: CGFloat)?
+        var pendingFocus: (focus: MapFocus, cover: CGFloat)?
 
         /// A searched place or a country, framed in the part of the map nothing covers. The
         /// sheet is the map's bottom layout margin (`bottomCover`), which MapKit leaves out by
         /// itself; the padding keeps clear of the status capsule and the controls. A point-sized
         /// region (a small town) still shows its surroundings. Works across ±180°, where the
         /// rect simply runs past the world's edge.
-        func show(_ region: MKCoordinateRegion, bottomCover: CGFloat, animated: Bool = true, keepsScale: Bool = false) {
+        func show(_ focus: MapFocus, bottomCover: CGFloat) {
             guard let map else { return }
             // Before the map has a real size (launch), keep the focus for the next update.
             guard map.bounds.width > 120, map.bounds.height > 240 else {
-                pendingFocus = (region, bottomCover)
+                pendingFocus = (focus, bottomCover)
                 return
             }
+            let region = focus.region, animated = focus.animated, keepsScale = focus.keepsScale
             pendingFocus = nil
             #if os(iOS)
             let padding = UIEdgeInsets(top: 104, left: 24, bottom: 24, right: 72 + trailingCover)

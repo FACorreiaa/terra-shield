@@ -88,12 +88,6 @@ struct AskPanel: View {
             composerFocused = true
         }
         #endif
-        // VoiceOver reads an answer once it is finished, not each piece as it streams.
-        .onChange(of: model.turns.last?.outcome) { _, outcome in
-            guard outcome == .answered, let turn = model.turns.last else { return }
-            let words = turn.answer.isEmpty ? "Map moved." : turn.answer
-            AccessibilityNotification.Announcement(words).post()
-        }
     }
 
     private static let bottom = "bottom"
@@ -367,6 +361,21 @@ struct AskTurnView: View {
             .font(ShieldFont.meta)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// What VoiceOver reads once a turn ends: the answer as plain text, else what it did or how it ended.
+    static func spoken(_ turn: AskTurn) -> String? {
+        switch turn.outcome {
+        case .answered?:
+            return turn.answer.isEmpty ? "Map moved." : String(markdown(turn.answer).characters)
+        case .stopped?: return "Stopped."
+        case .interrupted?: return "The answer was cut off. Ask again."
+        case .failed(let message)?: return message
+        case .refused(let refusal)?: return refusal.userMessage
+        case .unreachable(.offline)?: return "You’re offline."
+        case .unreachable?: return "Ask can’t be reached right now."
+        case nil: return nil
+        }
     }
 
     /// Inline Markdown (bold, links) as models write it; plain text if it doesn't parse.

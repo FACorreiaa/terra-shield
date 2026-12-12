@@ -13,11 +13,14 @@ struct MapScreen: View {
     @Bindable var model: LiveMapModel
     /// Nil without an API (sample data): no Ask.
     var ask: AskController? = nil
-    /// What Ask stacked over its panel: something opened while Ask was open, shown with "‹ Ask"
+    /// What Ask's panel covers: whatever was open when Ask opened, while it stays open. Anything in
+    /// front that is not covered was opened since, and stacks over the panel with "‹ Ask"
     /// (DESIGN.md §10.9).
-    @State private var askStack: AskFront?
-    /// What was already open when Ask opened: it stays open, under the panel.
-    @State private var frontBeforeAsk: Set<AskFront> = []
+    @State private var coveredByAsk: Set<AskFront> = []
+    /// iPhone: the composer has the keyboard, so Ask's moves leave the sheet where it is.
+    @State private var askEditing = false
+    /// The latest Ask move waiting for the sheet to come down; a newer one replaces it.
+    @State private var framing: Task<Void, Never>?
     /// Mac and iPad: a country Ask opened, stacked in the inspector. The sidebar's own country
     /// (`country`) stays as the reader left it.
     @State private var askCountry: CountryOverview?
@@ -57,21 +60,7 @@ struct MapScreen: View {
             .task { await model.keepFresh() }
             // Whether Ask is on decides whether its entry shows.
             .task { await ask?.model.refresh() }
-            .onChange(of: ask?.moves.last?.id) {
-                for move in ask?.takeMoves() ?? [] { handle(move.move) }
-            }
-            .onChange(of: ask?.isOpen) { _, open in
-                askStack = nil
-                askCountry = nil
-                frontBeforeAsk = open == true ? Set(fronts) : []
-                #if os(iOS)
-                if open == true, !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
-                #endif
-            }
-            .onChange(of: front) { _, new in
-                guard ask?.isOpen == true else { return }
-                askStack = new.flatMap { frontBeforeAsk.contains($0) ? nil : $0 }
-            }
+            .modifier(AskTracking(screen: self))
             // Flights refresh on their own minute while the layer is on (ADR 28).
             .task(id: model.showsFlights && scenePhase != .background) {
                 if model.showsFlights, scenePhase != .background { await model.keepFlightsFresh() }
@@ -757,14 +746,15 @@ struct MapScreen: View {
         return all
     }
 
-    /// Something Ask opened is showing over its panel.
+    /// Something opened since Ask opened is showing over its panel.
     private var askShowsStack: Bool {
-        ask?.isOpen == true && askStack != nil && askStack == front
+        guard ask?.isOpen == true, let front else { return false }
+        return !coveredByAsk.contains(front)
     }
 
     /// "‹ Ask": puts away what was stacked and goes back to the conversation as it was.
     private func askBack() {
-        switch askStack {
+        switch front {
         case .country?:
             if isSplit { askCountry = nil } else { closeCountry() }
         default:
@@ -780,6 +770,7 @@ struct MapScreen: View {
             ask.map.open(eventID: id)
             handle(.openEvent(id))
         }, close: ask.close, editingChanged: { editing in
+            askEditing = editing
             #if os(iOS)
             // Typing needs the room, as search does; sending brings the map back into view.
             if editing, !isSplit, detent != .large { withAnimation(ShieldMotion.spring) { detent = .large } }
@@ -794,7 +785,7 @@ struct MapScreen: View {
     /// iPhone: Ask's entry sits in the status capsule while Ask is offered.
     private var capsuleAsk: (() -> Void)? {
         #if os(iOS)
-        guard !isSplit, let ask, ask.isOffered else { return nil }
+        guard !isSplit, let ask, ask.isOffered || ask.isOpen else { return nil }
         return { ask.isOpen ? ask.close() : ask.open() }
         #else
         nil
@@ -810,13 +801,17 @@ struct MapScreen: View {
         case .fly(let box):
             frame(box, keepsScale: true)
         case .openEvent(let id):
-            // Already selected when Ask opened: nothing changes, so stack it here.
-            if model.selectedEventID == id, ask?.isOpen == true { askStack = front }
+            // Already selected when Ask opened: nothing changes, so uncover it here.
+            if model.selectedEventID == id { coveredByAsk.remove(.event(id)) }
             #if os(iOS)
             if !isSplit, detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
             #endif
         case .openCountry(let iso2):
             let known = search.countries.first { $0.iso2 == iso2 }
+            // Any selection would stay in front of the country.
+            model.selectedAircraftHex = nil
+            model.selectedBaseID = nil
+            model.selectedHistoricID = nil
             if isSplit {
                 // Stacked in the inspector beside the conversation (DESIGN.md §10.9).
                 model.selectedEventID = nil
@@ -833,18 +828,61 @@ struct MapScreen: View {
     /// An Ask move, seen: on iPhone the sheet comes down from large first.
     private func frame(_ box: GeoBox, keepsScale: Bool) {
         let target = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast, keepsScale: keepsScale)
+        let sheetComingDown = framing != nil
+        framing?.cancel()
+        framing = nil
         #if os(iOS)
-        if !isSplit, detent == .large {
-            // Down to medium first, so the move happens where it can be seen.
+        // Down to medium first, so the move happens where it can be seen; not while typing, when the
+        // keyboard needs the room. Moves arriving meanwhile replace this one.
+        if !isSplit, !askEditing, detent == .large || sheetComingDown {
             withAnimation(ShieldMotion.spring) { detent = .medium }
-            Task {
+            framing = Task {
                 try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
                 focus = target
+                framing = nil
             }
             return
         }
         #endif
         focus = target
+    }
+
+
+    /// Ask's observers, apart from `body` so the compiler can type-check both.
+    fileprivate func trackingAsk(_ content: some View) -> some View {
+        content
+    .onChange(of: ask?.moves.last?.id) {
+        for move in ask?.takeMoves() ?? [] { handle(move.move) }
+    }
+    .onChange(of: ask?.isOpen) { _, open in
+        askCountry = nil
+        framing?.cancel()
+        coveredByAsk = open == true ? Set(fronts) : []
+        guard open == true else { return }
+        search.end()
+        sidebarSearchFocused = false
+        #if os(iOS)
+        if !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
+        #endif
+    }
+    // Once put away, what Ask covered is gone: opened again, it stacks like anything new.
+    .onChange(of: fronts) { _, now in coveredByAsk.formIntersection(now) }
+    // Read out from here, so an answer ending while something is stacked is still heard.
+    .onChange(of: ask?.model.turns.last?.outcome) { _, outcome in
+        guard let ask, ask.isOpen, outcome != nil, let turn = ask.model.turns.last,
+              let words = AskTurnView.spoken(turn) else { return }
+        AccessibilityNotification.Announcement(words).post()
+    }
+    // Filters changed by hand while the toast is up: Undo would throw that change away.
+    .onChange(of: model.query) { _, query in
+        if let undo = ask?.undo, query != undo.applied { ask?.dismissUndo() }
+    }
+    // Back in the app: Ask may have been switched on or off meanwhile.
+    .onChange(of: scenePhase) { _, phase in
+        guard phase == .active, let ask, !ask.model.isRunning else { return }
+        Task { await ask.model.refresh() }
+    }
     }
 
     // MARK: Map
@@ -873,7 +911,7 @@ struct MapScreen: View {
                     // iPhone: the chips sit under the capsule, left of the controls (DESIGN.md
                     // §10 shells); the Mac puts them top-centre.
                     VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-                        StatusCapsule(model: model, ask: capsuleAsk)
+                        StatusCapsule(model: model, ask: capsuleAsk, askIsOpen: ask?.isOpen == true)
                         #if os(iOS)
                         filterChips
                         #endif
@@ -975,9 +1013,10 @@ struct MapScreen: View {
             .animation(ShieldMotion.standard, value: model.toast)
             .animation(ShieldMotion.standard, value: ask?.undo)
         }
-        // The undo toast leaves after 6 s, like the new-event one.
+        // The undo toast is read out and leaves after 6 s, like the new-event one.
         .task(id: ask?.undo?.id) {
             guard let id = ask?.undo?.id else { return }
+            AccessibilityNotification.Announcement("Ask changed the filters. Undo is available.").post()
             do { try await Task.sleep(for: .seconds(6)) } catch { return }
             if ask?.undo?.id == id { ask?.dismissUndo() }
         }
@@ -1011,6 +1050,7 @@ private struct StatusCapsule: View {
     let model: LiveMapModel
     /// iPhone: Ask's entry, at the capsule's end (DESIGN.md §10.9); nil hides it.
     var ask: (() -> Void)?
+    var askIsOpen = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -1042,7 +1082,7 @@ private struct StatusCapsule: View {
             .accessibilityElement(children: .combine)
             .accessibilityValue(model.isLive ? "Live" : "")
             // Its own element: the status above reads as one.
-            .modifier(AskEntry(ask: ask))
+            .modifier(AskEntry(ask: ask, isOpen: askIsOpen))
             // An overlay, so the line takes the capsule's width instead of widening it.
             .overlay(alignment: .bottom) { ProgressLine(isActive: model.phase == .loading) }
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
@@ -1084,6 +1124,7 @@ private struct StatusCapsule: View {
 /// `sparkles` (a draft glyph for the owner).
 private struct AskEntry: ViewModifier {
     var ask: (() -> Void)?
+    var isOpen: Bool
 
     func body(content: Content) -> some View {
         HStack(spacing: 0) {
@@ -1099,7 +1140,7 @@ private struct AskEntry: ViewModifier {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Ask")
+                .accessibilityLabel(isOpen ? "Close Ask" : "Ask")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -1412,4 +1453,10 @@ enum AskFront: Hashable {
     case base(String)
     case site(String)
     case country(ObjectIdentifier)
+}
+
+/// Applies `MapScreen.trackingAsk`, keeping that chain out of `body`.
+private struct AskTracking: ViewModifier {
+    let screen: MapScreen
+    func body(content: Content) -> some View { screen.trackingAsk(content) }
 }

@@ -17,11 +17,13 @@ final class AskController {
     struct Undo: Identifiable, Equatable {
         let id = UUID()
         let previous: EventQuery
+        /// The filters Ask left: any other change means Undo no longer applies.
+        let applied: EventQuery
     }
 
     let map: LiveMapModel
     /// Nil until `init` has finished: its `perform` needs `self`.
-    private(set) var model: AskModel!
+    @ObservationIgnored private(set) var model: AskModel!
     let citations: AskCitations
 
     private(set) var isOpen = false
@@ -71,7 +73,8 @@ final class AskController {
 
     func startOver() async {
         await model.startOver()
-        citations.reset()
+        // A question sent while the server cleared may already have cited events.
+        if model.turns.isEmpty { citations.reset() }
     }
 
     func choose(provider: String?) async {
@@ -81,6 +84,7 @@ final class AskController {
 
     /// The moves waiting, handed over once.
     func takeMoves() -> [Move] {
+        guard !moves.isEmpty else { return [] }
         defer { moves = [] }
         return moves
     }
@@ -122,7 +126,7 @@ final class AskController {
         switch map.perform(action) {
         case .filtersChanged(let previous)?:
             // A second change in the same answer undoes back to before the first.
-            undo = Undo(previous: undo?.previous ?? previous)
+            undo = Undo(previous: undo?.previous ?? previous, applied: map.query)
         case let move?:
             moves.append(Move(move: move))
         case nil:
