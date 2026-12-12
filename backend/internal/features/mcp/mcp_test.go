@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"shield/internal/agent/llm"
 	"shield/internal/agent/tools"
 	"shield/internal/config"
 	"shield/internal/domain"
@@ -72,7 +74,7 @@ func connect(t *testing.T, url string) *sdk.ClientSession {
 
 func TestServesTheDataToolsOnly(t *testing.T) {
 	var last domain.EventQuery
-	cs := connect(t, serve(t, New(registry(t, &last), "test")).URL)
+	cs := connect(t, serve(t, New(registry(t, &last), "test", 0)).URL)
 
 	if init := cs.InitializeResult(); init.Instructions != Instructions || init.ServerInfo.Name != "shield" {
 		t.Errorf("initialize = %+v", init)
@@ -108,7 +110,7 @@ func sameSet(a, b string) bool {
 
 func TestCallsRunAsAskRunsThem(t *testing.T) {
 	var last domain.EventQuery
-	cs := connect(t, serve(t, New(registry(t, &last), "test")).URL)
+	cs := connect(t, serve(t, New(registry(t, &last), "test", 0)).URL)
 
 	res, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "search_events", Arguments: map[string]any{"types": []string{"earthquake"}}})
 	if err != nil {
@@ -143,7 +145,7 @@ func TestCallsRunAsAskRunsThem(t *testing.T) {
 // Stateless: no session to keep, so any pod answers any call, and only
 // POST is served.
 func TestStatelessOnlyPOST(t *testing.T) {
-	ts := serve(t, New(registry(t, new(domain.EventQuery)), "test"))
+	ts := serve(t, New(registry(t, new(domain.EventQuery)), "test", 0))
 	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}`
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, ts.URL+"/v1/mcp", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -170,7 +172,7 @@ func TestStatelessOnlyPOST(t *testing.T) {
 }
 
 func TestWithoutToolsIsUnavailable(t *testing.T) {
-	ts := serve(t, New(nil, "test"))
+	ts := serve(t, New(nil, "test", 0))
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, ts.URL+"/v1/mcp", strings.NewReader(`{}`))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -179,5 +181,56 @@ func TestWithoutToolsIsUnavailable(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("status = %d", resp.StatusCode)
+	}
+}
+
+// blockingTools' one tool waits for its context to end, and reports how.
+type blockingTools struct{ ended chan error }
+
+func (blockingTools) DataSpecs() []llm.ToolSpec {
+	return []llm.ToolSpec{{Name: "search_events", Description: "Search.", Input: llm.Object(llm.Field("query", llm.Optional(llm.String("Text."))))}}
+}
+
+func (b blockingTools) Run(ctx context.Context, _ *tools.Turn, call llm.ToolCall) llm.ToolResult {
+	select {
+	case <-ctx.Done():
+		b.ended <- ctx.Err()
+	case <-time.After(5 * time.Second):
+		b.ended <- nil
+	}
+	return llm.ToolResult{CallID: call.ID, Content: `{"error":"canceled"}`, IsError: true}
+}
+
+// The SDK leaves a call running after its request ends on every protocol
+// before 2026-07-28 (checked on go-sdk v1.9.1), so the call has a deadline
+// of its own: a slow query cannot outlive the API's request timeout.
+func TestACallEndsAtTheRequestTimeout(t *testing.T) {
+	for _, version := range []string{"2025-06-18", "2025-11-25"} {
+		t.Run(version, func(t *testing.T) {
+			b := blockingTools{ended: make(chan error, 1)}
+			f := New(b, "test", 100*time.Millisecond)
+			body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_events","arguments":{}}}`
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/mcp", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			req.Header.Set("Mcp-Protocol-Version", version)
+			rec := httptest.NewRecorder()
+			start := time.Now()
+			f.handler.ServeHTTP(rec, req)
+			if took := time.Since(start); took > 2*time.Second {
+				t.Errorf("the call ran %s", took)
+			}
+			select {
+			case err := <-b.ended:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("the tool's context ended with %v, want its deadline", err)
+				}
+			default:
+				t.Fatal("the tool never ran")
+			}
+			if !strings.Contains(rec.Body.String(), `"isError":true`) {
+				t.Errorf("answer = %d %s", rec.Code, rec.Body.String())
+			}
+		})
 	}
 }

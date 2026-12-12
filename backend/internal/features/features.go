@@ -4,6 +4,7 @@ package features
 
 import (
 	"log/slog"
+	"time"
 
 	"shield/internal/features/agent"
 	"shield/internal/features/aircraft"
@@ -40,7 +41,10 @@ type Deps struct {
 	// answers 503.
 	Tools   mcp.Tools
 	Version string // the build, as MCP clients see it
-	Logger  *slog.Logger
+	// RequestTimeout bounds each MCP tool call: the SDK does not end a call
+	// when its request ends, for most protocol versions.
+	RequestTimeout time.Duration
+	Logger         *slog.Logger
 }
 
 // All returns every feature.
@@ -57,6 +61,6 @@ func All(d Deps) []server.Feature {
 		bases.New(d.Bases),
 		historic.New(d.Historic),
 		agent.New(d.Agent, d.AgentLimits, d.Logger),
-		mcp.New(d.Tools, d.Version),
+		mcp.New(d.Tools, d.Version, d.RequestTimeout),
 	}
 }

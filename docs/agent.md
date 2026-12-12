@@ -200,7 +200,8 @@ the rest of the API, and it is on whenever the API is: no model runs, so it need
   volcanic ash). The model behind the client reads them.
 - **Stateless:** every POST stands alone, and the answer is JSON (no session id, no SSE), so any pod answers any call.
   `GET` and `DELETE` answer 405.
-- **Limits:** the API's own per-IP rate limit and request timeout, and the 64 KB body limit.
+- **Limits:** the API's own per-IP rate limit and the 64 KB body limit. Each tool call has its own deadline, the API's
+  request timeout (`REQUEST_TIMEOUT`, 10 s): the MCP SDK ends a call with its request only on the 2026-07-28 protocol.
 - **Not in `openapi.yaml`:** it is JSON-RPC, not REST, so the generated app clients do not include it.
 
 Connect a client (replace the host; locally it is `http://localhost:8080`):

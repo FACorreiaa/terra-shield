@@ -8,6 +8,7 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -48,8 +49,9 @@ type Feature struct {
 	handler http.Handler // nil when there is no database (routes command)
 }
 
-// New builds the feature; nil tools answer 503.
-func New(t Tools, version string) *Feature {
+// New builds the feature; nil tools answer 503. callTimeout bounds each
+// tool call (the API's request timeout; 0 for none).
+func New(t Tools, version string, callTimeout time.Duration) *Feature {
 	if t == nil {
 		return &Feature{}
 	}
@@ -63,20 +65,27 @@ func New(t Tools, version string) *Feature {
 			Description: spec.Description,
 			InputSchema: spec.Input.Plain(),
 			Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)},
-		}, call(t, spec.Name))
+		}, call(t, spec.Name, callTimeout))
 	}
 	// Stateless with JSON answers: every POST stands alone, so any pod can
 	// take it and nothing is held between calls. GET and DELETE, which
-	// only sessions use, answer 405.
+	// only sessions use, answer 405. The SDK ties a call to its request
+	// only on the 2026-07-28 protocol, and only when asked; older clients'
+	// calls are bounded by callTimeout alone.
 	h := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv },
-		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, PropagateRequestCancellation: true})
 	return &Feature{handler: h}
 }
 
 // call runs one tool as Ask would, in a turn of its own: there is no
 // conversation to cite into and no client to act on.
-func call(t Tools, name string) sdk.ToolHandler {
+func call(t Tools, name string, timeout time.Duration) sdk.ToolHandler {
 	return func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		if timeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, timeout)
+			defer cancel()
+		}
 		res := t.Run(ctx, tools.NewTurn(nil, nil), llm.ToolCall{ID: "mcp", Name: name, Input: req.Params.Arguments})
 		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: res.Content}}, IsError: res.IsError}, nil
 	}

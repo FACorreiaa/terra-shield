@@ -58,7 +58,7 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 		features.All(features.Deps{
 			Countries: c.repos.Countries, Changes: c.repos.Changes, Events: c.repos.Events, Fires: c.repos.Fires, Sources: c.repos.Sources,
 			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
-			Agent: ask, AgentLimits: askLimits, Tools: reg, Version: cfg.Version(), Logger: logger,
+			Agent: ask, AgentLimits: askLimits, Tools: reg, Version: cfg.Version(), RequestTimeout: cfg.RequestTimeout, Logger: logger,
 		}),
 	)
 	if err != nil {
