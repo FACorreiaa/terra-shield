@@ -2,29 +2,22 @@ import type { ReactElement } from "react";
 import { useCallback, useEffect, useRef } from "react";
 
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
-import { clearHighlight } from "@/features/map/highlight.ts";
 
 import type { AgentInfo } from "./askApi.ts";
 import { AskComposer } from "./AskComposer.tsx";
 import { AskIntro } from "./AskIntro.tsx";
 import { useAsk } from "./askState.ts";
 import { AskTurnView } from "./AskTurnView.tsx";
-import { useAskActions } from "./useAskActions.ts";
-import { useAskContext } from "./useAskContext.ts";
+import { useAskQuestion } from "./useAskQuestion.ts";
 
-/** The questions and answers so far, or the intro, over the question field. */
-function AskConversation({ info, now }: { info: AgentInfo; now: Date }): ReactElement {
-  const { turns, running, provider, send, stop } = useAsk();
-  const { selectedId, select } = useLiveMap();
-  const context = useAskContext();
-  const apply = useAskActions();
-  const onAsk = useCallback(
-    (question: string) => {
-      clearHighlight();
-      send(question, { context: context(), apply });
-    },
-    [send, context, apply],
-  );
+/**
+ * The questions and answers so far, or the intro, over the question field. `paused` while Ask rests or
+ * can't be reached: earlier turns stay, and nothing new is asked.
+ */
+function AskConversation({ info, paused }: { info: AgentInfo; paused: boolean }): ReactElement {
+  const { turns, running, provider, stop } = useAsk();
+  const { selectedId, select, now } = useLiveMap();
+  const onAsk = useAskQuestion(paused);
   const labelOf = useCallback(
     (id: string) => info.providers.find((each) => each.id === id)?.label ?? id,
     [info.providers],
@@ -67,7 +60,7 @@ function AskConversation({ info, now }: { info: AgentInfo; now: Date }): ReactEl
       )}
       {/* The answer is read once it is whole, never word by word as it streams. */}
       <output className="sr-only">{last?.status === "done" ? last.answer : ""}</output>
-      <AskComposer running={running} limit={info.limits.messageChars} onSend={onAsk} onStop={stop} />
+      <AskComposer running={running} disabled={paused} limit={info.limits.messageChars} onSend={onAsk} onStop={stop} />
     </>
   );
 }

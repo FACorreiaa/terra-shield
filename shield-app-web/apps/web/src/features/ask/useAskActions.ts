@@ -94,7 +94,8 @@ function useAskActions(): (action: AskAction) => AskEffect | undefined {
         if (typeof iso2 !== "string" || iso2.length !== ISO2_LENGTH) {
           return undefined;
         }
-        void navigate({ to: "/countries/$iso2", params: { iso2: iso2.toUpperCase() }, search: {} });
+        // Stacked over the conversation, which keeps answering underneath (DESIGN.md §10.9).
+        void navigate({ to: "/ask", search: (previous) => ({ ...previous, country: iso2.toUpperCase() }) });
         return MOVED;
       },
       "filters.set": applyFilters,

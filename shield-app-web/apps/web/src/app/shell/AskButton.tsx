@@ -8,8 +8,8 @@ const NO_EVENT = {};
 
 /** Opens Ask from the phone sheet's header, only while the server has a model on (ADR 40). */
 function AskButton(): ReactElement | undefined {
-  const { info } = useAsk();
-  if (info === undefined) {
+  const { shown } = useAsk();
+  if (!shown) {
     return undefined;
   }
   return (

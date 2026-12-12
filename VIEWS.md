@@ -791,40 +791,53 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        advisory". Its times end with "Next advisory due". The severity note: "Advice for aviation
        about ash in the air. Advisories carry no severity; every one is shown as moderate." The kind
        stays the record's own, "Official warning". A volcano's "Also reported by" opens it too.
-   - **W12: Ask** (ADR 40, `docs/agent.md`; built 2026-12-12, shown once the server has a model on). A section,
-     `/ask` (key `6`), listed in the sidebar and as a button in the phone sheet's header only while
-     `GET /v1/agent` answers; with no model on, nothing of it shows, and `/ask` says "Ask isn’t
-     available right now." On a desktop it sits in the sidebar beside the live map; on a phone it
-     takes the sheet at full height with its own "Ask" header and Close. The conversation is kept
-     in memory only (a reload starts afresh) and survives moving between sections. Drafted before
-     Apple's design (DESIGN §10.9, #128) landed and not yet reconciled with it; drafts for the
-     owner's verdict:
-     - **Intro:** "Ask about the hazards on the map. Answers come from Shield’s sources and list the
-       events they are about.", three questions to start with ("What is happening in this view?",
-       "What changed in the last 24 hours?", "Are there severe storms right now?"), and "Your
-       question and the map’s state (the view, filters, layers and what is open) go to Shield’s
-       server and on to {model}. Nothing that identifies you is sent." with a Privacy link.
-     - **A turn:** the question on the right; the answer streams in below it, with the lookup
-       running ("Looking up events…", "Looking up satellite heat detections…", "Thinking…"). A
-       `reset` withdraws the text so far, with or without a failover's notice; "Answered by
-       {model}" after a failover. Once done: "Events in this answer" as rows that open them (at most
-       8, then "N more not listed."), and the disclaimer under every answer. An answer that only
-       moved the map reads "Map moved."; one with nothing reads "No answer this time. Try asking
-       another way." The answer is read to screen readers once whole, never word by word.
-     - **Field:** "Ask about what’s on the map"; Enter asks, Shift+Enter breaks the line; "Ask"
-       turns into "Stop" while answering, and a stopped turn reads "Stopped."; "N characters left"
-       near the 2,000 limit. "New conversation" forgets it here and on the server.
-     - **Why there is no answer:** "Ask couldn’t reach a model just now. Try again in a moment."
-       (`unavailable`), "That question needed too many lookups. Try asking something narrower."
-       (`steps`), "That took too long to answer. Try again, or ask something narrower." (`timeout`),
-       "Ask is resting until 00:00 UTC: today’s budget is spent.", "Another question from this
-       network is still being answered. Try again when it ends.", "This network has asked as many
-       questions as it can for now. Try again in 12 minutes." (from `Retry-After`), else "Something
-       went wrong answering this. Try again.", each with "Ask again".
+   - **W12: Ask** (ADR 40, `docs/agent.md`; built 2026-12-12, shown once the server has a model on;
+     reconciled with Apple's design, DESIGN §10.9, on 2026-12-12 at the owner's call). A section,
+     `/ask` (key `6`), listed in the sidebar and as a button in the phone sheet's header. The words
+     are the Apple app's, word for word (`AskPanel.swift`, `Ask.swift`). The conversation is kept in
+     memory only (a reload starts afresh) and survives moving between sections.
+     - **Whether it shows** (`GET /v1/agent`): with a model on, as above. Off (`agent_off`): nothing
+       of it shows, and `/ask` says "Ask is off right now." Resting (`agent_resting`): still listed;
+       the panel says "Ask is resting until midnight UTC." over the conversation, which stays, and
+       the field is off. Out of reach: "Ask can’t be reached right now." with Retry, the same way.
+     - **Where:** on a phone it opens in the map's sheet at half height, so the map and every move
+       Ask makes stay in view; typing takes it to full height, clear of the keyboard, and asking
+       brings it back to half. Header: "Ask", "New conversation" once there is one, and ✕ "Close
+       Ask" back to the map, on a desktop too. Closing, or going to another section, stops an answer
+       still being written ("Stopped"); the conversation is there on the way back.
+     - **What an answer opens** stacks in the same panel with "‹ Ask" ("Back to Ask") above it: an
+       event (a citation or `event.open`) in the phone's sheet and the desktop inspector as before,
+       a country (`country.open`) at `/ask?country=CL`, framed on the map as Countries would.
+     - **Intro:** "Ask about what’s happening, and the map follows.", three questions to start with
+       ("What’s erupting right now?", "Any strong earthquakes today?", "Zoom to the biggest
+       storm"), and "Your question and the map’s state (the view, filters, layers and what is open)
+       go to Shield’s server and on to {model}. Nothing that identifies you is sent." with a Privacy
+       link.
+     - **A turn:** the question on the right; the answer streams in below it with the lookup
+       running ("Looking up events…", "Reading the event…", "Looking at the country…", "Looking up
+       heat detections…", …, "Looking it up…" for any other, "Writing…" between lookups). A `reset`
+       withdraws the text so far, with or without a failover's notice; "Answered by {model}" after a
+       failover. Once done: "Events in this answer" as rows that open them (at most 8, then "N more
+       not listed."), and the disclaimer under every answer. An answer with no text reads "Map
+       moved", "Map updated" or "No answer this time. Try asking another way." The answer is read
+       to screen readers once whole, never word by word.
+     - **Field:** "Ask about what’s on the map"; Enter sends, Shift+Enter breaks the line; "Send"
+       turns into "Stop" while answering; "N characters left" near the 2,000 limit.
+     - **Endings:** a stream `error` shows the server's own message; a stream that ends without
+       `done` reads "The answer was cut off. Ask again." (the last words are the button). Refused
+       before the stream: "Another answer is still being written. Wait for it, or stop it.", "You’ve
+       asked a lot recently. Try again in 12 minutes." (from `Retry-After`; "later" without one),
+       "That assistant isn’t available now. Start a new conversation.", "You’re offline.", "Ask
+       can’t be reached right now.", else "Ask couldn’t take that question. Try again.", each with
+       "Ask again".
+     - **Web deviations from DESIGN §10.9:** on a desktop Ask stays in the sidebar, with event
+       detail in the right inspector (owner 2026-12-12); the privacy line sits in the intro; "Map
+       updated" (no Apple string) for an answer that only changed a layer, the filters or the ring;
+       no menu to choose the model.
      - **Actions:** `map.fit` and `map.flyTo` (the phone's sheet comes down to half height
        first), `event.open`, `country.open`, and from part 2 `filters.set`, `layer.set` and
-       `events.highlight`. An answer with no text that only moved the map reads "Map moved."; one
-       that only changed a layer, the filters or the ring reads "Map updated."
+       `events.highlight`. An answer with no text that only moved the map reads "Map moved"; one
+       that only changed a layer, the filters or the ring reads "Map updated".
        - `filters.set` applies and saves the filters as the sheet would, and the answer says
          "Filters changed · Undo". Undo puts back the filters from before the answer; once anything
          else changes them, the line reads "Filters changed" alone, and after Undo "Filters changed

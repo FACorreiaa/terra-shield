@@ -1,73 +1,86 @@
 import type { AskTurn } from "./askTurn.ts";
 
 /**
- * Ask's words (ADR 40, docs/agent.md): what a lookup is doing, and why a turn ended without an answer.
- * New copy, recorded in VIEWS.md for the owner's verdict.
+ * Ask's words (ADR 40, docs/agent.md), word for word as the Apple app says them (AskPanel.swift,
+ * Ask.swift): what a lookup is doing, and why a turn ended without an answer.
  */
 
 const TOOL_WORDS: Readonly<Record<string, string>> = {
   search_events: "Looking up events…",
-  get_event: "Reading an event…",
+  get_event: "Reading the event…",
+  country_summary: "Looking at the country…",
   list_countries: "Looking up countries…",
-  country_summary: "Looking up a country…",
   what_changed: "Checking what changed…",
-  heat_detections: "Looking up satellite heat detections…",
+  heat_detections: "Looking up heat detections…",
   aircraft_in_view: "Looking up flights…",
-  military_bases: "Looking up places…",
-  historic_sites: "Looking up places…",
+  military_bases: "Looking up military bases…",
+  historic_sites: "Looking up historic sites…",
   data_sources: "Checking the sources…",
 };
 
-/** The line under a running answer while a lookup runs; any tool the server adds later reads generically. */
+/** The line under a running answer: the lookup running, or the writing between lookups. */
 function toolWords(name: string | undefined): string {
   if (name === undefined) {
-    return "Thinking…";
+    return "Writing…";
   }
-  return TOOL_WORDS[name] ?? "Looking things up…";
+  return TOOL_WORDS[name] ?? "Looking it up…";
 }
 
 const ERROR_WORDS: Readonly<Record<string, string>> = {
-  // From the stream.
-  unavailable: "Ask couldn’t reach a model just now. Try again in a moment.",
-  steps: "That question needed too many lookups. Try asking something narrower.",
-  timeout: "That took too long to answer. Try again, or ask something narrower.",
-  // Before it.
-  agent_resting: "Ask is resting until 00:00 UTC: today’s budget is spent.",
-  turn_running: "Another question from this network is still being answered. Try again when it ends.",
-  conversation_busy: "This conversation is still answering. Try again when it ends.",
-  provider_off: "That model is no longer on. Start a new conversation.",
+  // The stream ended without `done` or `error`.
+  cut_off: "The answer was cut off. Ask again.",
+  // Refused before the stream (docs/agent.md "Errors before the stream").
+  agent_off: "Ask is off right now.",
+  agent_resting: "Ask is resting until midnight UTC.",
+  turn_running: "Another answer is still being written. Wait for it, or stop it.",
+  conversation_busy: "Another answer is still being written. Wait for it, or stop it.",
+  provider_off: "That assistant isn’t available now. Start a new conversation.",
+  // The request never reached the server.
   offline: "You’re offline.",
-  unreachable: "Shield’s server isn’t responding.",
+  unreachable: "Ask can’t be reached right now.",
 };
 
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
+const TWO_MINUTES = 2;
+/** A Retry-After past a week is read as a week. */
+const LONGEST_WAIT = 604_800;
 
-/** "in 12 minutes", "in 2 hours", from a `Retry-After` in seconds. */
+/** "in 12 minutes", "in 2 hours", from a `Retry-After` in seconds (Ask.swift `later`). */
 function retryWords(seconds: number): string {
-  const minutes = Math.max(1, Math.ceil(seconds / SECONDS_PER_MINUTE));
-  if (minutes < MINUTES_PER_HOUR) {
-    return minutes === 1 ? "in a minute" : `in ${minutes} minutes`;
+  const minutes = Math.ceil(Math.min(seconds, LONGEST_WAIT) / SECONDS_PER_MINUTE);
+  if (minutes < TWO_MINUTES) {
+    return "in a minute";
   }
-  const hours = Math.round(minutes / MINUTES_PER_HOUR);
+  if (minutes < MINUTES_PER_HOUR) {
+    return `in ${minutes} minutes`;
+  }
+  const hours = Math.ceil(minutes / MINUTES_PER_HOUR);
   return hours === 1 ? "in an hour" : `in ${hours} hours`;
 }
 
-/** Why the turn has no answer, for people. `retryAfter` is the seconds a turn limit gave. */
-function errorWords(code: string, retryAfter?: number): string {
-  if (code === "turn_limit") {
-    const when = retryAfter === undefined ? "later" : retryWords(retryAfter);
-    return `This network has asked as many questions as it can for now. Try again ${when}.`;
+/**
+ * Why the turn has no answer, for people. A stream `error` says it in the server's own words
+ * (`message`); a refusal or a failed request in the app's. `retryAfter` is the seconds a turn limit gave.
+ */
+function errorWords(turn: Pick<AskTurn, "error" | "message" | "retryAfter">): string {
+  const { error = "", message, retryAfter } = turn;
+  if (message !== undefined && message.trim() !== "") {
+    return message;
   }
-  return ERROR_WORDS[code] ?? "Something went wrong answering this. Try again.";
+  if (error === "turn_limit") {
+    const when = retryAfter === undefined ? "later" : retryWords(retryAfter);
+    return `You’ve asked a lot recently. Try again ${when}.`;
+  }
+  return ERROR_WORDS[error] ?? "Ask couldn’t take that question. Try again.";
 }
 
 /** An answer that is only an action ("Zoom to Lisbon", "Show heat") is done, not empty. */
 function emptyAnswerWords(turn: Pick<AskTurn, "moved" | "changed" | "filters">): string {
   if (turn.moved) {
-    return "Map moved.";
+    return "Map moved";
   }
-  return turn.changed || turn.filters !== undefined ? "Map updated." : "No answer this time. Try asking another way.";
+  return turn.changed || turn.filters !== undefined ? "Map updated" : "No answer this time. Try asking another way.";
 }
 
 export { emptyAnswerWords, errorWords, toolWords };

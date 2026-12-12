@@ -2,11 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useCallback } from "react";
 
-const EXAMPLES = [
-  "What is happening in this view?",
-  "What changed in the last 24 hours?",
-  "Are there severe storms right now?",
-] as const;
+/** The Apple app's (AskPanel.swift), still drafts for the owner. */
+const EXAMPLES = ["What’s erupting right now?", "Any strong earthquakes today?", "Zoom to the biggest storm"] as const;
 
 function Example({ question, onAsk }: { question: string; onAsk: (question: string) => void }): ReactElement {
   const ask = useCallback(() => {
@@ -36,9 +33,7 @@ interface AskIntroProps {
 function AskIntro({ onAsk, provider, disclaimer }: AskIntroProps): ReactElement {
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <p className="text-body text-ink">
-        Ask about the hazards on the map. Answers come from Shield’s sources and list the events they are about.
-      </p>
+      <p className="text-body text-ink">Ask about what’s happening, and the map follows.</p>
       <ul aria-label="Questions to start with" className="flex flex-col gap-2">
         {EXAMPLES.map((question) => (
           <Example key={question} question={question} onAsk={onAsk} />

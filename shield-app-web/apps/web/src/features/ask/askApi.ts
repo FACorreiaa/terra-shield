@@ -1,6 +1,4 @@
 import type { components } from "@shield/api-client";
-import type { UseQueryResult } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
 
 import type { StreamEvent } from "@/domain/askTurn.ts";
 import { parseEvent } from "@/domain/askTurn.ts";
@@ -9,26 +7,6 @@ import { api } from "@/lib/api/client.ts";
 
 type AgentInfo = components["schemas"]["AgentInfo"];
 type AgentMessage = components["schemas"]["AgentMessage"];
-
-/** Asked again this often: a budget spent today comes back at 00:00 UTC, a key set later turns Ask on. */
-const INFO_MS = 600_000;
-
-/**
- * `GET /v1/agent`: the providers that are on, the limits and the disclaimer. Undefined while Ask is
- * off (503 `agent_off`), resting, or unreachable: the app then shows no Ask at all.
- */
-function useAgentInfo(): UseQueryResult<AgentInfo | undefined> {
-  return useQuery({
-    queryKey: ["agent"],
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET("/v1/agent", { signal });
-      return data;
-    },
-    staleTime: INFO_MS,
-    refetchInterval: INFO_MS,
-    retry: false,
-  });
-}
 
 /** How a turn's request ended: the stream ran to its end, or the server or network refused it. */
 type TurnEnd = { ok: true } | { ok: false; code: string; retryAfter: number | undefined };
@@ -110,4 +88,4 @@ async function clearConversation(id: string): Promise<void> {
 }
 
 export type { AgentInfo, AgentMessage, TurnEnd };
-export { askTurn, clearConversation, useAgentInfo };
+export { askTurn, clearConversation };

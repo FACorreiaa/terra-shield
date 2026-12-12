@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
-import { use } from "react";
+import { use, useCallback } from "react";
 
 import { DisclaimerBanner } from "@/components/DisclaimerBanner.tsx";
+import { BackToAsk } from "@/features/ask/BackToAsk.tsx";
 
 import { useLiveMap } from "./liveMapContext.ts";
 import { useMapSearch } from "./mapSearchContext.ts";
@@ -30,14 +31,23 @@ function SectionBody({ children }: { children: ReactNode }): ReactElement {
  * scroll away; the event's detail carries its own.
  */
 function SheetBody({ children }: { children: ReactNode }): ReactElement {
-  const { inspecting } = useLiveMap();
+  const { inspecting, select } = useLiveMap();
   const { active } = useMapSearch();
   const detail = !active && inspecting;
   // Sources carries the disclaimer at its top, as in the apps; once is enough.
-  const { sources } = usePage();
+  const { sources, ask } = usePage();
+  const back = useCallback(() => {
+    select(undefined);
+  }, [select]);
   return (
     <>
       {active ? <SearchPanel /> : undefined}
+      {/* An event opened from Ask stacks over the conversation, with the way back above it. */}
+      {detail && ask ? (
+        <div className="flex px-2 pt-2">
+          <BackToAsk onBack={back} />
+        </div>
+      ) : undefined}
       {detail ? <SelectedDetail /> : undefined}
       <div hidden={active || detail}>
         <SectionBody>{children}</SectionBody>

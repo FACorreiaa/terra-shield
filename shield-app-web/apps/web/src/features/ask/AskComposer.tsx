@@ -1,8 +1,12 @@
 import type { ChangeEvent, KeyboardEvent, ReactElement, SyntheticEvent } from "react";
-import { useCallback, useId, useState } from "react";
+import { use, useCallback, useId, useState } from "react";
+
+import { SheetDetentSetter } from "@/app/shell/sheetDetents.ts";
 
 interface AskComposerProps {
   running: boolean;
+  /** Ask is resting or out of reach: nothing can be asked. */
+  disabled: boolean;
   /** Characters a message may have (`limits.messageChars`). */
   limit: number;
   onSend: (question: string) => void;
@@ -12,22 +16,31 @@ interface AskComposerProps {
 /** Shown once a message is this close to its limit. */
 const COUNT_FROM = 200;
 
-/** The question field, pinned under the conversation: Enter sends, Shift+Enter breaks the line, Stop ends a turn. */
-function AskComposer({ running, limit, onSend, onStop }: AskComposerProps): ReactElement {
+/**
+ * The question field, pinned under the conversation (DESIGN.md §10.9 "Composer"): Enter sends,
+ * Shift+Enter breaks the line, Send turns into Stop while answering. On a phone, typing takes the
+ * sheet to full height, clear of the keyboard; sending brings it back to half, so the map shows.
+ */
+function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerProps): ReactElement {
   const [text, setText] = useState("");
   const fieldId = useId();
+  const setDetent = use(SheetDetentSetter);
   const question = text.trim();
   const submit = useCallback(
     (event?: SyntheticEvent) => {
       event?.preventDefault();
-      if (running || question === "") {
+      if (running || disabled || question === "") {
         return;
       }
       onSend(question);
       setText("");
+      setDetent?.("medium");
     },
-    [running, question, onSend],
+    [running, disabled, question, onSend, setDetent],
   );
+  const onFocus = useCallback(() => {
+    setDetent?.("large");
+  }, [setDetent]);
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -53,10 +66,12 @@ function AskComposer({ running, limit, onSend, onStop }: AskComposerProps): Reac
           id={fieldId}
           value={text}
           maxLength={limit}
+          disabled={disabled}
           rows={2}
           placeholder="Ask about what’s on the map"
           onChange={onChange}
           onKeyDown={onKeyDown}
+          onFocus={onFocus}
           className="min-h-11 flex-1 resize-none rounded-md border border-hairline bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-accent"
         />
         {running ? (
@@ -70,10 +85,10 @@ function AskComposer({ running, limit, onSend, onStop }: AskComposerProps): Reac
         ) : (
           <button
             type="submit"
-            disabled={question === ""}
+            disabled={disabled || question === ""}
             className="h-11 shrink-0 rounded-md bg-accent px-4 text-body font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
           >
-            Ask
+            Send
           </button>
         )}
       </div>

@@ -24,6 +24,8 @@ interface AskTurn {
   citations: readonly string[];
   /** Why the turn ended without an answer, as a code (`unavailable`, `turn_limit`, …). */
   error: string | undefined;
+  /** The server's own words for a stream `error`, shown as they are. */
+  message: string | undefined;
   /** Seconds until a spent turn limit comes back, when the server said. */
   retryAfter: number | undefined;
   /** A client action moved the map, so an answer with no text still did something. */
@@ -89,6 +91,7 @@ function startTurn(id: number, question: string): AskTurn {
     failover: undefined,
     citations: [],
     error: undefined,
+    message: undefined,
     retryAfter: undefined,
     moved: false,
     changed: false,
@@ -118,7 +121,7 @@ const HANDLERS: Handlers = {
   // Withdraws the text sent so far this turn, whether a failover or a second ask caused it.
   reset: (turn) => ({ ...turn, answer: "" }),
   done: (turn, { citations }) => ({ ...turn, status: "done", tool: undefined, citations }),
-  error: (turn, { code }) => ({ ...turn, status: "error", tool: undefined, error: code }),
+  error: (turn, { code, message }) => ({ ...turn, status: "error", tool: undefined, error: code, message }),
 };
 
 /** The turn after one event. A turn that has ended takes nothing more. */

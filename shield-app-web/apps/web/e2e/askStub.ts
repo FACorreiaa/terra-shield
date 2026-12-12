@@ -79,5 +79,20 @@ async function serve(page: Page, answer: Answer = (route) => sse(route, ANSWER))
 
 const field = (page: Page): Locator => page.getByLabel("Ask a question");
 
+/** One turn that applies `actions`, says `words`, and ends. */
+function answering(actions: readonly Record<string, unknown>[], words = ""): string {
+  return stream([
+    ["conversation", { id: "c-actions", provider: "anthropic", model: "claude-haiku-5-5" }],
+    ...actions.map((action): [string, unknown] => ["action", action]),
+    ...(words === "" ? [] : [["text", { delta: words }] as [string, unknown]]),
+    ["done", { citations: [], provider: "anthropic" }],
+  ]);
+}
+
+async function ask(page: Page, question: string): Promise<void> {
+  await field(page).fill(question);
+  await field(page).press("Enter");
+}
+
 export type { Served };
-export { ANSWER, CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, serve, sse, stream };
+export { ANSWER, answering, ask, CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, serve, sse, stream };

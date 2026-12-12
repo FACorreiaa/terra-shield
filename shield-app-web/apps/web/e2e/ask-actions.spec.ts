@@ -1,22 +1,7 @@
 import type { Page, Request } from "@playwright/test";
 
-import { field, QUAKE, serve, sse, stream } from "./askStub.ts";
+import { answering, ask, field, QUAKE, serve, sse } from "./askStub.ts";
 import { expect, test } from "./fixtures.ts";
-
-/** One turn that applies `actions`, says `words`, and ends. */
-function answering(actions: readonly Record<string, unknown>[], words = ""): string {
-  return stream([
-    ["conversation", { id: "c-actions", provider: "anthropic", model: "claude-haiku-5-5" }],
-    ...actions.map((action): [string, unknown] => ["action", action]),
-    ...(words === "" ? [] : [["text", { delta: words }] as [string, unknown]]),
-    ["done", { citations: [], provider: "anthropic" }],
-  ]);
-}
-
-async function ask(page: Page, question: string): Promise<void> {
-  await field(page).fill(question);
-  await field(page).press("Enter");
-}
 
 function eventsWith(page: Page, matches: (url: URL) => boolean): Promise<Request> {
   return page.waitForRequest((request) => {
@@ -59,7 +44,7 @@ test.describe("ask actions, desktop", () => {
     const heat = page.getByRole("button", { name: "Satellite heat detections" });
     await expect(heat).toHaveAttribute("aria-pressed", "false");
     await ask(page, "Show satellite heat");
-    await expect(page.getByText("Map updated.")).toBeVisible();
+    await expect(page.getByText("Map updated", { exact: true })).toBeVisible();
     await expect(heat).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -89,6 +74,7 @@ test.describe("ask actions, phone", () => {
     );
     await page.goto("/ask");
     const handle = page.getByRole("button", { name: /^Resize sheet/u });
+    await field(page).tap();
     await expect(handle).toHaveAccessibleName(/full height/u);
     await ask(page, "Anything near Chile?");
     await expect(handle).toHaveAccessibleName(/half height/u);

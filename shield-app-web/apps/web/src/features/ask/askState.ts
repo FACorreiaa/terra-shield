@@ -2,6 +2,7 @@ import { createContext, use } from "react";
 
 import type { AskAction, AskEffect, AskTurn } from "@/domain/askTurn.ts";
 
+import type { AgentStatus } from "./agentStatus.ts";
 import type { AgentInfo } from "./askApi.ts";
 
 /** What one message carries from the panel: the app's state, and how to apply the answer's actions. */
@@ -13,8 +14,14 @@ interface SendOptions {
 
 /** Ask (ADR 40): whether it is on, the conversation so far, and the ways to change it. In memory only. */
 interface Ask {
-  /** The providers, limits and disclaimer; undefined while Ask is off, and then the app shows none of it. */
+  /** Whether Ask can answer; undefined until the server has said. */
+  status: AgentStatus["kind"] | undefined;
+  /** The providers, limits and disclaimer, as last seen while Ask was on. */
   info: AgentInfo | undefined;
+  /** Ask is offered: on, resting, or not reachable just now; never while it is off. */
+  shown: boolean;
+  /** Asks the server again at once ("Ask can’t be reached right now." · Retry). */
+  retry: () => void;
   turns: readonly AskTurn[];
   /** A turn is streaming. */
   running: boolean;
