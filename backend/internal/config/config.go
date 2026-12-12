@@ -45,6 +45,13 @@ type Base struct {
 	// AircraftFeedURL overrides the live flights feed (adsb.lol), so local
 	// client work can run against a replay instead of the daily quota.
 	AircraftFeedURL string `env:"AIRCRAFT_FEED_URL"`
+	// AircraftFeedKey is an adsb.lol API key, sent as x-api-key. Without
+	// one the feed allows 500 requests a day per IP; a free adhoc key
+	// 1,000, a feeder key 7,200. Set AircraftFeedPerDay to match.
+	AircraftFeedKey string `env:"AIRCRAFT_FEED_KEY"`
+	// AircraftFeedPerDay is the local pace, in requests a day; 0 keeps the
+	// default (450), which fits the keyless quota with a margin.
+	AircraftFeedPerDay int `env:"AIRCRAFT_FEED_PER_DAY"`
 	// WikidataEndpoint overrides the Wikidata Query Service for the bases
 	// and historic layers, so local work can load from a mirror while the
 	// service is rate-limiting. Ignored in production.

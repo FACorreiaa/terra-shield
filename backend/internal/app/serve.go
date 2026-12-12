@@ -31,8 +31,15 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	// Live flights: the API calls the feed itself, on demand, through a
 	// cache (the worker never polls it). Its own client, so the 1 s gap
 	// the hazard feeds share does not slow a viewport's cells.
-	flightsHTTP := fetch.New(fetch.Options{UserAgent: c.userAgent(), Timeout: 8 * time.Second, MaxBody: 8 << 20, HostGap: 200 * time.Millisecond})
-	flightOpts := aircraft.Options{Logger: logger, Health: c.repos.Sources, SourceID: adsblol.ID}
+	flightsHTTP := fetch.New(fetch.Options{
+		UserAgent: c.userAgent(), Timeout: 8 * time.Second, MaxBody: 8 << 20, HostGap: 200 * time.Millisecond,
+		Header: adsblol.KeyHeader(cfg.AircraftFeedKey),
+	})
+	if cfg.AircraftFeedPerDay < 0 {
+		return fmt.Errorf("AIRCRAFT_FEED_PER_DAY must be 0 or more")
+	}
+	flightOpts := aircraft.Options{Logger: logger, Health: c.repos.Sources, SourceID: adsblol.ID, PerDay: cfg.AircraftFeedPerDay}
+	logger.Info("flights feed", "key set", cfg.AircraftFeedKey != "", "per day", cfg.AircraftFeedPerDay)
 	flights := aircraft.New(adsblol.New(flightsHTTP, cfg.AircraftFeedURL), flightOpts)
 	if err := c.repos.Sources.Register(ctx, adsblol.Info(flights.TTL())); err != nil {
 		return fmt.Errorf("register flights source: %w", err)
@@ -64,8 +71,20 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	logger.Info("listening", append([]any{"port", cfg.Port, "env", cfg.Environment}, cpuAttrs()...)...)
-	return listen(ctx, logger, newHTTPServer(cfg.Port, srv.Handler))
+	// /metrics is on its own port, as in the worker: the public port sits
+	// behind the ingress, and only the cluster's scraper may read metrics.
+	opsCtx, stopOps := context.WithCancel(ctx)
+	defer stopOps()
+	opsErr := make(chan error, 1)
+	go func() { opsErr <- listen(opsCtx, logger, newHTTPServer(cfg.MetricsPort, opsMux())) }()
+
+	logger.Info("listening", append([]any{"port", cfg.Port, "metrics port", cfg.MetricsPort, "env", cfg.Environment}, cpuAttrs()...)...)
+	apiErr := listen(ctx, logger, newHTTPServer(cfg.Port, srv.Handler))
+	stopOps()
+	if err := <-opsErr; err != nil && apiErr == nil {
+		return err
+	}
+	return apiErr
 }
 
 // Routes lists every registered "METHOD /path", sorted. It builds the
