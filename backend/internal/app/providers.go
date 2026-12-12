@@ -1,10 +1,13 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"shield/internal/agent"
+	"shield/internal/agent/chatcompletions"
 	"shield/internal/agent/llm"
 	"shield/internal/agent/messages"
 	"shield/internal/config"
@@ -27,6 +30,35 @@ type anthropicConfig struct {
 	PriceCacheWrite float64 `env:"ANTHROPIC_PRICE_CACHE_WRITE_PER_MTOK" envDefault:"0.125"`
 }
 
+// openaiConfig turns on OpenAI's Chat Completions API (ADR 40). Model ids
+// and prices change too often for a default to be safe: with the key set,
+// the model and every price are required.
+type openaiConfig struct {
+	APIKey          string `env:"OPENAI_API_KEY"`
+	BaseURL         string `env:"OPENAI_BASE_URL"` // another compatible endpoint, or a local stub
+	Model           string `env:"OPENAI_MODEL"`
+	ReasoningEffort string `env:"OPENAI_REASONING_EFFORT"` // for reasoning models; unset sends none
+	// Prices are USD per million tokens; cached input is billed at its own
+	// rate, and OpenAI bills no cache writes.
+	PriceIn        *float64 `env:"OPENAI_PRICE_IN_PER_MTOK"`
+	PriceOut       *float64 `env:"OPENAI_PRICE_OUT_PER_MTOK"`
+	PriceCacheRead *float64 `env:"OPENAI_PRICE_CACHE_READ_PER_MTOK"`
+}
+
+func (c *openaiConfig) price() (agent.Price, error) {
+	if c.Model == "" {
+		return agent.Price{}, errors.New("OPENAI_MODEL is required with OPENAI_API_KEY")
+	}
+	for name, v := range map[string]*float64{
+		"OPENAI_PRICE_IN_PER_MTOK": c.PriceIn, "OPENAI_PRICE_OUT_PER_MTOK": c.PriceOut, "OPENAI_PRICE_CACHE_READ_PER_MTOK": c.PriceCacheRead,
+	} {
+		if v == nil || *v < 0 || math.IsNaN(*v) || math.IsInf(*v, 0) {
+			return agent.Price{}, fmt.Errorf("%s is required with OPENAI_API_KEY, 0 or more", name)
+		}
+	}
+	return agent.Price{Input: *c.PriceIn, Output: *c.PriceOut, CacheRead: *c.PriceCacheRead}, nil
+}
+
 // agentProviders builds every provider whose key is set, with its price.
 func agentProviders(logger *slog.Logger) ([]llm.Provider, map[string]agent.Price, error) {
 	var (
@@ -47,6 +79,26 @@ func agentProviders(logger *slog.Logger) ([]llm.Provider, map[string]agent.Price
 		providers = append(providers, p)
 		prices[messages.ID] = agent.Price{Input: ac.PriceIn, Output: ac.PriceOut, CacheRead: ac.PriceCacheRead, CacheWrite: ac.PriceCacheWrite}
 		logger.Info("agent provider on", "provider", messages.ID, "model", ac.Model, "effort", ac.Effort, "stub", ac.BaseURL != "")
+	}
+
+	oc, err := config.Load[openaiConfig]()
+	if err != nil {
+		return nil, nil, fmt.Errorf("openai config: %w", err)
+	}
+	if oc.APIKey != "" {
+		price, err := oc.price()
+		if err != nil {
+			return nil, nil, err
+		}
+		p, err := chatcompletions.New(chatcompletions.Options{
+			APIKey: oc.APIKey, BaseURL: oc.BaseURL, Model: oc.Model, ReasoningEffort: oc.ReasoningEffort,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		providers = append(providers, p)
+		prices[chatcompletions.ID] = price
+		logger.Info("agent provider on", "provider", chatcompletions.ID, "model", oc.Model, "effort", oc.ReasoningEffort, "base url set", oc.BaseURL != "")
 	}
 	return providers, prices, nil
 }
