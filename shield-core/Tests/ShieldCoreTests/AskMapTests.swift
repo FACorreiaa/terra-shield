@@ -97,6 +97,7 @@ private func loaded(_ p: AskMapProvider) async -> LiveMapModel {
         let m = await loaded(AskMapProvider())
         let box = GeoBox(minLongitude: 170, minLatitude: -25, maxLongitude: -170, maxLatitude: -5)
         #expect(m.perform(.fit(box)) == .frame(box))
+        #expect(m.perform(.openCountry(iso2: "pt")) == .openCountry(iso2: "PT"))
     }
 
     /// `map.flyTo` becomes the box it would show: two zoom steps in is a quarter of the degrees;
