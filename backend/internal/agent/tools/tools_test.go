@@ -211,6 +211,54 @@ func TestSchemaRules(t *testing.T) {
 	}
 }
 
+// OpenAI's strict function schemas have documented limits (Structured
+// Outputs guide, checked 2026-12-10): an object root, at most 5000
+// properties and 10 levels of nesting, at most 1000 enum values, and
+// 120,000 characters of property names and enum values. Counted over every
+// tool together, which is stricter than per schema.
+func TestSchemasFitOpenAIStrictLimits(t *testing.T) {
+	var props, enums, chars, deepest int
+	var walk func(m map[string]any, depth int)
+	walk = func(m map[string]any, depth int) {
+		deepest = max(deepest, depth)
+		if alts, ok := m["anyOf"].([]any); ok {
+			for _, a := range alts {
+				walk(a.(map[string]any), depth)
+			}
+		}
+		if e, ok := m["enum"].([]string); ok {
+			enums += len(e)
+			for _, v := range e {
+				chars += len(v)
+			}
+		}
+		if ps, ok := m["properties"].(map[string]any); ok {
+			for k, v := range ps {
+				props++
+				chars += len(k)
+				walk(v.(map[string]any), depth+1)
+			}
+		}
+		if items, ok := m["items"].(map[string]any); ok {
+			walk(items, depth+1)
+		}
+	}
+	for _, spec := range newRegistry(t, &stubs{}).Specs() {
+		root := spec.Input.JSONSchema()
+		if root["type"] != "object" || root["anyOf"] != nil {
+			t.Errorf("%s: the root must be a plain object", spec.Name)
+		}
+		walk(root, 1)
+	}
+	if props > 5000 || enums > 1000 || chars > 120_000 || deepest > 10 {
+		t.Errorf("%d properties, %d enum values, %d characters, %d levels", props, enums, chars, deepest)
+	}
+	if props == 0 || enums == 0 {
+		t.Fatalf("the walk found nothing (%d properties, %d enum values): the schema shape changed", props, enums)
+	}
+	t.Logf("%d properties, %d enum values, %d characters, %d levels", props, enums, chars, deepest)
+}
+
 func TestSearchEventsUsesTheAPIParser(t *testing.T) {
 	s := &stubs{events: []domain.EventRecord{{ID: "0b4a5c56-6d1f-4b39-9a39-3c6a1f0e8a11", SourceID: "usgs", Event: domain.Event{Title: "M 6.1", Type: domain.TypeEarthquake}}}}
 	r := newRegistry(t, s)
@@ -244,6 +292,15 @@ func TestSearchEventsUsesTheAPIParser(t *testing.T) {
 	} {
 		if res := run(t, r, turn, "search_events", in); !res.IsError {
 			t.Errorf("%s: accepted %s", name, in)
+		}
+	}
+	// Strict mode is the model's promise, not ours: a reply cut mid-call
+	// still reaches the tools, and every one answers with an error.
+	for _, name := range r.Names() {
+		for _, in := range []string{`{"limit":`, `not json`, `[]`} {
+			if res := run(t, r, turn, name, in); !res.IsError {
+				t.Errorf("%s accepted %s: %s", name, in, res.Content)
+			}
 		}
 	}
 }

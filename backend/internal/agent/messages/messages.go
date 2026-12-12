@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -118,14 +117,8 @@ func noLongWaits(req *http.Request, next option.MiddlewareNext) (*http.Response,
 	if res == nil {
 		return nil, err
 	}
-	for header, unit := range map[string]time.Duration{"Retry-After": time.Second, "Retry-After-Ms": time.Millisecond} {
-		v := res.Header.Get(header)
-		if v == "" {
-			continue
-		}
-		if n, perr := strconv.ParseFloat(v, 64); perr != nil || n*float64(unit) > float64(maxRetryWait) {
-			res.Header.Set("X-Should-Retry", "false")
-		}
+	if llm.TooLongToWait(res.Header, maxRetryWait) {
+		res.Header.Set("X-Should-Retry", "false")
 	}
 	return res, err
 }
