@@ -13,6 +13,9 @@ struct HazardMarker: View {
     /// Resolved wins over stale: a finished event isn't waiting on its source.
     var isResolved: Bool = false
     var isSelected: Bool = false
+    /// Ask pointed at it (`events.highlight`): an accent ring, until the next question or a map tap.
+    /// The selection's own ring wins.
+    var isHighlighted: Bool = false
     /// Point size of a `moderate` marker; other severities scale from it.
     var baseSize: CGFloat = 28
     /// The extreme-severity halo. On the map only (DESIGN.md §8, §13); lists and cards hold still.
@@ -35,6 +38,13 @@ struct HazardMarker: View {
         }
         .opacity(isFaded ? ShieldAlpha.stale : 1)
         .saturation(isFaded ? 0 : 1)
+        .overlay {
+            // After the fade: Ask pointing at a stale event must still show. Inside the marker
+            // view's frame, which leaves 5 pt around the marker (MapAnnotations).
+            if isHighlighted && !isSelected && kind != .detection {
+                shape.stroke(Color.accent, lineWidth: 2).padding(-3).frame(width: size, height: size)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             // A 6 pt detection dot would vanish under the badge; it only fades.
             if kind != .detection {

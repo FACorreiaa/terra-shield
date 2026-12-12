@@ -63,9 +63,9 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `MapControls` | `layers, onLocate, onFitWorld` | Floating material buttons | local |
 | `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
-| `AskPanel` | `model: AskModel, mapContext, openEvent, openCountry, close` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
-| `AskTurnView` | `turn: AskTurn, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
-| `AskComposer` | `text, limit, isRunning, send, stop` | Text field, count near the limit, Send ⇄ Stop | local |
+| `AskPanel` | `ask: AskController, country, openEvent, close, editingChanged, sent` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
+| `AskTurnView` | `turn: AskTurn, citations, sources, isStale, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
+| `AskComposer` | `text, limit, isRunning, isEnabled, canSend, focused, send, stop` | Text field, count near the limit, Send ⇄ Stop | local |
 | `SavedRegionCard` | `region, summary` | Mini-map, counts, `SeverityBadge`, last change | Phase 3 |
 | `RegionEditor` | `geometry?, filters` | Draw / pick country, name, filters | Phase 3 |
 | `AlertRow` | `alert{severity, urgency, certainty, kind, region, source, at, read}` | CAP axes as separate labelled fields | Phase 3 |
@@ -846,10 +846,17 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
     - **Part A, merged 2026-12-12 (#121):** `shield-core` `AskService`, `AskModel` and `AskContext` from
       `LiveMapModel`; `shield-api` `APIAskService`. Tests replay turns captured from the local stub (no key);
       `AskSmokeTests` runs one over URLSession when `SHIELD_ASK_URL` is set.
-    - **Part B, the UI** (DESIGN §10.9), after #114: `AskPanel`, `AskTurnView`, `AskComposer`; the capsule
-      and toolbar entries; actions wired to `LiveMapModel` (fit and fly within the panel's room, filters with
-      Undo, layers, highlight ring cleared by a map tap); the stacked detail. Closing the panel calls
-      `stop()`. Built against `make run-ask-stub`.
+    - **Part B, the UI** (DESIGN §10.9): `AskPanel`, `AskTurnView`, `AskComposer` and `AskController`
+      (the conversation for this launch, the open panel, map moves, the Undo toast); the capsule and toolbar
+      (⌘K) entries; `LiveMapModel.perform(_:)` applies filters, layers and `event.open` (`open(eventID:)`),
+      and hands fit/fly back as boxes for the screen; `AskCitations` resolves cited ids into
+      rows (from the map, else `/v1/events/{id}`); the accent highlight ring, style only (a highlighted event
+      in a cluster or off the map shows none), cleared by any map tap; the stacked detail and country.
+      On Mac and iPad a country Ask opens stacks in the inspector; the sidebar keeps its own. `map.flyTo`
+      keeps the map's scale and centres the point in the room left; `map.fit` frames the box in it. On
+      iPhone the sheet goes large while typing and back to medium on send. Closing the panel calls `stop()`.
+      Built against `make run-ask-stub`; DEBUG `SHIELD_ASK=1`, `SHIELD_ASK_SEND`, `SHIELD_ASK_FOCUS`,
+      `SHIELD_ASK_SIMULATE` drive it.
     - **Owner calls, 2026-12-12:** Ask takes over the iPhone sheet (no second sheet), and a citation stacks
       the detail in the same panel with "‹ Ask". Still drafts: the `sparkles` glyph, ⌘K, the example questions.
 11. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,

@@ -139,7 +139,8 @@ final class EventMarkerView: SwiftUIAnnotationView {
     static let conflictClusteringID = "conflicts"
 
     /// `localClustering` only from zoom 6; below it the server already clustered.
-    func configure(_ event: HazardEvent, isStale: Bool, isSelected: Bool, localClustering: Bool) {
+    func configure(_ event: HazardEvent, isStale: Bool, isSelected: Bool, isHighlighted: Bool = false,
+                   localClustering: Bool) {
         let side = 28 * event.severity.markerScale
         // Room for the extreme pulse (1.9×) and the selection ring; others stay tight to the
         // marker so neighbouring hit areas don't overlap.
@@ -150,7 +151,7 @@ final class EventMarkerView: SwiftUIAnnotationView {
         render(
             HazardMarker(type: event.type, severity: event.severity, kind: event.kind,
                          isStale: isStale, isResolved: event.isResolved, isSelected: isSelected,
-                         isApproximate: approximate),
+                         isHighlighted: isHighlighted, isApproximate: approximate),
             size: CGSize(width: max(frameSide, ringSide), height: max(frameSide, ringSide))
         )
         // Resolved events never join a local cluster: its count and ring would mix them with
@@ -168,7 +169,7 @@ final class EventMarkerView: SwiftUIAnnotationView {
             : event.severity.displayPriority
         zPriority = isSelected ? .max
             : MKAnnotationViewZPriority(rawValue: Float(event.severity.rank) * 10 + (event.isResolved || isConflict ? 0 : 100))
-        speak(Self.spoken(event, isStale: isStale), isSelected: isSelected)
+        speak(Self.spoken(event, isStale: isStale) + (isHighlighted ? ", pointed out by Ask" : ""), isSelected: isSelected)
     }
 
     /// "Severe earthquake, observed, M 6.1 - 38 km W of Coquimbo, updated 12 min ago" (DESIGN.md §14).

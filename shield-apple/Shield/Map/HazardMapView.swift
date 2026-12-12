@@ -17,6 +17,10 @@ struct HazardMapView {
     var bottomCover: CGFloat = 0
     /// Points of the trailing edge under the inspector (iPad), which framing leaves out.
     var trailingCover: CGFloat = 0
+    /// Events Ask rings (DESIGN.md §10.9): style only, so one in a cluster or off the map shows none.
+    var highlighted: Set<UUID> = []
+    /// Any tap on the map, marker or not (Ask's ring ends with one).
+    var tapped: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -46,6 +50,16 @@ struct HazardMapView {
         map.register(BaseMarkerView.self, forAnnotationViewWithReuseIdentifier: BaseMarkerView.reuseID)
         map.register(HistoricMarkerView.self, forAnnotationViewWithReuseIdentifier: HistoricMarkerView.reuseID)
         map.delegate = coordinator
+        // Watches taps without taking them: markers and the map keep their own handling.
+        #if os(iOS)
+        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.mapTapped))
+        tap.cancelsTouchesInView = false
+        #else
+        let tap = NSClickGestureRecognizer(target: coordinator, action: #selector(Coordinator.mapTapped))
+        tap.delaysPrimaryMouseButtonEvents = false
+        #endif
+        tap.delegate = coordinator
+        map.addGestureRecognizer(tap)
         coordinator.map = map
         map.setRegion(Coordinator.startRegion, animated: false)
         return map
@@ -53,11 +67,13 @@ struct HazardMapView {
 
     private func update(_ coordinator: Coordinator) {
         coordinator.trailingCover = trailingCover
+        coordinator.tapped = tapped
         // Reading these here registers them with Observation: SwiftUI calls update again
         // when any of them changes.
         coordinator.apply(
             snapshot: model.snapshot,
             selectedID: model.selectedEventID,
+            highlighted: highlighted,
             localClustering: model.viewport.zoom >= MapViewport.detailZoom,
             staleSources: Set(model.sources.values.filter { $0.isStale() }.map(\.id))
         )
@@ -73,16 +89,16 @@ struct HazardMapView {
         }
         if let focus, focus.id != coordinator.focusID {
             coordinator.focusID = focus.id
-            coordinator.lastFocus = (focus.region, .now, bottomCover)
-            coordinator.show(focus.region, bottomCover: bottomCover)
+            coordinator.lastFocus = (focus, .now, bottomCover)
+            coordinator.show(focus, bottomCover: bottomCover)
         } else if let pending = coordinator.pendingFocus {
-            coordinator.show(pending.region, bottomCover: bottomCover)
+            coordinator.show(pending.focus, bottomCover: bottomCover)
         } else if let last = coordinator.lastFocus, last.cover != bottomCover,
                   Date.now.timeIntervalSince(last.at) < 1.5 {
             // The sheet the focus framed around is still moving (opening a country takes it to
-            // medium): frame again as its height settles.
+            // medium): frame again as its height settles, the same way (scale kept, or not).
             coordinator.lastFocus?.cover = bottomCover
-            coordinator.show(last.region, bottomCover: bottomCover)
+            coordinator.show(last.focus, bottomCover: bottomCover)
         }
     }
 
@@ -108,6 +124,10 @@ struct HazardMapView {
 
         let model: LiveMapModel
         weak var map: MKMapView?
+        /// Any tap on the map (`HazardMapView.tapped`).
+        var tapped: () -> Void = {}
+
+        @objc func mapTapped() { tapped() }
         var fitWorldRequest = 0
 
         private var hazards = AnnotationSet(isConflict: false)
@@ -118,6 +138,8 @@ struct HazardMapView {
             hazards.events[id] ?? conflictSet.events[id]
         }
         private var selectedID: UUID?
+        /// Events Ask rings (`events.highlight`).
+        private var highlighted: Set<UUID> = []
         /// The event whose marker joins no local cluster: the selected one, once MapKit put it in one,
         /// or once it replaced a freed one without a tap (see `apply(snapshot:)`). Always nil or the
         /// selected event after `apply`.
@@ -152,11 +174,15 @@ struct HazardMapView {
 
         // MARK: Model → map
 
-        func apply(snapshot: MapSnapshot?, selectedID: UUID?, localClustering: Bool, staleSources: Set<String>) {
+        func apply(snapshot: MapSnapshot?, selectedID: UUID?, highlighted: Set<UUID> = [], localClustering: Bool,
+                   staleSources: Set<String>) {
             guard let map else { return }
             let reclustering = localClustering != self.localClustering
+            // The highlight is style only: it never touches clustering (see the comment below).
             let restyle = selectedID != self.selectedID || staleSources != self.staleSources
+                || highlighted != self.highlighted
             self.selectedID = selectedID
+            self.highlighted = highlighted
             self.localClustering = localClustering
             self.staleSources = staleSources
             // The freed marker rejoins clusters once another event is selected. A marker tapped on
@@ -422,6 +448,7 @@ struct HazardMapView {
         private func configure(_ view: EventMarkerView, for annotation: EventAnnotation) {
             let e = annotation.event
             view.configure(e, isStale: staleSources.contains(e.source), isSelected: e.id == selectedID,
+                           isHighlighted: highlighted.contains(e.id),
                            localClustering: localClustering && e.id != freedID)
         }
 
@@ -433,26 +460,47 @@ struct HazardMapView {
 
         var focusID: UUID?
         /// The last focus, when it came and the cover it was framed for.
-        var lastFocus: (region: MKCoordinateRegion, at: Date, cover: CGFloat)?
+        var lastFocus: (focus: MapFocus, at: Date, cover: CGFloat)?
         /// The inspector's cover of the trailing edge (iPad). MapKit leaves the bottom margin out
         /// of `setVisibleMapRect` by itself but not this one, so `show` pads for it.
         var trailingCover: CGFloat = 0
         /// A focus that came before the map had a size.
-        var pendingFocus: (region: MKCoordinateRegion, cover: CGFloat)?
+        var pendingFocus: (focus: MapFocus, cover: CGFloat)?
 
         /// A searched place or a country, framed in the part of the map nothing covers. The
         /// sheet is the map's bottom layout margin (`bottomCover`), which MapKit leaves out by
         /// itself; the padding keeps clear of the status capsule and the controls. A point-sized
         /// region (a small town) still shows its surroundings. Works across ±180°, where the
         /// rect simply runs past the world's edge.
-        func show(_ region: MKCoordinateRegion, bottomCover: CGFloat) {
+        func show(_ focus: MapFocus, bottomCover: CGFloat) {
             guard let map else { return }
             // Before the map has a real size (launch), keep the focus for the next update.
             guard map.bounds.width > 120, map.bounds.height > 240 else {
-                pendingFocus = (region, bottomCover)
+                pendingFocus = (focus, bottomCover)
                 return
             }
+            let region = focus.region, animated = focus.animated, keepsScale = focus.keepsScale
             pendingFocus = nil
+            #if os(iOS)
+            let padding = UIEdgeInsets(top: 104, left: 24, bottom: 24, right: 72 + trailingCover)
+            let margins = map.directionalLayoutMargins.bottom
+            #else
+            let padding = NSEdgeInsets(top: 72, left: 32, bottom: 56, right: 80)
+            let margins: CGFloat = 0
+            #endif
+            if keepsScale {
+                // The room left, in points; the region's degrees per point over the whole width kept
+                // across it, and its height following the room's shape so the width decides.
+                let roomWidth = max(map.bounds.width - padding.left - padding.right, 1)
+                let roomHeight = max(map.bounds.height - padding.top - padding.bottom - margins, 1)
+                let lonSpan = max(region.span.longitudeDelta * roomWidth / map.bounds.width, 0.0005)
+                let width = MKMapSize.world.width * lonSpan / 360
+                let center = MKMapPoint(region.center)
+                let height = width * roomHeight / roomWidth
+                let rect = MKMapRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+                map.setVisibleMapRect(rect, edgePadding: padding, animated: animated)
+                return
+            }
             let latSpan = max(region.span.latitudeDelta, 0.5)
             let lonSpan = max(region.span.longitudeDelta, 0.5)
             let north = MKMapPoint(CLLocationCoordinate2D(latitude: min(region.center.latitude + latSpan / 2, 85),
@@ -462,12 +510,7 @@ struct HazardMapView {
             let width = MKMapSize.world.width * lonSpan / 360
             let center = MKMapPoint(region.center)
             let rect = MKMapRect(x: center.x - width / 2, y: north.y, width: width, height: south.y - north.y)
-            #if os(iOS)
-            let padding = UIEdgeInsets(top: 104, left: 24, bottom: 24, right: 72 + trailingCover)
-            #else
-            let padding = NSEdgeInsets(top: 72, left: 32, bottom: 56, right: 80)
-            #endif
-            map.setVisibleMapRect(rect, edgePadding: padding, animated: true)
+            map.setVisibleMapRect(rect, edgePadding: padding, animated: animated)
         }
 
         /// Zooms to a server cluster's members. Co-located members have a zero-area box, so the
@@ -737,3 +780,16 @@ private struct AnnotationSet {
         return Changes(removed: removed, added: added)
     }
 }
+
+// The tap that ends Ask's ring runs beside MapKit's own recognizers, never instead of them.
+#if os(iOS)
+extension HazardMapView.Coordinator: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+#else
+extension HazardMapView.Coordinator: NSGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: NSGestureRecognizer) -> Bool { true }
+}
+#endif
