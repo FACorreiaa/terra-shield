@@ -238,6 +238,7 @@
       3. The Anthropic adapter.
       4. The clients, Apple first (mobile first).
       5. The Gemini and OpenAI adapters, plus failover.
+         - Gemini uses `generateContent`, not the newer Interactions API Google recommends for new work (2026-12-12). Google calls `generateContent` legacy but fully supported, with no shutdown date. It is stateless like the other two adapters, and the Interactions API's server-side state would keep conversations on Google's side, which this ADR's 24-hour, server-only history rules out. Revisit if Google sets a shutdown date.
       6. MCP.
     - **Citations do not depend on the model alone** (owner, 2026-12-03). In the first live eval some answers named events without calling `events_highlight`, and follow-ups that opened an event from an earlier turn cited nothing.
       - A conversation stores the last 200 events its tools returned, and any later turn can cite them, also after a hand-off to a new conversation.

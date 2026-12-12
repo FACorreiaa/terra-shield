@@ -160,7 +160,7 @@ to every answer in both apps.
 | Provider | On when | Model | Notes |
 |---|---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY` is set | `ANTHROPIC_MODEL`, default `claude-haiku-5-5` | Default provider. Effort `ANTHROPIC_EFFORT` (`low`), adaptive thinking. House rules: `platform/infra/docs/llm-haiku-trial.md`. |
-| `gemini` | `GEMINI_API_KEY` is set | `GEMINI_MODEL` (required) | Paid tier only: the free tier lets Google use prompts, and Google's terms require paid services for users in the EEA, UK and Switzerland. |
+| `gemini` | `GEMINI_API_KEY` is set | `GEMINI_MODEL` (required) | Paid tier only: the free tier lets Google use prompts, and Google's terms require paid services for users in the EEA, UK and Switzerland. The `generateContent` API (Google calls it legacy but fully supported, with no shutdown date; it is stateless). No sampling parameters, no prefill. Prices are required too (`GEMINI_PRICE_IN_PER_MTOK`, `GEMINI_PRICE_OUT_PER_MTOK`, `GEMINI_PRICE_CACHE_READ_PER_MTOK`). `GEMINI_THINKING_LEVEL` is sent only when set. `GEMINI_BASE_URL` is for local stub servers. |
 | `openai` | `OPENAI_API_KEY` is set | `OPENAI_MODEL` (required) | Chat Completions, strict function tools, no sampling parameters. Prices are required too (`OPENAI_PRICE_IN_PER_MTOK`, `OPENAI_PRICE_OUT_PER_MTOK`, `OPENAI_PRICE_CACHE_READ_PER_MTOK`, `OPENAI_PRICE_CACHE_WRITE_PER_MTOK`): the server will not start with the key and without them. `OPENAI_REASONING_EFFORT` is sent only when set. `OPENAI_BASE_URL` can point at a compatible endpoint; a plain `http://` one must be on this machine. |
 
 - **OpenAI status:** built and tested on stub servers only, which prove the adapter parses OpenAI's stream, not that
@@ -182,6 +182,21 @@ to every answer in both apps.
 
   Each input token is billed at one rate: uncached, cached read, or cache write. The adapter reads
   `cache_write_tokens` itself, since the SDK's stream accumulator drops it.
+- **Gemini status:** built and tested on stub servers only, like OpenAI. Thought signatures are replayed exactly as
+  received, each on its own part; the stubs prove the replay, not that Gemini accepts it. Stays off until the owner
+  decides on a live check.
+- **Gemini config** (checked against Google's models, pricing, thinking and Gemini 3.6 pages on 2026-12-12; Standard
+  tier). `gemini-3.5-flash-lite` is the cheapest current model with no shutdown date (`gemini-3.1-flash-lite` is
+  cheaper but shuts down 2027-05-07).
+
+  ```sh
+  GEMINI_MODEL=gemini-3.5-flash-lite
+  GEMINI_THINKING_LEVEL=medium            # Flash-Lite defaults to minimal; Google advises medium or more for tool use
+  GEMINI_PRICE_IN_PER_MTOK=0.30
+  GEMINI_PRICE_OUT_PER_MTOK=2.50          # thinking is billed as output
+  GEMINI_PRICE_CACHE_READ_PER_MTOK=0.03   # implicit caching: no write charge
+  ```
+
 - **Failover:** when a provider fails (outage, spend cap, refusal), the next provider that's on in `AGENT_FAILOVER_ORDER`
   answers. It starts a new conversation carrying a plain-text summary of the earlier turns, and the stream sends
   `notice`.
