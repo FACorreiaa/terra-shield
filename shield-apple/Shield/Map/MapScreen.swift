@@ -180,7 +180,7 @@ struct MapScreen: View {
                 }
                 model.selectedHistoricID = id
             }
-            // Automation: `SHIELD_ASK=1` opens Ask; `SHIELD_ASK_SEND=<question>` asks it once Ask is on;
+            // Automation: `SHIELD_ASK=1` opens Ask; `SHIELD_ASK_SEND=<questions>` asks them once Ask is on;
             // `SHIELD_ASK_SIMULATE=filters|layer|country:PT|open:<event id>` applies one action the
             // local stub can't send.
             .task {
@@ -189,8 +189,15 @@ struct MapScreen: View {
                 for _ in 0..<40 where !ask.isOffered { try? await Task.sleep(for: .milliseconds(250)) }
                 try? await Task.sleep(for: .seconds(1))
                 ask.open()
-                if let question = env["SHIELD_ASK_SEND"] {
+                // Several questions, `|` between them, each once the last has ended; `STOP` stops the
+                // one running after a moment.
+                for question in env["SHIELD_ASK_SEND"]?.split(separator: "|").map(String.init) ?? [] {
                     try? await Task.sleep(for: .seconds(1))
+                    if question == "STOP" {
+                        ask.model.stop()
+                        continue
+                    }
+                    for _ in 0..<120 where ask.model.isRunning { try? await Task.sleep(for: .milliseconds(250)) }
                     ask.send(question, country: country?.iso2)
                 }
                 if let action = env["SHIELD_ASK_SIMULATE"] {
