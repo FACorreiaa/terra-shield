@@ -15,7 +15,7 @@ test.describe("ask, desktop", () => {
     await expect(nav.getByRole("link", { name: "Monitor" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Ask" })).toHaveCount(0);
     await page.goto("/ask");
-    await expect(page.getByText("Ask isn’t available right now.")).toBeVisible();
+    await expect(page.getByText("Ask is off right now.")).toBeVisible();
   });
 
   test("answers with the map's state, keeps only the text after a reset, and cites the event", async ({ page }) => {
@@ -23,7 +23,7 @@ test.describe("ask, desktop", () => {
     await page.goto("/map");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Ask" }).click();
     await expect(page.getByText("go to Shield’s server and on to Claude")).toBeVisible();
-    await page.getByRole("button", { name: "What is happening in this view?" }).click();
+    await page.getByRole("button", { name: "What’s erupting right now?" }).click();
 
     const conversation = page.getByRole("list", { name: "Conversation" });
     await expect(conversation.getByText("One severe earthquake, off Chile.")).toBeVisible();
@@ -33,7 +33,7 @@ test.describe("ask, desktop", () => {
     await expect(conversation.getByText(DISCLAIMER)).toBeVisible();
 
     const [first] = served.turns;
-    expect(first?.["message"]).toBe("What is happening in this view?");
+    expect(first?.["message"]).toBe("What’s erupting right now?");
     expect(first?.["conversationId"]).toBeUndefined();
     expect(first?.["capabilities"]).toStrictEqual([
       "map.fit",
@@ -80,7 +80,7 @@ test.describe("ask, desktop", () => {
     await page.goto("/ask");
     await field(page).fill("Zoom to Lisbon");
     await field(page).press("Enter");
-    await expect(page.getByText("Map moved.")).toBeVisible();
+    await expect(page.getByText("Map moved", { exact: true })).toBeVisible();
   });
 
   test("says when the turns are spent, and when every model failed", async ({ page }) => {
@@ -100,11 +100,10 @@ test.describe("ask, desktop", () => {
     await page.goto("/ask");
     await field(page).fill("Anything?");
     await field(page).press("Enter");
-    await expect(
-      page.getByText("This network has asked as many questions as it can for now. Try again in 12 minutes."),
-    ).toBeVisible();
+    await expect(page.getByText("You’ve asked a lot recently. Try again in 12 minutes.")).toBeVisible();
     await page.getByRole("button", { name: "Ask again" }).click();
-    await expect(page.getByText("Ask couldn’t reach a model just now. Try again in a moment.")).toBeVisible();
+    // A stream error is said in the server's own words.
+    await expect(page.getByText("Every provider failed.")).toBeVisible();
   });
 
   test("Stop ends a turn that is still answering", async ({ page }) => {
@@ -119,30 +118,35 @@ test.describe("ask, desktop", () => {
     await page.goto("/ask");
     await field(page).fill("Slow one");
     await field(page).press("Enter");
-    await expect(page.getByText("Thinking…")).toBeVisible();
+    await expect(page.getByText("Writing…")).toBeVisible();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("Stopped.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeVisible();
+    await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   });
 });
 
 test.describe("ask, phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("opens from the sheet's header at full height, and Close goes back to the map", async ({ page }) => {
+  test("opens from the sheet's header at half height, typing takes it full, and ✕ goes back to the map", async ({
+    page,
+  }) => {
     await serve(page);
     await page.goto("/map");
     await page.getByRole("link", { name: "Ask", exact: true }).tap();
     await expect(page).toHaveURL(/\/ask/u);
     const handle = page.getByRole("button", { name: /^Resize sheet/u });
+    await expect(handle).toHaveAccessibleName(/half height/u);
+    await field(page).tap();
     await expect(handle).toHaveAccessibleName(/full height/u);
-    await page.getByRole("button", { name: "Are there severe storms right now?" }).tap();
+    await page.getByRole("button", { name: "Zoom to the biggest storm" }).tap();
+    await expect(handle).toHaveAccessibleName(/half height/u);
     const conversation = page.getByRole("list", { name: "Conversation" });
     await expect(conversation.getByText("One severe earthquake, off Chile.")).toBeInViewport();
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((each) => each.impact === "serious" || each.impact === "critical");
     expect(serious.map((each) => each.id)).toStrictEqual([]);
-    await page.getByRole("button", { name: "Close" }).tap();
+    await page.getByRole("button", { name: "Close Ask" }).tap();
     await expect(page).toHaveURL(/\/map/u);
   });
 });

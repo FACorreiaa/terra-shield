@@ -24,7 +24,7 @@ function UnreadBadge(): ReactElement | undefined {
 /** The sidebar's sections. */
 function SectionNav(): ReactElement {
   // Ask is listed only while the server has a model on (ADR 40).
-  const askOn = useAsk().info !== undefined;
+  const askOn = useAsk().shown;
   const listed = LISTED_SECTIONS.filter((section) => section.id !== "ask" || askOn);
   return (
     <nav aria-label="Sections" className="px-2">

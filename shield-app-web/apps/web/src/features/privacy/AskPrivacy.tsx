@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { useAgentInfo } from "@/features/ask/askApi.ts";
+import { useAgentStatus } from "@/features/ask/agentStatus.ts";
 
 /** Who runs each provider's model, by the provider's id (docs/agent.md "Providers"). */
 const COMPANIES: Readonly<Record<string, string>> = { anthropic: "Anthropic", gemini: "Google", openai: "OpenAI" };
@@ -16,7 +16,9 @@ function named({ id, label }: { id: string; label: string }): string {
  * them in the same change that turns one on (ADR 40).
  */
 function AskPrivacy(): ReactElement {
-  const { data: info } = useAgentInfo();
+  const { status } = useAgentStatus();
+  // Named while a model is on, resting or out of reach; once it is off, it says Ask is off.
+  const info = status?.kind === "off" ? undefined : status?.info;
   if (info === undefined) {
     return <p>Ask, the question box, is off. When it is on, this page names the AI models that answer.</p>;
   }

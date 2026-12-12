@@ -33,7 +33,7 @@ function updater(setTurns: Dispatch<SetStateAction<readonly AskTurn[]>>, id: num
 function ended(end: TurnEnd): Update {
   // A stream that closed without `done` or `error` was cut off.
   const how = end.ok
-    ? { status: "error" as const, error: "unreachable" }
+    ? { status: "error" as const, error: "cut_off" }
     : { status: "error" as const, error: end.code, retryAfter: end.retryAfter };
   return (turn) => endTurn(turn, how);
 }
