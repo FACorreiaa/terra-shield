@@ -1,0 +1,354 @@
+import Foundation
+import Testing
+@testable import ShieldCore
+
+/// Plays one scripted stream per turn, in order, and records what the model asked for.
+private final class ScriptedAsk: AskService, @unchecked Sendable {
+    enum Step: Sendable {
+        case event(AskEvent)
+        /// Waits until the turn is cancelled.
+        case hang
+        case fail(any Error)
+    }
+
+    // @unchecked: test-only; `lock` guards everything below it.
+    private let lock = NSLock()
+    private var scripts: [[Step]]
+    private var _requests: [AskRequest] = []
+    private var _log: [String] = []
+    var availabilityResult: AskAvailability = .on(info)
+
+    init(_ scripts: [[Step]] = []) {
+        self.scripts = scripts
+    }
+
+    var requests: [AskRequest] { lock.withLock { _requests } }
+    var log: [String] { lock.withLock { _log } }
+
+    func play(_ script: [Step]) {
+        lock.withLock { scripts.append(script) }
+    }
+
+    func availability() async throws -> AskAvailability { availabilityResult }
+
+    func ask(_ request: AskRequest) -> AsyncThrowingStream<AskEvent, any Error> {
+        let script = lock.withLock {
+            _requests.append(request)
+            _log.append("ask")
+            return scripts.isEmpty ? [] : scripts.removeFirst()
+        }
+        return AsyncThrowingStream { c in
+            let task = Task {
+                for step in script {
+                    switch step {
+                    case .event(let e): c.yield(e)
+                    case .fail(let error):
+                        c.finish(throwing: error)
+                        return
+                    case .hang:
+                        try? await Task.sleep(for: .seconds(3600))
+                        c.finish()
+                        return
+                    }
+                }
+                c.finish()
+            }
+            c.onTermination = { termination in
+                // Called as the model stops reading, before its turn ends.
+                if case .cancelled = termination { self.lock.withLock { self._log.append("cancelled") } }
+                task.cancel()
+            }
+        }
+    }
+
+    /// Thrown by `clear`: a 409 while the server winds the turn down, a 404 once it expired, offline.
+    var clearError: (any Error)?
+
+    func clear(conversation id: String) async throws {
+        lock.withLock { _log.append("clear \(id)") }
+        if let clearError { throw clearError }
+    }
+}
+
+private let info = AskInfo(
+    providers: [AskProvider(id: "anthropic", model: "m", label: "Claude"), AskProvider(id: "gemini", model: "g", label: "Gemini")],
+    defaultProvider: "anthropic", messageLimit: 20, disclaimer: "Ask explains official sources."
+)
+
+private let context = AskContext(
+    bbox: [-10, 38, -8, 40], zoom: 7,
+    filters: .init(types: ["earthquake"], minimumSeverity: "minor", kinds: ["observed"], window: "24h", includeResolved: false),
+    layers: .init(detections: false, conflicts: false, flights: false, bases: false, historic: false),
+    selection: .init(eventId: nil, aircraftHex: nil), page: .init(country: nil, region: nil)
+)
+
+@MainActor
+private func ready(_ service: ScriptedAsk, performed: @escaping @MainActor (AskAction) -> Void = { _ in }) async -> AskModel {
+    let m = AskModel(service: service, capabilities: AskCapability.allCases, perform: performed)
+    await m.refresh()
+    return m
+}
+
+/// Lets the turn's task run until the model has nothing running.
+@MainActor
+private func settle(_ m: AskModel) async {
+    for _ in 0..<1000 where m.isRunning { await Task.yield() }
+}
+
+private func conversation(_ id: String, _ provider: String = "anthropic") -> ScriptedAsk.Step {
+    .event(.conversation(id: id, provider: provider, model: "m"))
+}
+
+private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude: -9, maxLatitude: 39)
+
+@MainActor @Suite struct AskModelTests {
+    /// The server asks the model again after an empty reply and withdraws the text so far, with no
+    /// failover notice (#117): the turn shows only what follows.
+    @Test func aResetWithoutANoticeStartsTheTextAgain() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Let me ")), .event(.text("check.")), .event(.reset),
+                              .event(.text("Kilauea is ")), .event(.text("erupting.")), .event(.done(citations: [], provider: "anthropic"))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.answer == "Kilauea is erupting.")
+        #expect(m.turns.last?.answeredBy == nil)
+        #expect(m.turns.last?.outcome == .answered)
+    }
+
+    /// A failover mid-answer: the new provider's answer replaces the partial one, and says who wrote it.
+    @Test func aFailoverReplacesThePartialAnswerAndTheConversation() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half an")), .event(.failover(provider: "gemini")),
+                              conversation("c2", "gemini"), .event(.reset), .event(.text("Whole answer.")),
+                              .event(.done(citations: [], provider: "gemini"))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.answer == "Whole answer.")
+        #expect(m.turns.last?.answeredBy == "gemini")
+        #expect(m.conversationID == "c2")
+        #expect(m.conversationProvider == "gemini")
+    }
+
+    /// "Zoom to Lisbon" comes back as an action and `done`: answered, with nothing to read.
+    @Test func aTurnThatOnlyMovesTheMapIsAnswered() async {
+        final class Performed { var actions: [AskAction] = [] }
+        let performed = Performed()
+        let s = ScriptedAsk([[conversation("c1"), .event(.tool(name: "map_fit", running: true)), .event(.action(.fit(lisbon))),
+                              .event(.tool(name: "map_fit", running: false)), .event(.done(citations: [], provider: "anthropic"))]])
+        let m = await ready(s) { performed.actions.append($0) }
+        m.send("zoom to Lisbon", context: context)
+        await settle(m)
+        #expect(performed.actions == [.fit(lisbon)])
+        #expect(m.turns.last?.outcome == .answered)
+        #expect(m.turns.last?.answer == "")
+        #expect(m.turns.last?.actions == [.fit(lisbon)])
+        #expect(m.turns.last?.lookingUp == nil)
+    }
+
+    @Test func aStreamThatClosesEarlyIsInterruptedNotAnswered() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half"))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.outcome == .interrupted)
+        #expect(m.turns.last?.answer == "Half")
+    }
+
+    @Test func stopIsNotAFailure() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.text("Half")), .hang]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        for _ in 0..<1000 where m.turns.last?.answer != "Half" { await Task.yield() }
+        #expect(m.isRunning)
+        m.stop()
+        await settle(m)
+        #expect(m.turns.last?.outcome == .stopped)
+        #expect(m.turns.last?.answer == "Half")
+    }
+
+    @Test func theServersErrorEndsTheTurnWithItsWords() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.failed(code: "unavailable", message: "Ask is unavailable right now."))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.outcome == .failed("Ask is unavailable right now."))
+    }
+
+    /// Refused before it started: the turn says why, and a server that turned Ask off hides it.
+    @Test func aRefusalIsToldAndOffHidesAsk() async {
+        let limit = AskRefusal(reason: .turnLimit, retryAfter: 600)
+        let s = ScriptedAsk([[.fail(limit)], [.fail(AskRefusal(reason: .off))]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        #expect(m.turns.last?.outcome == .refused(limit))
+        #expect(m.info != nil)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(m.status == .off)
+        #expect(!m.canSend("three"))
+    }
+
+    @Test func anUnreachableServerIsNotAStop() async {
+        let s = ScriptedAsk([[.fail(URLError(.notConnectedToInternet))]])
+        let m = await ready(s)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(m.turns.last?.outcome == .unreachable(.offline))
+    }
+
+    /// The first turn names the chosen provider; later turns name the conversation instead.
+    @Test func aConversationKeepsItsProvider() async {
+        let done = ScriptedAsk.Step.event(.done(citations: [], provider: "gemini"))
+        let s = ScriptedAsk([[conversation("c1", "gemini"), done], [conversation("c1", "gemini"), done]])
+        let m = await ready(s)
+        await m.choose(provider: "gemini")
+        m.send("one", context: context)
+        await settle(m)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.map(\.provider) == ["gemini", nil])
+        #expect(s.requests.map(\.conversationID) == [nil, "c1"])
+        #expect(m.providerInUse == "gemini")
+    }
+
+    /// Another provider mid-conversation starts a new one: the old is cleared on the server.
+    @Test func choosingAnotherProviderStartsOver() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.done(citations: [], provider: "anthropic"))],
+                             [conversation("c2", "gemini"), .event(.done(citations: [], provider: "gemini"))]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        await m.choose(provider: nil)
+        #expect(m.turns.count == 1, "the default is the conversation's provider: nothing to start over")
+        await m.choose(provider: "gemini")
+        #expect(m.turns.isEmpty)
+        #expect(m.conversationID == nil)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.last?.provider == "gemini")
+        #expect(s.requests.last?.conversationID == nil)
+        #expect(s.log == ["ask", "clear c1", "ask"])
+    }
+
+    /// The server saves a new conversation only when its turn ends: stop it before clearing.
+    @Test func startingOverStopsTheTurnFirst() async {
+        let s = ScriptedAsk([[conversation("c1"), .hang]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        for _ in 0..<1000 where m.conversationID == nil { await Task.yield() }
+        await m.startOver()
+        #expect(s.log == ["ask", "cancelled", "clear c1"])
+        #expect(m.turns.isEmpty)
+        #expect(!m.isRunning)
+    }
+
+    /// The server forgets a conversation within 24 hours anyway: a failed clear still starts over here.
+    @Test func startingOverDoesNotWaitOnTheServer() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.done(citations: [], provider: "anthropic"))],
+                             [conversation("c2", "gemini"), .event(.done(citations: [], provider: "gemini"))]])
+        s.clearError = URLError(.notConnectedToInternet)
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        await m.choose(provider: "gemini")
+        #expect(m.turns.isEmpty)
+        #expect(m.conversationID == nil)
+        m.send("two", context: context)
+        await settle(m)
+        #expect(s.requests.last?.conversationID == nil)
+        #expect(s.requests.last?.provider == "gemini")
+        await m.startOver()
+        #expect(m.turns.isEmpty)
+        #expect(s.log == ["ask", "clear c1", "ask", "clear c2"])
+    }
+
+    @Test func theContextIsWhatTheMapShows() {
+        let m = LiveMapModel(provider: ScriptedProvider(), debounce: .zero)
+        // Across the antimeridian, near Fiji: west is greater than east.
+        m.viewportDidChange(MapViewport(box: GeoBox(minLongitude: 170, minLatitude: -25, maxLongitude: -170, maxLatitude: -5), zoom: 4))
+        var q = EventQuery()
+        q.window = 6 * 3600
+        m.query = q
+        m.showsFlights = true
+        let id = UUID()
+        m.selectedEventID = id
+
+        let c = m.askContext(country: "FJ", location: Coordinate(latitude: -18.1, longitude: 178.4))
+        #expect(c.bbox == [170, -25, -170, -5], "west, south, east, north")
+        #expect(c.zoom == 4)
+        #expect(c.location == [178.4, -18.1], "longitude first")
+        #expect(c.selection.eventId == id.uuidString.lowercased())
+        #expect(c.layers.flights && !c.layers.detections)
+        #expect(c.filters.window == "6h")
+        #expect(c.filters.types == q.types.map(\.rawValue).sorted())
+        #expect(c.page.country == "FJ")
+
+        #expect(m.askContext().location == nil, "no location before Locate")
+        m.query.window = nil
+        #expect(m.askContext().filters.window == nil, "any time")
+    }
+
+    /// A window without a wire name would read as "any time" to Ask.
+    @Test func everyWindowTheSheetOffersHasAName() {
+        for window in EventQuery.windows {
+            #expect(AskWindow.name(of: window) != nil, "\(window)")
+        }
+        #expect(Set(AskWindow.names.values) == Set(EventQuery.windows))
+    }
+
+    @Test func theHighlightLastsUntilTheNextQuestionOrATap() async {
+        let ids = [UUID(), UUID()]
+        let done = ScriptedAsk.Step.event(.done(citations: ids, provider: "anthropic"))
+        let s = ScriptedAsk([[conversation("c1"), .event(.action(.highlight(ids))), done], [conversation("c1"), done],
+                             [conversation("c1"), .event(.action(.highlight(ids))), done]])
+        let m = await ready(s)
+        m.send("one", context: context)
+        await settle(m)
+        #expect(m.highlighted == ids)
+        #expect(m.turns.last?.citations == ids)
+        m.send("two", context: context)
+        #expect(m.highlighted.isEmpty)
+        await settle(m)
+        m.send("three", context: context)
+        await settle(m)
+        m.clearHighlight()
+        #expect(m.highlighted.isEmpty)
+    }
+
+    @Test func oneQuestionAtATimeAndNoLongerThanTheLimit() async {
+        let s = ScriptedAsk([[conversation("c1"), .hang]])
+        let m = await ready(s)
+        #expect(!m.canSend("   "))
+        #expect(!m.canSend(String(repeating: "a", count: 21)))
+        #expect(m.canSend(String(repeating: "a", count: 20)))
+        m.send("  one  ", context: context)
+        #expect(m.turns.last?.question == "one")
+        #expect(!m.canSend("two"))
+        m.send("two", context: context)
+        #expect(m.turns.count == 1)
+        m.stop()
+        await settle(m)
+    }
+
+    @Test func nothingIsSentWhileAskIsOff() async {
+        let s = ScriptedAsk()
+        s.availabilityResult = .resting
+        let m = await ready(s)
+        #expect(m.status == .resting)
+        m.send("one", context: context)
+        #expect(m.turns.isEmpty)
+        #expect(s.requests.isEmpty)
+    }
+
+    @Test func aFilterChangeLeavesWhatItDoesNotName() {
+        var q = EventQuery()
+        q.window = 6 * 3600
+        let changed = AskFilterChange(types: [.earthquake, .conflict], minimumSeverity: .severe).applied(to: q)
+        #expect(changed.types == [.earthquake], "conflicts stay their own layer")
+        #expect(changed.minimumSeverity == .severe)
+        #expect(changed.kinds == q.kinds)
+        #expect(changed.window == q.window)
+        #expect(AskFilterChange(types: [], kinds: []).applied(to: q) == q, "an empty set would show nothing")
+    }
+}
