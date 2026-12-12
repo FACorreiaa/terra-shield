@@ -71,8 +71,20 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	logger.Info("listening", append([]any{"port", cfg.Port, "env", cfg.Environment}, cpuAttrs()...)...)
-	return listen(ctx, logger, newHTTPServer(cfg.Port, srv.Handler))
+	// /metrics is on its own port, as in the worker: the public port sits
+	// behind the ingress, and only the cluster's scraper may read metrics.
+	opsCtx, stopOps := context.WithCancel(ctx)
+	defer stopOps()
+	opsErr := make(chan error, 1)
+	go func() { opsErr <- listen(opsCtx, logger, newHTTPServer(cfg.MetricsPort, opsMux())) }()
+
+	logger.Info("listening", append([]any{"port", cfg.Port, "metrics port", cfg.MetricsPort, "env", cfg.Environment}, cpuAttrs()...)...)
+	apiErr := listen(ctx, logger, newHTTPServer(cfg.Port, srv.Handler))
+	stopOps()
+	if err := <-opsErr; err != nil && apiErr == nil {
+		return err
+	}
+	return apiErr
 }
 
 // Routes lists every registered "METHOD /path", sorted. It builds the

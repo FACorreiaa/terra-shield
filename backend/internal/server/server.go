@@ -258,5 +258,4 @@ func registerOps(d *Deps, r *Routes) {
 		}
 		return httpx.JSON(c, code, readiness{Status: status, Checks: checks, Version: d.Config.Version()})
 	})
-	r.Root.GET("/metrics", echo.WrapHandler(metrics.Handler()))
 }
