@@ -422,32 +422,14 @@ func TestParallelCalls(t *testing.T) {
 	}
 }
 
-// The SDK reads GOOGLE_GENAI_USE_VERTEXAI and GOOGLE_API_KEY when the
-// config leaves them open; ours never does.
-func TestEnvironmentCannotRedirect(t *testing.T) {
-	stub, srv := newStub(t, sse(chunk("STOP", text("Hi."))))
-	t.Setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
-	t.Setenv("GOOGLE_API_KEY", "other-key")
-	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
-	sess.AddUser("q")
-	if _, err := sess.Step(context.Background(), nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	stub.mu.Lock()
-	req := stub.reqs[0]
-	stub.mu.Unlock()
-	if req.Header.Get("x-goog-api-key") != "test-key" || !strings.HasPrefix(req.URL.Path, "/v1beta/models/") {
-		t.Errorf("request went to %s with key %q", req.URL.Path, req.Header.Get("x-goog-api-key"))
-	}
-}
-
 // Without a base URL, the request goes to the Gemini API's host whatever
 // the environment says. Nothing leaves the machine: the transport records
 // the request and fails it.
-type recordingTransport struct{ host chan string }
+type recordingTransport struct{ host, key chan string }
 
 func (r recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r.host <- req.URL.Host
+	r.key <- req.Header.Get("x-goog-api-key")
 	return nil, errors.New("offline")
 }
 
@@ -461,14 +443,16 @@ func TestTheHostIsTheGeminiAPIs(t *testing.T) {
 	}
 	t.Setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
 	t.Setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
-	rec := recordingTransport{host: make(chan string, 1)}
+	t.Setenv("GOOGLE_GEMINI_BASE_URL", "https://elsewhere.example/")
+	t.Setenv("GOOGLE_API_KEY", "other-key")
+	rec := recordingTransport{host: make(chan string, 1), key: make(chan string, 1)}
 	sess, _ := provider(t, "", func(o *Options) { o.HTTPClient = &http.Client{Transport: rec} }).NewSession("s", nil)
 	sess.AddUser("q")
 	if _, err := sess.Step(context.Background(), nil, nil); !llm.Failover(err) {
 		t.Errorf("err = %v", err)
 	}
-	if host := <-rec.host; host != "generativelanguage.googleapis.com" {
-		t.Errorf("host = %s", host)
+	if host, key := <-rec.host, <-rec.key; host != "generativelanguage.googleapis.com" || key != "test-key" {
+		t.Errorf("host = %s, key = %q", host, key)
 	}
 }
 
@@ -481,6 +465,54 @@ func TestUsageIsTheLastTotal(t *testing.T) {
 	res, err := sess.Step(context.Background(), nil, nil)
 	if err != nil || res.Usage != (llm.Usage{InputTokens: 300, OutputTokens: 50, CacheReadTokens: 900}) {
 		t.Errorf("%+v, %v", res.Usage, err)
+	}
+}
+
+// The stream often ends with an empty, unsigned text part. It is not
+// kept: replayed, an empty part would be an invalid request.
+func TestEmptyPartsAreDropped(t *testing.T) {
+	stub, srv := newStub(t, sse(chunk("", text("Hi.")), chunk("STOP", text(""))), sse(chunk("STOP", text("ok"))))
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("q")
+	if res, err := sess.Step(context.Background(), nil, nil); err != nil || res.Text != "Hi." {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	sess.AddUser("next")
+	if _, err := sess.Step(context.Background(), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, r := stub.body(1); len(r.Contents[1].Parts) != 1 || string(r.Contents[1].Parts[0]) != `{"text":"Hi."}` {
+		t.Errorf("model turn = %s", r.Contents[1].Parts)
+	}
+}
+
+// A call the loop did not answer still gets a response, so every call
+// has one; a failed call's plain result goes under "error".
+func TestEveryCallIsAnswered(t *testing.T) {
+	stub, srv := newStub(t,
+		sse(chunk("STOP", call("c1", `{}`, sig("A")), call("c2", `{}`, ""))),
+		sse(chunk("STOP", text("ok"))),
+	)
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("q")
+	if _, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil {
+		t.Fatal(err)
+	}
+	sess.AddToolResults([]llm.ToolResult{{CallID: "c1", Content: "too many calls", IsError: true}}, "")
+	if _, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, r := stub.body(1)
+	if len(r.Contents) != 3 || len(r.Contents[2].Parts) != 2 {
+		t.Fatalf("contents = %+v", r.Contents)
+	}
+	for i, want := range []string{`"response":{"error":"too many calls"}`, `"id":"c2"`} {
+		if !strings.Contains(string(r.Contents[2].Parts[i]), want) {
+			t.Errorf("response %d = %s, want %s", i, r.Contents[2].Parts[i], want)
+		}
+	}
+	if !strings.Contains(string(r.Contents[2].Parts[1]), `"error":"not run"`) {
+		t.Errorf("unanswered call = %s", r.Contents[2].Parts[1])
 	}
 }
 

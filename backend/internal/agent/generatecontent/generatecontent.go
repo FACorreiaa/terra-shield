@@ -41,6 +41,9 @@ const (
 	defaultStepTimeout = 45 * time.Second
 	// apiVersion is v1beta: thinkingLevel is not in v1's reference.
 	apiVersion = "v1beta"
+	// defaultBaseURL is set here, not left to the SDK, which would take
+	// GOOGLE_GEMINI_BASE_URL from the environment and send the key there.
+	defaultBaseURL = "https://generativelanguage.googleapis.com/"
 )
 
 // Options configure the provider. APIKey and Model are required.
@@ -65,9 +68,9 @@ type Provider struct {
 	level  genai.ThinkingLevel
 }
 
-// New builds the provider. The key and backend are explicit, so the SDK's
-// own environment variables (GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI)
-// cannot change which account or service it calls.
+// New builds the provider. The key, backend and host are explicit, so the
+// SDK's own environment variables (GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI,
+// GOOGLE_GEMINI_BASE_URL) cannot change which account or service it calls.
 func New(o Options) (*Provider, error) {
 	if o.APIKey == "" {
 		return nil, errors.New("generatecontent: no API key")
@@ -91,6 +94,9 @@ func New(o Options) (*Provider, error) {
 	}
 	if o.StepTimeout <= 0 {
 		o.StepTimeout = defaultStepTimeout
+	}
+	if o.BaseURL == "" {
+		o.BaseURL = defaultBaseURL
 	}
 	httpOpts := genai.HTTPOptions{BaseURL: o.BaseURL, APIVersion: apiVersion}
 	if o.MaxRetries > 0 {
@@ -164,7 +170,7 @@ func (s *session) AddToolResults(results []llm.ToolResult, note string) {
 		if !ok {
 			r = llm.ToolResult{Content: `{"error":"not run"}`, IsError: true}
 		}
-		parts = append(parts, &genai.Part{FunctionResponse: &genai.FunctionResponse{ID: call.id, Name: call.name, Response: responseObject(r.Content)}})
+		parts = append(parts, &genai.Part{FunctionResponse: &genai.FunctionResponse{ID: call.id, Name: call.name, Response: responseObject(r)}})
 	}
 	s.order, s.calls = nil, map[string]pendingCall{}
 	if note != "" {
@@ -174,17 +180,22 @@ func (s *session) AddToolResults(results []llm.ToolResult, note string) {
 }
 
 // responseObject is a tool result as the object a function response
-// needs; anything else is wrapped.
-func responseObject(content string) map[string]any {
+// needs. Anything else is wrapped: under "error" for a failed call, as
+// Google's function calling guide does, else under "result".
+func responseObject(r llm.ToolResult) map[string]any {
 	var obj map[string]any
-	if err := json.Unmarshal([]byte(content), &obj); err == nil && obj != nil {
+	if err := json.Unmarshal([]byte(r.Content), &obj); err == nil && obj != nil {
 		return obj
 	}
-	var v any
-	if err := json.Unmarshal([]byte(content), &v); err == nil {
-		return map[string]any{"result": v}
+	key := "result"
+	if r.IsError {
+		key = "error"
 	}
-	return map[string]any{"result": content}
+	var v any
+	if err := json.Unmarshal([]byte(r.Content), &v); err == nil {
+		return map[string]any{key: v}
+	}
+	return map[string]any{key: r.Content}
 }
 
 func (s *session) Native() (json.RawMessage, error) {
@@ -335,10 +346,14 @@ func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(s
 	return res, nil
 }
 
-// appendPart adds a streamed part. Plain text joins the text before it
-// unless either carries a thought signature: a signature stays on the
-// exact part it came with.
+// appendPart adds a streamed part. A part with nothing in it (often the
+// stream's last) is dropped: replayed, it would be an invalid request.
+// Plain text joins the text before it unless either carries a thought
+// signature: a signature stays on the exact part it came with.
 func appendPart(parts []*genai.Part, p *genai.Part) []*genai.Part {
+	if empty(p) {
+		return parts
+	}
 	if n := len(parts); n > 0 && plainText(parts[n-1]) && plainText(p) && parts[n-1].Thought == p.Thought {
 		last := *parts[n-1]
 		last.Text += p.Text
@@ -347,6 +362,11 @@ func appendPart(parts []*genai.Part, p *genai.Part) []*genai.Part {
 	}
 	cp := *p
 	return append(parts, &cp)
+}
+
+func empty(p *genai.Part) bool {
+	return p.Text == "" && len(p.ThoughtSignature) == 0 && p.FunctionCall == nil && p.FunctionResponse == nil &&
+		p.InlineData == nil && p.FileData == nil && p.ExecutableCode == nil && p.CodeExecutionResult == nil
 }
 
 func plainText(p *genai.Part) bool {
