@@ -16,6 +16,8 @@ interface SavedFilters {
   readonly showsDetections: boolean;
   /** The armed-conflicts layer (ADR 27); off by default. */
   readonly showsConflicts: boolean;
+  /** The volcanic-ash layer (ADR 38); off by default. */
+  readonly showsAsh: boolean;
 }
 
 /**
@@ -33,9 +35,16 @@ const blobSchema = z.object({
   includeResolved: z.boolean().optional(),
   // Added with the conflicts layer (ADR 27); optional for the same reason.
   showsConflicts: z.boolean().optional(),
+  // Added with the ash layer (ADR 38); optional for the same reason.
+  showsAsh: z.boolean().optional(),
 });
 
-const DEFAULT_SAVED: SavedFilters = { query: DEFAULT_QUERY, showsDetections: false, showsConflicts: false };
+const DEFAULT_SAVED: SavedFilters = {
+  query: DEFAULT_QUERY,
+  showsDetections: false,
+  showsConflicts: false,
+  showsAsh: false,
+};
 
 /** The blob for `saved`, as a string for storage. */
 function encodeFilters(saved: SavedFilters): string {
@@ -49,6 +58,7 @@ function encodeFilters(saved: SavedFilters): string {
     showsDetections: saved.showsDetections,
     includeResolved: query.includeResolved,
     showsConflicts: saved.showsConflicts,
+    showsAsh: saved.showsAsh,
   };
   return JSON.stringify(blob);
 }
@@ -85,7 +95,12 @@ function decodeFilters(raw: string | null | undefined): SavedFilters {
     windowSeconds: windowSeconds ?? DEFAULT_QUERY.windowSeconds,
     includeResolved: blob.includeResolved ?? DEFAULT_QUERY.includeResolved,
   };
-  return { query, showsDetections: blob.showsDetections, showsConflicts: blob.showsConflicts ?? false };
+  return {
+    query,
+    showsDetections: blob.showsDetections,
+    showsConflicts: blob.showsConflicts ?? false,
+    showsAsh: blob.showsAsh ?? false,
+  };
 }
 
 export type { SavedFilters };

@@ -1,5 +1,6 @@
 import type { HazardEvent } from "@shield/api-client";
 
+import { ASH_SEVERITY_NOTE, ashClosingTime, ashFigures } from "./ashFacts.ts";
 import type { Attrs, DetailTime, FigureRow, KeyFigure } from "./attrs.ts";
 import {
   attrArray,
@@ -16,7 +17,7 @@ import {
 } from "./attrs.ts";
 import { conflictFigures, conflictLocationNote, conflictTimes } from "./conflictFacts.ts";
 import { countryName } from "./place.ts";
-import { CONFLICT, severityLabel, typeLabel } from "./taxonomy.ts";
+import { ASH, CONFLICT, severityLabel, typeLabel } from "./taxonomy.ts";
 import { topBand, tsunamiFigures } from "./tsunamiFacts.ts";
 
 /**
@@ -95,6 +96,9 @@ function guidanceNote(event: Facts): string {
 
 /** One line on why the severity reads as it does, or undefined when the badge says it all. */
 function severityNote(event: Facts): string | undefined {
+  if (event.type === ASH) {
+    return ASH_SEVERITY_NOTE;
+  }
   if (isPrescribed(event)) {
     return "A planned, controlled fire, shown as minor whatever its size.";
   }
@@ -174,6 +178,9 @@ function keyFigures(event: Pick<HazardEvent, "type" | "attrs">): KeyFigure[] {
   if (event.type === CONFLICT) {
     return conflictFigures(event.attrs);
   }
+  if (event.type === ASH) {
+    return ashFigures(event.attrs);
+  }
   if (event.type === "earthquake") {
     return earthquakeFigures(event.attrs);
   }
@@ -186,6 +193,9 @@ type Timed = Pick<HazardEvent, "type" | "kind" | "startedAt" | "observedAt" | "u
 function closingTime(event: Timed): DetailTime[] {
   if (event.endedAt !== undefined) {
     return [{ label: "Ended", date: new Date(event.endedAt), dateOnly: false }];
+  }
+  if (event.type === ASH) {
+    return ashClosingTime(event);
   }
   const expires = attrDate(event.attrs, "expiresAt");
   if (expires === undefined) {

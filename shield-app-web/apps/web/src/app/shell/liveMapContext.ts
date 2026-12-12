@@ -45,7 +45,7 @@ interface LiveMap {
   shown: EventList | undefined;
   /** The shown events in display order: most severe, then newest, resolved last. */
   list: readonly HazardEvent[];
-  /** The hazards, then the conflicts layer's: what selects, and what ↑ ↓ step through. */
+  /** The hazards, then the conflicts and ash layers': what selects, and what ↑ ↓ step through. */
   known: readonly HazardEvent[];
   /** What the map draws: `known`, and the selection when it is in neither. */
   drawn: readonly HazardEvent[];
@@ -63,6 +63,8 @@ interface LiveMap {
   detections: MapFilters["detections"];
   /** Armed conflicts for the view, while that layer is on (W7, ADR 27): never in `list` or `clusters`. */
   conflicts: MapFilters["conflicts"];
+  /** Volcanic ash advisories for the view, while that layer is on (ADR 38): never in `list`. */
+  ash: MapFilters["ash"];
   /** Live arrivals in view the map hasn't animated in yet (W6). */
   arrivals: ReadonlySet<string>;
   /** The map has begun animating an arrival. */

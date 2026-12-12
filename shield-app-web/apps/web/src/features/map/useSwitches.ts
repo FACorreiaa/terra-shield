@@ -1,7 +1,12 @@
-import { Crosshair, History, Plane, Thermometer } from "lucide-react";
+import { CloudFog, Crosshair, History, Plane, Thermometer } from "lucide-react";
 import { useMemo } from "react";
 
-import { toggleShowsConflicts, toggleShowsDetections, useSavedFilters } from "@/features/filters/filterPrefs.ts";
+import {
+  toggleShowsAsh,
+  toggleShowsConflicts,
+  toggleShowsDetections,
+  useSavedFilters,
+} from "@/features/filters/filterPrefs.ts";
 import { useFlightsLayer } from "@/features/flights/flightsContext.ts";
 import { useReplay } from "@/features/replay/replayContext.ts";
 
@@ -11,9 +16,9 @@ const ACCENT_PRESSED = "bg-accent/14 text-accent hover:bg-accent/20";
 const REPLAY_PRESSED = "bg-warning/14 text-warning hover:bg-warning/20";
 const DETECTION_PRESSED = "bg-kind-detection/14 text-kind-detection hover:bg-kind-detection/20";
 
-/** The layers' switches, top to bottom as in the apps' control stack: flights, conflicts, heat. */
+/** The layers' switches, top to bottom as in the apps' control stack: flights, conflicts, ash, heat. */
 function useLayerSwitches(): readonly LayerSwitch[] {
-  const { showsDetections, showsConflicts } = useSavedFilters();
+  const { showsDetections, showsConflicts, showsAsh } = useSavedFilters();
   const { shown: showsFlights, toggle: toggleFlights } = useFlightsLayer();
   return useMemo(
     () => [
@@ -35,6 +40,15 @@ function useLayerSwitches(): readonly LayerSwitch[] {
         pressedClass: ACCENT_PRESSED,
         onToggle: toggleShowsConflicts,
       },
+      // Volcanic ash (ADR 38): aviation advisories, a layer beside hazards, off by default.
+      {
+        id: "ash",
+        label: "Volcanic ash",
+        icon: CloudFog,
+        pressed: showsAsh,
+        pressedClass: ACCENT_PRESSED,
+        onToggle: toggleShowsAsh,
+      },
       // Off by default (DESIGN.md §5). The word is "heat detections", never "fires".
       {
         id: "detections",
@@ -45,7 +59,7 @@ function useLayerSwitches(): readonly LayerSwitch[] {
         onToggle: toggleShowsDetections,
       },
     ],
-    [showsFlights, toggleFlights, showsConflicts, showsDetections],
+    [showsFlights, toggleFlights, showsConflicts, showsAsh, showsDetections],
   );
 }
 

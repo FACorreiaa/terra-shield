@@ -13,7 +13,10 @@ type Category = components["schemas"]["Category"];
 /** An armed-conflict event (UCDP, ADR 27): its own layer, never a hazard. */
 const CONFLICT = "conflict" satisfies EventType;
 
-/** Every type but `conflict`, in the apps' order: what the hazard filters offer and "all types" means. */
+/** Volcanic ash in the air (ADR 38): aviation advisories, opt-in like conflicts, never a hazard on the ground. */
+const ASH = "volcanic_ash" satisfies EventType;
+
+/** Every type but `conflict` and `volcanic_ash`, in the apps' order: what the hazard filters offer and "all types" means. */
 const HAZARD_TYPES: readonly HazardType[] = [
   "earthquake",
   "wildfire",
@@ -54,9 +57,9 @@ const KIND_PLURALS: Readonly<Record<EventKind, string>> = {
   detection: "heat detections",
 };
 
-/** An open wire `type` on the closed set: `conflict` kept, anything unknown `other`. */
+/** An open wire `type` on the closed set: `conflict` and `volcanic_ash` kept, anything unknown `other`. */
 function eventType(wire: string): EventType {
-  return wire === CONFLICT ? CONFLICT : hazardType(wire);
+  return wire === CONFLICT || wire === ASH ? wire : hazardType(wire);
 }
 
 /** "Earthquake", "Tropical cyclone", "Armed conflict"; an unknown type is "Other hazard". */
@@ -111,6 +114,7 @@ function kindPluralLabel(kind: EventKind): string {
 
 export type { Category, EventType };
 export {
+  ASH,
   CATEGORIES,
   CATEGORY_TYPES,
   categoryOf,

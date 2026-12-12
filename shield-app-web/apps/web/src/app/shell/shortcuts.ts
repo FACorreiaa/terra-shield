@@ -13,6 +13,7 @@ type Shortcut =
         | "world"
         | "detections"
         | "conflicts"
+        | "ash"
         | "flights"
         | "replay"
         | "next"
@@ -51,6 +52,7 @@ const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "h", does: "Show or hide satellite heat detections" },
   { keys: "a", does: "Show or hide live flights" },
   { keys: "c", does: "Show or hide armed conflicts" },
+  { keys: "v", does: "Show or hide volcanic ash" },
   { keys: "t", does: "Start replay, or go back to live" },
   { keys: "r", does: "Refresh now" },
   { keys: ",", does: "Settings" },
@@ -65,6 +67,7 @@ const SINGLE = new Map<string, Shortcut>([
   ["h", { action: "detections" }],
   ["a", { action: "flights" }],
   ["c", { action: "conflicts" }],
+  ["v", { action: "ash" }],
   ["t", { action: "replay" }],
   ["ArrowDown", { action: "next" }],
   ["ArrowUp", { action: "previous" }],
@@ -73,8 +76,8 @@ const SINGLE = new Map<string, Shortcut>([
   ["/", { action: "search" }],
   [",", { action: "settings" }],
 ]);
-const SECTION_KEYS = new Set(["1", "2", "3", "4", "5", "6"]);
-const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "flights", "replay"]);
+const SECTION_KEYS = new Set(["1", "2", "3", "4", "5"]);
+const LAYER_ACTIONS: ReadonlySet<string> = new Set(["detections", "conflicts", "ash", "flights", "replay"]);
 /**
  * Typing here, or keys these already use: radios move with arrows, and a dialog closes on Escape
  * without also clearing the selection behind it.

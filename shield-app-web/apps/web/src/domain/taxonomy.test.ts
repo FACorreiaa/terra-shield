@@ -19,11 +19,12 @@ import {
 } from "./taxonomy.ts";
 
 describe(eventType, () => {
-  it("keeps conflict and reads an unknown type as other", () => {
-    expect(["tropical_cyclone", "meteor", "conflict"].map((wire) => eventType(wire))).toStrictEqual([
+  it("keeps conflict and ash, and reads an unknown type as other", () => {
+    expect(["tropical_cyclone", "meteor", "conflict", "volcanic_ash"].map((wire) => eventType(wire))).toStrictEqual([
       "tropical_cyclone",
       "other",
       "conflict",
+      "volcanic_ash",
     ]);
   });
 });
@@ -43,6 +44,7 @@ describe(typeLabel, () => {
     ["tropical_cyclone", "Tropical cyclone"],
     ["heat", "Extreme heat"],
     ["conflict", "Armed conflict"],
+    ["volcanic_ash", "Volcanic ash"],
     ["meteor", "Other hazard"],
   ])("labels %s as %s", (wire, expected) => {
     expect(typeLabel(wire)).toBe(expected);

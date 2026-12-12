@@ -5,9 +5,13 @@ import { CONFLICT } from "@/domain/taxonomy.ts";
 
 import { useSelectedEvent } from "./useSelectedEvent.ts";
 
-/** Hazards, then the conflicts layer's: what selects, and what ↑ ↓ step through, in list order. */
-function knownEvents(list: readonly HazardEvent[], conflicts: readonly HazardEvent[]): readonly HazardEvent[] {
-  return conflicts.length === 0 ? list : [...list, ...conflicts];
+/** Hazards, then the conflicts and ash layers': what selects, and what ↑ ↓ step through, in list order. */
+function knownEvents(
+  list: readonly HazardEvent[],
+  conflicts: readonly HazardEvent[],
+  ash: readonly HazardEvent[] = [],
+): readonly HazardEvent[] {
+  return conflicts.length === 0 && ash.length === 0 ? list : [...list, ...conflicts, ...ash];
 }
 
 interface Drawing {
@@ -35,9 +39,9 @@ function drawnEvents(
   return [...known, selected];
 }
 
-interface ConflictLayer {
-  shown: boolean;
-  events: readonly HazardEvent[];
+interface SideLayers {
+  conflicts: { shown: boolean; events: readonly HazardEvent[] };
+  ash: { events: readonly HazardEvent[] };
 }
 
 interface MapLists {
@@ -58,16 +62,16 @@ interface Selection {
 }
 
 /**
- * The selection, looked up among hazards and conflicts alike (LiveMapModel `selectedEvent`), and
+ * The selection, looked up among hazards, conflicts and ash alike (LiveMapModel `selectedEvent`), and
  * what the map draws with it. In replay the selection's page is today's, so its copy is too, and the
  * map draws only what was there then.
  */
 function useLayerSelection(
   { selectedId, chosen }: { selectedId: string | undefined; chosen: HazardEvent | undefined },
   { list, current, replaying }: MapLists,
-  conflicts: ConflictLayer,
+  { conflicts, ash }: SideLayers,
 ): Selection {
-  const known = useMemo(() => knownEvents(list, conflicts.events), [list, conflicts.events]);
+  const known = useMemo(() => knownEvents(list, conflicts.events, ash.events), [list, conflicts.events, ash.events]);
   const { selected, detail, selectedShape } = useSelectedEvent(selectedId, replaying ? current : known, chosen);
   const gone = detail?.kind === "gone";
   const drawn = useMemo(
