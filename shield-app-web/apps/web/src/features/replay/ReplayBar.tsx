@@ -195,8 +195,11 @@ function CompactTimeline({ bar, now }: { bar: ReplayPosition; now: Date }): Reac
       >
         <ChevronLeft className="size-5" aria-hidden />
       </button>
-      <p aria-live="polite" className="flex min-w-0 flex-1 flex-col items-center text-center text-meta leading-tight">
-        <span className="truncate font-mono text-ink">{time}</span>
+      <p className="flex min-w-0 flex-1 flex-col items-center text-center text-meta leading-tight">
+        {/* The time is read when a step moves it; "ago" changes each minute and would be read each time. */}
+        <span aria-live="polite" className="truncate font-mono text-ink">
+          {time}
+        </span>
         <span className="text-muted">{ago}</span>
       </p>
       <button
