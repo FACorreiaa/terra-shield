@@ -407,10 +407,10 @@ func TestPollFailsOnRefusal(t *testing.T) {
 	}
 }
 
-// The source stays off until NOAA confirms its terms in writing (owner,
-// 2026-12-03; ADR 38): turning it on is a license decision, not a fix.
-func TestOffUntilLicenseConfirmed(t *testing.T) {
-	if info := New(nil, nil, nil).Info(); info.Enabled || !info.NonHazard {
+// On by the owner's call (2026-12-12; ADR 38), with NOAA's terms still
+// unconfirmed in writing: switching it off again is a license decision, not a fix.
+func TestOnByTheOwnersCall(t *testing.T) {
+	if info := New(nil, nil, nil).Info(); !info.Enabled || !info.NonHazard {
 		t.Fatalf("enabled %v, non-hazard %v", info.Enabled, info.NonHazard)
 	}
 }
