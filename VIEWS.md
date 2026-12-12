@@ -20,6 +20,7 @@ routes are those in `docs/ARCHITECTURE.md` §4. If a route changes there, update
 | Sources & attribution | From capsule menu | Sidebar "Sources" | `/sources` | `GET /v1/sources` | MVP |
 | Onboarding | First run, 3 cards | First run window | Landing hero at `/` (owner, 2026-11-19), replaces the cards | none | MVP |
 | Settings | From capsule | ⌘, window | `/settings` | (local) | MVP |
+| Ask (ADR 40) | Capsule button → takes over the sheet at medium | Toolbar button, ⌘K → inspector | Not built (web waits on the owner's queue) | `GET /v1/agent`, `POST /v1/agent/messages` (SSE), `DELETE /v1/agent/conversations/{id}` | MVP (last feature before release) |
 | Saved regions | Sheet header bookmark | Sidebar "Saved regions" | `/saved`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: none | **Phase 3, gated**; web built now |
 | Alert center | Sheet header bell | Sidebar "Alerts" | `/alerts`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: `/v1/stream` | **Phase 3, gated**; web built now |
 
@@ -62,6 +63,9 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `MapControls` | `layers, onLocate, onFitWorld` | Floating material buttons | local |
 | `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
+| `AskPanel` | `model: AskModel, mapContext, openEvent, openCountry, close` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
+| `AskTurnView` | `turn: AskTurn, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
+| `AskComposer` | `text, limit, isRunning, send, stop` | Text field, count near the limit, Send ⇄ Stop | local |
 | `SavedRegionCard` | `region, summary` | Mini-map, counts, `SeverityBadge`, last change | Phase 3 |
 | `RegionEditor` | `geometry?, filters` | Draw / pick country, name, filters | Phase 3 |
 | `AlertRow` | `alert{severity, urgency, certainty, kind, region, source, at, read}` | CAP axes as separate labelled fields | Phase 3 |
@@ -787,7 +791,17 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        advisory". Its times end with "Next advisory due". The severity note: "Advice for aviation
        about ash in the air. Advisories carry no severity; every one is shown as moderate." The kind
        stays the record's own, "Official warning". A volcano's "Also reported by" opens it too.
-10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
+10. **S3.11 Ask (ADR 40, `docs/agent.md`).** Apple first (mobile first).
+    - **Part A, merged 2026-12-12 (#121):** `shield-core` `AskService`, `AskModel` and `AskContext` from
+      `LiveMapModel`; `shield-api` `APIAskService`. Tests replay turns captured from the local stub (no key);
+      `AskSmokeTests` runs one over URLSession when `SHIELD_ASK_URL` is set.
+    - **Part B, the UI** (DESIGN §10.9), after #114: `AskPanel`, `AskTurnView`, `AskComposer`; the capsule
+      and toolbar entries; actions wired to `LiveMapModel` (fit and fly within the panel's room, filters with
+      Undo, layers, highlight ring cleared by a map tap); the stacked detail. Closing the panel calls
+      `stop()`. Built against `make run-ask-stub`.
+    - **Owner calls, 2026-12-12:** Ask takes over the iPhone sheet (no second sheet), and a citation stacks
+      the detail in the same panel with "‹ Ask". Still drafts: the `sparkles` glyph, ⌘K, the example questions.
+11. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
 
 ---
