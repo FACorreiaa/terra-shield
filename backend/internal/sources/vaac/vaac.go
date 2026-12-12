@@ -130,9 +130,9 @@ func (*Source) Info() domain.SourceInfo {
 		Scope:        "Volcanic ash clouds for aviation from the Washington VAAC (Mexico, Central and South America, Hawaii), with 6 to 18 hour forecasts",
 		Cadence:      "about every 6 hours per erupting volcano",
 		PollInterval: PollInterval,
-		// Off until NOAA confirms the terms in writing (owner, 2026-12-03;
-		// ADR 38). The worker registers the source but never polls it.
-		Enabled:   false,
+		// On by the owner's call (2026-12-12), not on NOAA's written word: the
+		// terms are still Shield's reading (ADR 38, sources-licensing.md).
+		Enabled:   true,
 		NonHazard: true,
 	}
 }
