@@ -38,8 +38,9 @@ type openaiConfig struct {
 	BaseURL         string `env:"OPENAI_BASE_URL"` // another compatible endpoint, or a local stub
 	Model           string `env:"OPENAI_MODEL"`
 	ReasoningEffort string `env:"OPENAI_REASONING_EFFORT"` // for reasoning models; unset sends none
-	// Prices are USD per million tokens; cached input is billed at its own
-	// rate, and OpenAI bills no cache writes.
+	// Prices are USD per million tokens; cached input has its own rate.
+	// Cache writes are counted as ordinary input (not verified against a
+	// bill; the live check compares).
 	PriceIn        *float64 `env:"OPENAI_PRICE_IN_PER_MTOK"`
 	PriceOut       *float64 `env:"OPENAI_PRICE_OUT_PER_MTOK"`
 	PriceCacheRead *float64 `env:"OPENAI_PRICE_CACHE_READ_PER_MTOK"`

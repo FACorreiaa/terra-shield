@@ -6,7 +6,9 @@
 //   - max_completion_tokens, not the deprecated max_tokens;
 //   - strict function tools: the neutral schema is already in the strict
 //     dialect (every property required, an optional one nullable, closed
-//     objects, no bounds), and well inside the documented limits;
+//     objects, no bounds), and well inside the documented limits. Strict
+//     is the model's promise, not a check: the tools parse every call
+//     themselves, and a bad one gets an error result;
 //   - a refusal, a content filter, a cut reply with nothing usable and any
 //     non-2xx fail over, except a 400 or 422 about the request itself; a
 //     429 for exhausted quota is out of credits.
@@ -288,7 +290,8 @@ func (s *session) Step(turn context.Context, tools []llm.ToolSpec, onText func(s
 }
 
 // usage splits the prompt into its uncached and cached parts: prompt_tokens
-// counts both. Cache writes are billed as input, so they stay in it.
+// counts both. The SDK's accumulator drops cache_write_tokens, so any cache
+// writes are counted as ordinary input (not verified against a bill).
 func usage(u *openai.CompletionUsage) llm.Usage {
 	cached := u.PromptTokensDetails.CachedTokens
 	return llm.Usage{

@@ -294,6 +294,15 @@ func TestSearchEventsUsesTheAPIParser(t *testing.T) {
 			t.Errorf("%s: accepted %s", name, in)
 		}
 	}
+	// Strict mode is the model's promise, not ours: a reply cut mid-call
+	// still reaches the tools, and every one answers with an error.
+	for _, name := range r.Names() {
+		for _, in := range []string{`{"limit":`, `not json`, `[]`} {
+			if res := run(t, r, turn, name, in); !res.IsError {
+				t.Errorf("%s accepted %s: %s", name, in, res.Content)
+			}
+		}
+	}
 }
 
 func TestCitationsArePointedAndReturned(t *testing.T) {

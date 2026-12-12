@@ -440,6 +440,23 @@ func TestParallelCalls(t *testing.T) {
 	}
 }
 
+// Arguments that are not JSON go to the tools as they came (the tools
+// answer with an error), and the transcript stays valid: arguments are a
+// string on the wire.
+func TestBrokenArgumentsPassThrough(t *testing.T) {
+	_, srv := newStub(t, sse(call(0, "call_1", `{"query":`), finish("tool_calls")))
+	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
+	sess.AddUser("q")
+	res, err := sess.Step(context.Background(), []llm.ToolSpec{searchTool}, nil)
+	if err != nil || len(res.Calls) != 1 || string(res.Calls[0].Input) != `{"query":` {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	sess.AddToolResults([]llm.ToolResult{{CallID: "call_1", Content: `{"error":"bad input"}`, IsError: true}}, "")
+	if native, err := sess.Native(); err != nil || !json.Valid(native) {
+		t.Errorf("transcript %s, %v", native, err)
+	}
+}
+
 func TestACallWithoutArgumentsGetsAnEmptyObject(t *testing.T) {
 	_, srv := newStub(t, sse(call(0, "call_1"), finish("tool_calls")))
 	sess, _ := provider(t, srv.URL, nil).NewSession("s", nil)
