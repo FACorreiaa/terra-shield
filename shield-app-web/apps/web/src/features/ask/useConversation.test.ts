@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { StreamEvent } from "@/domain/askTurn.ts";
+import type { AskAction, AskEffect, StreamEvent } from "@/domain/askTurn.ts";
 
 import type { AgentMessage, TurnEnd } from "./askApi.ts";
 import { useConversation } from "./useConversation.ts";
@@ -41,6 +41,7 @@ vi.mock(import("./askApi.ts"), () => ({
   },
 }));
 
+const MOVED: AskEffect = { kind: "moved" };
 const CONVERSATION = { name: "conversation", data: { id: "c1", provider: "anthropic", model: "m" } } as const;
 const FIT = { name: "action", data: { type: "map.fit", bbox: [-10, 38, -9, 39] } } as const;
 
@@ -61,7 +62,7 @@ describe(useConversation, () => {
 
   it("ignores what a stopped turn's stream still holds: no map move, no conversation", async () => {
     expect.hasAssertions();
-    const apply = vi.fn<(action: unknown) => boolean>(() => true);
+    const apply = vi.fn<(action: AskAction) => AskEffect | undefined>(() => MOVED);
     const { result } = renderHook(() => useConversation());
     act(() => {
       result.current.send("Hello", { context: {}, apply });
@@ -85,7 +86,7 @@ describe(useConversation, () => {
 
   it("starting over forgets the conversation here and on the server, even mid-turn", async () => {
     expect.hasAssertions();
-    const apply = vi.fn<(action: unknown) => boolean>(() => true);
+    const apply = vi.fn<(action: AskAction) => AskEffect | undefined>(() => MOVED);
     const { result } = renderHook(() => useConversation());
     act(() => {
       result.current.send("Hello", { context: {}, apply });
@@ -94,6 +95,8 @@ describe(useConversation, () => {
     act(() => {
       call.onEvent(CONVERSATION);
       result.current.startOver();
+      // Deleted only once the stopped turn has ended, so a save in flight can't outlive it.
+      expect(cleared).toStrictEqual([]);
       call.onEvent({ name: "conversation", data: { id: "late", provider: "anthropic", model: "m" } });
     });
     await waitFor(() => {
@@ -110,9 +113,9 @@ describe(useConversation, () => {
   it("carries the conversation on to the next question, and moves the map once per action", async () => {
     expect.hasAssertions();
     const moves: unknown[] = [];
-    const apply = (action: unknown): boolean => {
+    const apply = (action: AskAction): AskEffect => {
       moves.push(action);
-      return true;
+      return MOVED;
     };
     const { result } = renderHook(() => useConversation());
     act(() => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { emptyAnswerWords, errorWords, toolWords } from "./askWords.ts";
+import { DEFAULT_QUERY } from "./filters.ts";
 
 describe(errorWords, () => {
   it("gives a turn limit's wait in words", () => {
@@ -27,7 +28,14 @@ describe(toolWords, () => {
 });
 
 describe(emptyAnswerWords, () => {
-  it("calls a map move done", () => {
-    expect(emptyAnswerWords(true)).toBe("Map moved.");
+  const none = { moved: false, changed: false, filters: undefined };
+
+  it("calls a map move done, and a layer or filter change an update", () => {
+    expect(emptyAnswerWords({ ...none, moved: true })).toBe("Map moved.");
+    expect(emptyAnswerWords({ ...none, changed: true })).toBe("Map updated.");
+    expect(emptyAnswerWords({ ...none, filters: { before: DEFAULT_QUERY, after: DEFAULT_QUERY } })).toBe(
+      "Map updated.",
+    );
+    expect(emptyAnswerWords(none)).toBe("No answer this time. Try asking another way.");
   });
 });

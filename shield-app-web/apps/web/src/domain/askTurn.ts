@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { EventQuery } from "./filters.ts";
+
 /**
  * One Ask turn as the panel shows it (docs/agent.md "Stream events"), built from the stream's events
  * by `applyEvent`. Pure, so the order rules are tested without a server.
@@ -26,7 +28,14 @@ interface AskTurn {
   retryAfter: number | undefined;
   /** A client action moved the map, so an answer with no text still did something. */
   moved: boolean;
+  /** A client action changed what the map shows (a layer, a ring) without moving it. */
+  changed: boolean;
+  /** The filters before the turn's first `filters.set` and after its last, for Undo. */
+  filters: { before: EventQuery; after: EventQuery } | undefined;
 }
+
+/** What one applied client action did, as the turn records it. */
+type AskEffect = { kind: "moved" } | { kind: "changed" } | { kind: "filters"; before: EventQuery; after: EventQuery };
 
 const actionSchema = z.looseObject({ type: z.string() });
 
@@ -82,7 +91,17 @@ function startTurn(id: number, question: string): AskTurn {
     error: undefined,
     retryAfter: undefined,
     moved: false,
+    changed: false,
+    filters: undefined,
   };
+}
+
+/** The turn after one of its actions applied: Undo goes back to the filters before the first change. */
+function withEffect(turn: AskTurn, effect: AskEffect): AskTurn {
+  if (effect.kind === "filters") {
+    return { ...turn, filters: { before: turn.filters?.before ?? effect.before, after: effect.after } };
+  }
+  return effect.kind === "moved" ? { ...turn, moved: true } : { ...turn, changed: true };
 }
 
 type Handlers = {
@@ -123,5 +142,5 @@ function endTurn(turn: AskTurn, how: Ending): AskTurn {
   return { ...turn, ...how, tool: undefined };
 }
 
-export type { AskAction, AskTurn, StreamEvent, TurnStatus };
-export { applyEvent, endTurn, parseEvent, startTurn };
+export type { AskAction, AskEffect, AskTurn, StreamEvent, TurnStatus };
+export { applyEvent, endTurn, parseEvent, startTurn, withEffect };

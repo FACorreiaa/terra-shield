@@ -1,3 +1,4 @@
+import { WINDOW_WORDS } from "./askFilters.ts";
 import type { EventQuery } from "./filters.ts";
 import { WINDOWS } from "./filters.ts";
 import type { Region } from "./regions.ts";
@@ -23,7 +24,6 @@ interface AskState {
   regions: readonly Region[];
 }
 
-const WINDOW_WORDS = ["1h", "6h", "24h", "7d"] as const;
 const BOX_SIDES = 4;
 
 function parseBbox(bbox: string | undefined): Bbox | undefined {
@@ -61,7 +61,7 @@ function regionOf(region: Region): Record<string, unknown> {
 }
 
 /** The `context` for one message. Undefined values drop out when it is sent as JSON, as the server expects. */
-function askContext(state: AskState): Record<string, unknown> {
+function askContext(state: AskState): Record<string, unknown> & { filters: Record<string, unknown> } {
   const { selection, page } = state;
   return {
     bbox: parseBbox(state.bbox),

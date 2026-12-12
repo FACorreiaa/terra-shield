@@ -1,3 +1,5 @@
+import type { AskTurn } from "./askTurn.ts";
+
 /**
  * Ask's words (ADR 40, docs/agent.md): what a lookup is doing, and why a turn ended without an answer.
  * New copy, recorded in VIEWS.md for the owner's verdict.
@@ -60,9 +62,12 @@ function errorWords(code: string, retryAfter?: number): string {
   return ERROR_WORDS[code] ?? "Something went wrong answering this. Try again.";
 }
 
-/** An answer that is only an action ("Zoom to Lisbon") is done, not empty. */
-function emptyAnswerWords(moved: boolean): string {
-  return moved ? "Map moved." : "No answer this time. Try asking another way.";
+/** An answer that is only an action ("Zoom to Lisbon", "Show heat") is done, not empty. */
+function emptyAnswerWords(turn: Pick<AskTurn, "moved" | "changed" | "filters">): string {
+  if (turn.moved) {
+    return "Map moved.";
+  }
+  return turn.changed || turn.filters !== undefined ? "Map updated." : "No answer this time. Try asking another way.";
 }
 
 export { emptyAnswerWords, errorWords, toolWords };

@@ -2,14 +2,24 @@ import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useRef, useState } from "react";
 
 import type { AskTurn, StreamEvent } from "@/domain/askTurn.ts";
-import { applyEvent, endTurn, startTurn } from "@/domain/askTurn.ts";
+import { applyEvent, endTurn, startTurn, withEffect } from "@/domain/askTurn.ts";
 
 import type { AgentMessage, TurnEnd } from "./askApi.ts";
 import { askTurn, clearConversation } from "./askApi.ts";
 import type { SendOptions } from "./askState.ts";
 
 /** The capabilities this panel applies (docs/agent.md "Client actions"); the model offers no others. */
-const CAPABILITIES = ["map.fit", "map.flyTo", "event.open", "country.open"];
+const CAPABILITIES = [
+  "map.fit",
+  "map.flyTo",
+  "filters.set",
+  "layer.set:detections",
+  "layer.set:conflicts",
+  "layer.set:flights",
+  "event.open",
+  "country.open",
+  "events.highlight",
+];
 
 type Update = (turn: AskTurn) => AskTurn;
 
@@ -64,6 +74,8 @@ function useConversation(): Conversation {
   const [provider, setProvider] = useState<string>();
   const conversation = useRef<string>(undefined);
   const request = useRef<AbortController>(undefined);
+  /** A conversation New conversation forgot while its turn was still running: deleted once that turn ends. */
+  const forgotten = useRef<string>(undefined);
 
   const send = useCallback((question: string, { context, apply }: SendOptions) => {
     if (request.current !== undefined) {
@@ -84,8 +96,9 @@ function useConversation(): Conversation {
         conversation.current = event.data.id;
         setProvider((was) => was ?? event.data.provider);
       }
-      if (event.name === "action" && apply(event.data)) {
-        update((turn) => ({ ...turn, moved: true }));
+      const effect = event.name === "action" ? apply(event.data) : undefined;
+      if (effect !== undefined) {
+        update((turn) => withEffect(turn, effect));
       }
       update((turn) => applyEvent(turn, event));
     };
@@ -98,6 +111,12 @@ function useConversation(): Conversation {
     const after = (): void => {
       request.current = undefined;
       setRunning(false);
+      // The server may still be saving the stopped turn: deleting before it ends could leave it kept.
+      const gone = forgotten.current;
+      forgotten.current = undefined;
+      if (gone !== undefined) {
+        void clearConversation(gone);
+      }
     };
     void run({ body, signal: controller.signal, onEvent, update, after });
   }, []);
@@ -107,11 +126,15 @@ function useConversation(): Conversation {
   }, []);
 
   const startOver = useCallback(() => {
-    request.current?.abort();
     const id = conversation.current;
     conversation.current = undefined;
-    if (id !== undefined) {
-      void clearConversation(id);
+    if (request.current === undefined) {
+      if (id !== undefined) {
+        void clearConversation(id);
+      }
+    } else {
+      forgotten.current = id;
+      request.current.abort();
     }
     setTurns([]);
     setProvider(undefined);
