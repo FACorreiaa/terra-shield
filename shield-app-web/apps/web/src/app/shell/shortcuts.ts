@@ -42,6 +42,7 @@ const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: "3", does: "Saved regions" },
   { keys: "4", does: "Alerts" },
   { keys: "5", does: "Sources" },
+  { keys: "6", does: "Ask, when it is on" },
   { keys: "/", does: "Search countries and events in view" },
   { keys: "↑ ↓", does: "Previous or next event in the list" },
   { keys: "Esc", does: "End the search, then clear the selection, then close the country" },

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 
 import { unreadCount, useAlertState } from "@/features/alerts/alertStore.ts";
+import { useAsk } from "@/features/ask/askState.ts";
 import { keepSelection } from "@/lib/keepSelection.ts";
 
 import { LISTED_SECTIONS } from "./sections.ts";
@@ -22,10 +23,13 @@ function UnreadBadge(): ReactElement | undefined {
 
 /** The sidebar's sections. */
 function SectionNav(): ReactElement {
+  // Ask is listed only while the server has a model on (ADR 40).
+  const askOn = useAsk().info !== undefined;
+  const listed = LISTED_SECTIONS.filter((section) => section.id !== "ask" || askOn);
   return (
     <nav aria-label="Sections" className="px-2">
       <ul className="flex flex-col gap-0.5">
-        {LISTED_SECTIONS.map((section) => (
+        {listed.map((section) => (
           <li key={section.id}>
             <Link
               to={section.to}

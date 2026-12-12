@@ -270,7 +270,7 @@ extension APIEventProvider {
 /// The generated client wraps transport and decoding failures in `ClientError`, whose
 /// description is a debug dump. The UI words failures from the underlying error (`URLError`
 /// for "offline" vs "server not responding"), so unwrap it here.
-private func unwrapping<T>(_ call: () async throws -> T) async throws -> T {
+func unwrapping<T>(_ call: () async throws -> T) async throws -> T {
     do {
         return try await call()
     } catch let error as ClientError {

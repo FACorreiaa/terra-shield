@@ -139,7 +139,7 @@ func call(index int, id string, argParts ...string) string {
 
 func finish(reason string) string { return chunk(`{}`, reason) }
 
-const usageChunk = `{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"gpt-test","choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":40,"total_tokens":1240,"prompt_tokens_details":{"cached_tokens":900,"audio_tokens":0},"completion_tokens_details":{"reasoning_tokens":10}}}`
+const usageChunk = `{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"gpt-test","choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":40,"total_tokens":1240,"prompt_tokens_details":{"cached_tokens":900,"cache_write_tokens":200,"audio_tokens":0},"completion_tokens_details":{"reasoning_tokens":10}}}`
 
 func sse(parts ...string) reply {
 	return reply{status: http.StatusOK, body: role() + strings.Join(parts, "") + data(usageChunk) + data("[DONE]")}
@@ -269,8 +269,8 @@ func TestToolStepReplaysTranscriptExactly(t *testing.T) {
 		string(res.Calls[0].Input) != `{"query":"q","types":["earthquake"],"limit":null}` {
 		t.Fatalf("calls = %+v", res.Calls)
 	}
-	// prompt_tokens counts the cached part too.
-	if res.Usage != (llm.Usage{InputTokens: 300, OutputTokens: 40, CacheReadTokens: 900}) {
+	// prompt_tokens counts the cached reads and the cache writes too.
+	if res.Usage != (llm.Usage{InputTokens: 100, OutputTokens: 40, CacheReadTokens: 900, CacheWriteTokens: 200}) {
 		t.Errorf("usage = %+v", res.Usage)
 	}
 
@@ -379,7 +379,7 @@ func TestFinishReasons(t *testing.T) {
 				if after, _ := sess.Native(); string(after) != string(before) {
 					t.Error("a failed step changed the transcript")
 				}
-				if res.Usage.InputTokens != 300 {
+				if res.Usage.InputTokens != 100 || res.Usage.CacheWriteTokens != 200 {
 					t.Errorf("a failed step still meters its tokens: usage %+v", res.Usage)
 				}
 				return

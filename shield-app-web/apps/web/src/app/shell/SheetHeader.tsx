@@ -4,6 +4,7 @@ import { use } from "react";
 import { CompactStatStrip } from "@/features/monitor/StatStrip.tsx";
 import { useReplay } from "@/features/replay/replayContext.ts";
 
+import { AskButton } from "./AskButton.tsx";
 import { MapSearchBox } from "./MapSearchBox.tsx";
 import { useMapSearch } from "./mapSearchContext.ts";
 import { RestingDetent } from "./sheetDetents.ts";
@@ -13,9 +14,13 @@ import type { Page } from "./usePage.ts";
 import { usePage } from "./usePage.ts";
 
 /** The section's name, for screen readers: the field and the numbers say it on screen. */
-function title({ onMap, regionId }: Page, replaying: boolean): string {
+function title(page: Page, replaying: boolean): string {
+  const { onMap, regionId } = page;
   if (onMap) {
     return replaying ? "Replay" : "Live events";
+  }
+  if (page.ask) {
+    return "Ask";
   }
   return regionId === undefined ? "Countries" : "Saved regions";
 }
@@ -44,9 +49,10 @@ function SheetHeader(): ReactElement {
           <div className="min-w-0 flex-1">
             <MapSearchBox cancel />
           </div>
-          {/* Saved, Alerts and Sources open from the sheet's header (DESIGN.md §10 shells); the results need the room. */}
+          {/* Ask, Saved, Alerts and Sources open from the sheet's header (DESIGN.md §10 shells); the results need the room. */}
           {active ? undefined : (
             <>
+              <AskButton />
               <SavedButton />
               <AlertsButton />
               <SourcesButton />
