@@ -72,5 +72,17 @@ jobs:
       - name: Formatting
         run: golangci-lint fmt --diff ./...
 
+  # Findings are printed, not enforced; see the Makefile.
+  nilaway:
+    name: NilAway (report only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: make nilaway
+
   # image.yml (build, push ghcr, promote PR into LuminaVaultInfra) lands with
   # S0.7/S0.8, once the GitHub repo and INFRA_TOKEN exist.
