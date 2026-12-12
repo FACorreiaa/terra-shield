@@ -40,7 +40,7 @@ function MobileChrome({ children, onInsets }: MobileChromeProps): ReactElement {
   }
   useSearchDetent(detent, setDetent, selectedId);
 
-  const rest = usePhoneInsets(onInsets);
+  const rest = usePhoneInsets(onInsets, detent);
 
   return (
     <RestingDetent value={detent}>

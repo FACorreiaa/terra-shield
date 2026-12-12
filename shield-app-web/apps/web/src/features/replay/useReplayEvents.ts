@@ -9,6 +9,7 @@ import type { View } from "@/domain/viewport.ts";
 import { LoadFailureError } from "@/features/events/useEvents.ts";
 import { sameSession, useLastGood, useSession } from "@/features/map/layerSession.ts";
 import { api } from "@/lib/api/client.ts";
+import { noteServerTime } from "@/lib/serverClock.ts";
 
 /** The server caches a past minute this long: it changes only when rows are deleted. */
 const FRAME_MS = 300_000;
@@ -44,10 +45,14 @@ async function ask(query: ReplayQuery, at: Date, signal: AbortSignal): Promise<A
   }
 }
 
-/** One frame. A browser whose clock runs ahead asks for a minute that hasn't come: the server's now, then. */
+/**
+ * One frame. A browser whose clock runs ahead asks for a minute that hasn't come: the server's now,
+ * then, and the bar moves onto the server's clock so it stops asking.
+ */
 async function requestReplay(query: ReplayQuery, at: Date, signal: AbortSignal): Promise<EventList> {
   let answer = await ask(query, at, signal);
   if ("refused" in answer && answer.refused === "replay_future" && answer.server !== undefined) {
+    noteServerTime(answer.server, Date.now());
     answer = await ask(query, answer.server, signal);
   }
   if ("list" in answer) {

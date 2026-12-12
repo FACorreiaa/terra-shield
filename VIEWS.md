@@ -731,7 +731,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        default) and "90 d", in steps of 10 minutes, 1 hour and 6 hours; a slider, with a step
        button on each side ("1 hour earlier" / "1 hour later"); the time chosen and how long ago it
        was; "Areas are shown as they are now."; and "Back to live". Another range keeps the time
-       where it can.
+       where it can. On a phone with the sheet up the bar keeps one row (a step each way, the time,
+       how long ago, "Back to live"), so an open event leaves about 250 px of map at 390 × 844
+       instead of 160 (owner, 2026-12-12); down at peek the whole bar is back.
+     - **The server's clock:** a browser whose clock runs ahead is told so by the server's first
+       refusal, and the bar moves onto the server's time; it never names a minute that hasn't come.
      - **Never mistaken for live:** the status reads "Replay · 1 Dec, 14:00 UTC" in `warning`, dated
        by the answer on the map and not by the slider, so it changes when the map does. Offline it
        is "Offline · 1 Dec, 14:00 UTC". The list's title is "Replay". On a phone the capsule drops

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
 import { current, frameAt, startReplay, withRange } from "@/domain/replay.ts";
-import { useNow } from "@/lib/useNow.ts";
+import { serverNow, useServerNow } from "@/lib/serverClock.ts";
 
 import { onLeaveReplay } from "./leaveReplay.ts";
 import type { Replay } from "./replayContext.ts";
@@ -32,15 +32,16 @@ function ReplayProvider({ onMap, goToMap, children }: ReplayProviderProps): Reac
     [],
   );
   // The grid ends at the present, however long the bar was open or held off the Monitor; the time it
-  // stands at stays put.
-  const now = useNow();
+  // stands at stays put. The present is the server's: a browser clock that runs ahead would name
+  // minutes that haven't come.
+  const now = useServerNow();
   const bar = useMemo(() => (onMap && held !== undefined ? current(held, now) : undefined), [onMap, held, now]);
   const replaying = bar !== undefined;
   const show = useCallback((position: number) => {
-    setHeld((was) => (was === undefined ? was : { ...current(was, new Date()), position }));
+    setHeld((was) => (was === undefined ? was : { ...current(was, serverNow()), position }));
   }, []);
   const setRange = useCallback((range: ReplayRange) => {
-    setHeld((was) => (was === undefined ? was : withRange(was, range, new Date())));
+    setHeld((was) => (was === undefined ? was : withRange(was, range, serverNow())));
   }, []);
   const close = useCallback(() => {
     setHeld(undefined);
@@ -50,14 +51,14 @@ function ReplayProvider({ onMap, goToMap, children }: ReplayProviderProps): Reac
       setHeld(undefined);
       return;
     }
-    setHeld((was) => was ?? startReplay(new Date()));
+    setHeld((was) => was ?? startReplay(serverNow()));
     if (!onMap) {
       goToMap();
     }
   }, [replaying, onMap, goToMap]);
   const value = useMemo<Replay>(
-    () => ({ bar, at: bar === undefined ? undefined : frameAt(bar), show, setRange, toggle, close }),
-    [bar, show, setRange, toggle, close],
+    () => ({ bar, at: bar === undefined ? undefined : frameAt(bar), now, show, setRange, toggle, close }),
+    [bar, now, show, setRange, toggle, close],
   );
   return <ReplayContext value={value}>{children}</ReplayContext>;
 }
