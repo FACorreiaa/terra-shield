@@ -37,8 +37,11 @@ extension LiveMapModel {
 /// What an Ask action leaves for the view to do: the camera and navigation, which need the
 /// sheet or inspector's room. Everything else `perform(_:)` does itself.
 public enum AskMapMove: Sendable, Hashable {
-    /// Frame this box (`map.fit`, and `map.flyTo` as the box it would show).
+    /// Frame this box in the room left (`map.fit`).
     case frame(GeoBox)
+    /// Move to this box's centre at this box's scale: its width is what the whole map's width shows
+    /// (`map.flyTo`). Framed like `frame`, a zoom would come out smaller in the room a sheet leaves.
+    case fly(GeoBox)
     /// The event is being opened (`open(eventID:)`): show its detail.
     case openEvent(UUID)
     case openCountry(iso2: String)
@@ -54,7 +57,7 @@ extension LiveMapModel {
         case .fit(let box):
             return .frame(box)
         case .flyTo(let point, let zoom):
-            return .frame(flyBox(to: point, zoom: zoom))
+            return .fly(flyBox(to: point, zoom: zoom))
         case .setFilters(let change):
             let previous = query
             let next = change.applied(to: previous)

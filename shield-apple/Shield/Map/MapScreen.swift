@@ -18,6 +18,9 @@ struct MapScreen: View {
     @State private var askStack: AskFront?
     /// What was already open when Ask opened: it stays open, under the panel.
     @State private var frontBeforeAsk: Set<AskFront> = []
+    /// Mac and iPad: a country Ask opened, stacked in the inspector. The sidebar's own country
+    /// (`country`) stays as the reader left it.
+    @State private var askCountry: CountryOverview?
     @State private var fitWorldRequest = 0
     @State private var search = MapSearch()
     @State private var showsFilters = false
@@ -59,6 +62,7 @@ struct MapScreen: View {
             }
             .onChange(of: ask?.isOpen) { _, open in
                 askStack = nil
+                askCountry = nil
                 frontBeforeAsk = open == true ? Set(fronts) : []
                 #if os(iOS)
                 if open == true, !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
@@ -86,6 +90,13 @@ struct MapScreen: View {
                 guard !Task.isCancelled, let box = country.summary.map({ $0.country.mapBox(for: $0.events) })
                         ?? country.country?.mapBox(for: []) else { return }
                 focus = MapFocus(region: MKCoordinateRegion(box))
+            }
+            .task(id: askCountry.map(ObjectIdentifier.init)) {
+                guard let askCountry else { return }
+                await askCountry.load()
+                guard !Task.isCancelled, let box = askCountry.summary.map({ $0.country.mapBox(for: $0.events) })
+                        ?? askCountry.country?.mapBox(for: []) else { return }
+                focus = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast)
             }
             // The map refreshed, changed or not: an overview older than a minute follows it.
             .onChange(of: model.lastSuccess) {
@@ -208,16 +219,17 @@ struct MapScreen: View {
                     askBack()
                     return .handled
                 }
+                // Ask in front: Esc closes it, not a selection hidden under it.
+                if let ask, ask.isOpen {
+                    ask.close()
+                    return .handled
+                }
                 if model.selectedEventID != nil || model.selectedAircraftHex != nil || model.selectedBaseID != nil
                     || model.selectedHistoricID != nil {
                     model.selectedEventID = nil
                     model.selectedAircraftHex = nil
                     model.selectedBaseID = nil
                     model.selectedHistoricID = nil
-                    return .handled
-                }
-                if let ask, ask.isOpen {
-                    ask.close()
                     return .handled
                 }
                 guard country != nil else { return .ignored }
@@ -306,7 +318,12 @@ struct MapScreen: View {
                     } else {
                         VStack(spacing: 0) {
                             if askShowsStack { AskBackBar(back: askBack) }
-                            selectionInspector
+                            if case .country? = front, let askCountry {
+                                CountryView(overview: askCountry, model: model, close: askBack,
+                                            selectEvent: { model.select($0) })
+                            } else {
+                                selectionInspector
+                            }
                         }
                         .background(Color.panel)
                         .inspectorColumnWidth(min: 320, ideal: 350, max: 380)
@@ -725,7 +742,11 @@ struct MapScreen: View {
         if let id = model.selectedBaseID, model.selectedBase != nil { all.append(.base(id)) }
         if let id = model.selectedHistoricID, model.selectedHistoricSite != nil { all.append(.site(id)) }
         if let id = model.selectedEventID, model.selectedEvent != nil { all.append(.event(id)) }
-        if !isSplit, let country { all.append(.country(ObjectIdentifier(country))) }
+        if isSplit {
+            if let askCountry { all.append(.country(ObjectIdentifier(askCountry))) }
+        } else if let country {
+            all.append(.country(ObjectIdentifier(country)))
+        }
         return all
     }
 
@@ -738,7 +759,7 @@ struct MapScreen: View {
     private func askBack() {
         switch askStack {
         case .country?:
-            closeCountry()
+            if isSplit { askCountry = nil } else { closeCountry() }
         default:
             model.selectedEventID = nil
             model.selectedAircraftHex = nil
@@ -751,7 +772,16 @@ struct MapScreen: View {
         AskPanel(ask: ask, country: country?.iso2, openEvent: { id in
             ask.map.open(eventID: id)
             handle(.openEvent(id))
-        }, close: ask.close)
+        }, close: ask.close, editingChanged: { editing in
+            #if os(iOS)
+            // Typing needs the room, as search does; sending brings the map back into view.
+            if editing, !isSplit, detent != .large { withAnimation(ShieldMotion.spring) { detent = .large } }
+            #endif
+        }, sent: {
+            #if os(iOS)
+            if !isSplit, detent == .large { withAnimation(ShieldMotion.spring) { detent = .medium } }
+            #endif
+        })
     }
 
     /// iPhone: Ask's entry sits in the status capsule while Ask is offered.
@@ -769,19 +799,9 @@ struct MapScreen: View {
     private func handle(_ move: AskMapMove) {
         switch move {
         case .frame(let box):
-            let target = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast)
-            #if os(iOS)
-            if !isSplit, detent == .large {
-                // Down to medium first, so the move happens where it can be seen.
-                withAnimation(ShieldMotion.spring) { detent = .medium }
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    focus = target
-                }
-                return
-            }
-            #endif
-            focus = target
+            frame(box, keepsScale: false)
+        case .fly(let box):
+            frame(box, keepsScale: true)
         case .openEvent(let id):
             // Already selected when Ask opened: nothing changes, so stack it here.
             if model.selectedEventID == id, ask?.isOpen == true { askStack = front }
@@ -789,11 +809,35 @@ struct MapScreen: View {
             if !isSplit, detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
             #endif
         case .openCountry(let iso2):
-            if isSplit, section != .monitor { go(.monitor) }
-            open(search.countries.first { $0.iso2 == iso2 }, iso2: iso2)
+            let known = search.countries.first { $0.iso2 == iso2 }
+            if isSplit {
+                // Stacked in the inspector beside the conversation (DESIGN.md §10.9).
+                model.selectedEventID = nil
+                askCountry = CountryOverview(iso2: iso2, known: known, provider: model.provider)
+            } else {
+                open(known, iso2: iso2)
+            }
         case .filtersChanged:
             break
         }
+    }
+
+
+    /// An Ask move, seen: on iPhone the sheet comes down from large first.
+    private func frame(_ box: GeoBox, keepsScale: Bool) {
+        let target = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast, keepsScale: keepsScale)
+        #if os(iOS)
+        if !isSplit, detent == .large {
+            // Down to medium first, so the move happens where it can be seen.
+            withAnimation(ShieldMotion.spring) { detent = .medium }
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                focus = target
+            }
+            return
+        }
+        #endif
+        focus = target
     }
 
     // MARK: Map

@@ -10,9 +10,17 @@ struct AskPanel: View {
     /// A citation was tapped: open its event (it stacks over the panel).
     var openEvent: (UUID) -> Void
     var close: () -> Void
+    /// The composer gained or lost focus (iPhone: the sheet makes room for the keyboard).
+    var editingChanged: (Bool) -> Void = { _ in }
+    /// A question went out (iPhone: the sheet goes back down, so Ask's map moves are seen).
+    var sent: () -> Void = {}
 
-    @State private var text = ""
     @FocusState private var composerFocused: Bool
+
+    private var text: String {
+        get { ask.draft }
+        nonmutating set { ask.draft = newValue }
+    }
 
     private var model: AskModel { ask.model }
 
@@ -38,18 +46,21 @@ struct AskPanel: View {
                                     await ask.citations.resolve(turn.citations, known: ask.map.event(id:))
                                 }
                         }
+                        openingNotice
                         Color.clear.frame(height: 1).id(Self.bottom)
                     }
                     .padding(ShieldSpace.s4)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Back from something stacked: the conversation as it was, at its latest turn.
+                .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                 // Follow the answer as it streams, and each new question.
                 .onChange(of: model.turns.last?.answer) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                 .onChange(of: model.turns.count) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                 .onChange(of: model.turns.last?.outcome) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
             }
             Rectangle().fill(Color.ink.opacity(ShieldAlpha.hairline)).frame(height: 1)
-            AskComposer(text: $text, limit: model.info?.messageLimit,
+            AskComposer(text: Bindable(ask).draft, limit: model.info?.messageLimit,
                         isRunning: model.isRunning,
                         isEnabled: { if case .on = model.status { true } else { false } }(),
                         canSend: model.canSend(text),
@@ -68,6 +79,15 @@ struct AskPanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
         // `GET /v1/agent` each time the panel opens: providers, limit and disclaimer may have changed.
         .task { await model.refresh() }
+        .onChange(of: composerFocused) { _, focused in editingChanged(focused) }
+        #if DEBUG
+        // Automation: `SHIELD_ASK_FOCUS=1` puts the cursor in the composer (keyboard checks).
+        .task {
+            guard ProcessInfo.processInfo.environment["SHIELD_ASK_FOCUS"] == "1" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            composerFocused = true
+        }
+        #endif
         // VoiceOver reads an answer once it is finished, not each piece as it streams.
         .onChange(of: model.turns.last?.outcome) { _, outcome in
             guard outcome == .answered, let turn = model.turns.last else { return }
@@ -208,6 +228,27 @@ struct AskPanel: View {
         guard model.canSend(question) else { return }
         ask.send(question, country: country)
         if question == text { text = "" }
+        composerFocused = false
+        sent()
+    }
+
+    /// A citation or `event.open` that is still loading, or didn't open: said here, since its
+    /// detail never comes up over the panel.
+    @ViewBuilder
+    private var openingNotice: some View {
+        switch ask.map.relatedOpening {
+        case .loading?:
+            HStack(spacing: ShieldSpace.s2) {
+                ProgressView().controlSize(.small)
+                Text("Opening the event…").font(ShieldFont.meta).foregroundStyle(Color.muted)
+            }
+        case .failed?:
+            AskNotice(text: "That event didn’t open. Try again.")
+        case .gone?:
+            AskNotice(text: "Its source no longer lists that event.")
+        case nil:
+            EmptyView()
+        }
     }
 }
 

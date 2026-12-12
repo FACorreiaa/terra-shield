@@ -124,6 +124,9 @@ struct MapFocus: Equatable {
     let region: MKCoordinateRegion
     /// False jumps instead of flying (Ask's moves under Reduce Motion).
     var animated = true
+    /// The region's width is what the whole map shows: keep that scale and centre it in the room
+    /// left, instead of fitting the region into it (Ask's `map.flyTo`).
+    var keepsScale = false
 
     static func == (a: MapFocus, b: MapFocus) -> Bool { a.id == b.id }
 }

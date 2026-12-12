@@ -28,6 +28,8 @@ final class AskController {
     /// Moves not yet taken by the map screen, oldest first.
     private(set) var moves: [Move] = []
     private(set) var undo: Undo?
+    /// The question being typed: kept while something stacks over the panel, and across closing.
+    var draft = ""
 
     init(service: any AskService, map: LiveMapModel) {
         self.map = map
@@ -95,7 +97,8 @@ final class AskController {
 
     #if DEBUG
     /// Automation (`SHIELD_ASK_SIMULATE`): one action as if Ask had sent it, for those the local
-    /// stub never sends. `filters`, `layer`, `country:PT`, `open:<event id>`.
+    /// stub never sends. `filters`, `layer`, `country:PT`, `open:<event id>`, `fly` (Madrid, at
+    /// today's zoom) or `fly:<zoom>`, which log the zoom before and after.
     func simulate(_ name: String) {
         let parts = name.split(separator: ":", maxSplits: 1).map(String.init)
         switch parts.first {
@@ -103,6 +106,13 @@ final class AskController {
         case "layer": perform(.setLayer(.conflicts, on: true))
         case "country" where parts.count == 2: perform(.openCountry(iso2: parts[1]))
         case "open" where parts.count == 2: if let id = UUID(uuidString: parts[1]) { perform(.openEvent(id)) }
+        case "fly":
+            print("SHIELD_ASK_SIMULATE zoom before", map.viewport.zoom, map.viewport.box.longitudeSpan)
+            perform(.flyTo(Coordinate(latitude: 40.42, longitude: -3.70), zoom: parts.count == 2 ? Double(parts[1]) : nil))
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                print("SHIELD_ASK_SIMULATE zoom after", map.viewport.zoom, map.viewport.box.longitudeSpan)
+            }
         default: break
         }
     }

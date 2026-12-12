@@ -100,12 +100,12 @@ private func loaded(_ p: AskMapProvider) async -> LiveMapModel {
         #expect(m.perform(.openCountry(iso2: "pt")) == .openCountry(iso2: "PT"))
     }
 
-    /// `map.flyTo` becomes the box it would show: two zoom steps in is a quarter of the degrees;
+    /// `map.flyTo` becomes the box the whole map would show: two zoom steps in is a quarter of the degrees;
     /// no zoom keeps today's; near ±180° the box wraps instead of running off the map.
     @Test func flyingIsFramingAroundThePoint() async {
         let m = await loaded(AskMapProvider()) // 10° wide at zoom 6
         let point = Coordinate(latitude: 19.42, longitude: -155.29)
-        guard case .frame(let box)? = m.perform(.flyTo(point, zoom: 8)) else { Issue.record("no frame"); return }
+        guard case .fly(let box)? = m.perform(.flyTo(point, zoom: 8)) else { Issue.record("no fly"); return }
         #expect(abs(box.longitudeSpan - 2.5) < 1e-9)
         #expect(abs((box.minLongitude + box.maxLongitude) / 2 - point.longitude) < 1e-9)
         #expect(abs(m.flyBox(to: point, zoom: nil).longitudeSpan - 10) < 1e-9)

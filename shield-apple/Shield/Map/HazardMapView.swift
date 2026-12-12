@@ -90,7 +90,8 @@ struct HazardMapView {
         if let focus, focus.id != coordinator.focusID {
             coordinator.focusID = focus.id
             coordinator.lastFocus = (focus.region, .now, bottomCover)
-            coordinator.show(focus.region, bottomCover: bottomCover, animated: focus.animated)
+            coordinator.show(focus.region, bottomCover: bottomCover, animated: focus.animated,
+                             keepsScale: focus.keepsScale)
         } else if let pending = coordinator.pendingFocus {
             coordinator.show(pending.region, bottomCover: bottomCover)
         } else if let last = coordinator.lastFocus, last.cover != bottomCover,
@@ -472,7 +473,7 @@ struct HazardMapView {
         /// itself; the padding keeps clear of the status capsule and the controls. A point-sized
         /// region (a small town) still shows its surroundings. Works across ±180°, where the
         /// rect simply runs past the world's edge.
-        func show(_ region: MKCoordinateRegion, bottomCover: CGFloat, animated: Bool = true) {
+        func show(_ region: MKCoordinateRegion, bottomCover: CGFloat, animated: Bool = true, keepsScale: Bool = false) {
             guard let map else { return }
             // Before the map has a real size (launch), keep the focus for the next update.
             guard map.bounds.width > 120, map.bounds.height > 240 else {
@@ -480,6 +481,26 @@ struct HazardMapView {
                 return
             }
             pendingFocus = nil
+            #if os(iOS)
+            let padding = UIEdgeInsets(top: 104, left: 24, bottom: 24, right: 72 + trailingCover)
+            let margins = map.directionalLayoutMargins.bottom
+            #else
+            let padding = NSEdgeInsets(top: 72, left: 32, bottom: 56, right: 80)
+            let margins: CGFloat = 0
+            #endif
+            if keepsScale {
+                // The room left, in points; the region's degrees per point over the whole width kept
+                // across it, and its height following the room's shape so the width decides.
+                let roomWidth = max(map.bounds.width - padding.left - padding.right, 1)
+                let roomHeight = max(map.bounds.height - padding.top - padding.bottom - margins, 1)
+                let lonSpan = max(region.span.longitudeDelta * roomWidth / map.bounds.width, 0.0005)
+                let width = MKMapSize.world.width * lonSpan / 360
+                let center = MKMapPoint(region.center)
+                let height = width * roomHeight / roomWidth
+                let rect = MKMapRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+                map.setVisibleMapRect(rect, edgePadding: padding, animated: animated)
+                return
+            }
             let latSpan = max(region.span.latitudeDelta, 0.5)
             let lonSpan = max(region.span.longitudeDelta, 0.5)
             let north = MKMapPoint(CLLocationCoordinate2D(latitude: min(region.center.latitude + latSpan / 2, 85),
@@ -489,11 +510,6 @@ struct HazardMapView {
             let width = MKMapSize.world.width * lonSpan / 360
             let center = MKMapPoint(region.center)
             let rect = MKMapRect(x: center.x - width / 2, y: north.y, width: width, height: south.y - north.y)
-            #if os(iOS)
-            let padding = UIEdgeInsets(top: 104, left: 24, bottom: 24, right: 72 + trailingCover)
-            #else
-            let padding = NSEdgeInsets(top: 72, left: 32, bottom: 56, right: 80)
-            #endif
             map.setVisibleMapRect(rect, edgePadding: padding, animated: animated)
         }
 

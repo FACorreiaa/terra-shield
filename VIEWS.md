@@ -849,12 +849,14 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
     - **Part B, the UI** (DESIGN §10.9): `AskPanel`, `AskTurnView`, `AskComposer` and `AskController`
       (the conversation for this launch, the open panel, map moves, the Undo toast); the capsule and toolbar
       (⌘K) entries; `LiveMapModel.perform(_:)` applies filters, layers and `event.open` (`open(eventID:)`),
-      and hands fit/fly back as a box to frame in the panel's room; `AskCitations` resolves cited ids into
+      and hands fit/fly back as boxes for the screen; `AskCitations` resolves cited ids into
       rows (from the map, else `/v1/events/{id}`); the accent highlight ring, style only (a highlighted event
       in a cluster or off the map shows none), cleared by any map tap; the stacked detail and country.
-      Closing the panel calls `stop()`. Built against `make run-ask-stub`; DEBUG `SHIELD_ASK=1`,
-      `SHIELD_ASK_SEND`, `SHIELD_ASK_SIMULATE` drive it. On Mac and iPad `country.open` opens the country in
-      the sidebar, where countries live there, and Ask stays in the inspector (owner to confirm).
+      On Mac and iPad a country Ask opens stacks in the inspector; the sidebar keeps its own. `map.flyTo`
+      keeps the map's scale and centres the point in the room left; `map.fit` frames the box in it. On
+      iPhone the sheet goes large while typing and back to medium on send. Closing the panel calls `stop()`.
+      Built against `make run-ask-stub`; DEBUG `SHIELD_ASK=1`, `SHIELD_ASK_SEND`, `SHIELD_ASK_FOCUS`,
+      `SHIELD_ASK_SIMULATE` drive it.
     - **Owner calls, 2026-12-12:** Ask takes over the iPhone sheet (no second sheet), and a citation stacks
       the detail in the same panel with "‹ Ask". Still drafts: the `sparkles` glyph, ⌘K, the example questions.
 11. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
