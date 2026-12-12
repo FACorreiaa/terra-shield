@@ -8,9 +8,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"shield/internal/agent/messages/stub"
@@ -21,6 +25,18 @@ func main() {
 	delay := flag.Duration("delay", 60*time.Millisecond, "pause between streamed words")
 	flag.Parse()
 	srv := &http.Server{Addr: *addr, Handler: stub.Handler(*delay), ReadHeaderTimeout: 5 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		<-ctx.Done()
+		// Open streams end when their clients do; give them a moment, then go.
+		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
 	log.Printf("Ask stub on http://%s (scripted, no model, no key)", *addr)
-	log.Fatal(srv.ListenAndServe())
+	err := srv.ListenAndServe()
+	stop()
+	if !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
 }
