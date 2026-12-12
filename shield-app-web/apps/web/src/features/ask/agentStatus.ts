@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { z } from "zod";
 
 import { api } from "@/lib/api/client.ts";
@@ -23,7 +24,9 @@ interface AgentStatus {
 const KEY = ["agent"] as const;
 /** Asked again this often: a budget spent today comes back at midnight UTC, a key set later turns Ask on. */
 const INFO_MS = 600_000;
-const SERVER_ERROR = 500;
+const NOT_FOUND = 404;
+/** Asked again this often while Ask is not on: a phone waking with no signal finds it again soon. */
+const NOT_ON_MS = 60_000;
 
 const refusalSchema = z.object({ code: z.string() });
 
@@ -42,7 +45,9 @@ async function request(client: QueryClient, signal: AbortSignal): Promise<AgentS
     if (code === "agent_resting") {
       return { kind: "resting", info: last };
     }
-    const off = code === "agent_off" || response.status < SERVER_ERROR;
+    // Off only when the server says so, or has no Ask at all; a refusal of any other kind (a rate
+    // limit, a proxy's error) is out of reach for now, with Retry.
+    const off = code === "agent_off" || response.status === NOT_FOUND;
     return { kind: off ? "off" : "unreachable", info: last };
   } catch {
     // Offline, or the server didn't answer.
@@ -57,15 +62,13 @@ function useAgentStatus(): { status: AgentStatus | undefined; retry: () => void 
     queryKey: KEY,
     queryFn: ({ signal }) => request(client, signal),
     staleTime: INFO_MS,
-    refetchInterval: INFO_MS,
+    refetchInterval: (query) => (query.state.data?.kind === "on" ? INFO_MS : NOT_ON_MS),
     retry: false,
   });
-  return {
-    status: data,
-    retry: () => {
-      void refetch();
-    },
-  };
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+  return { status: data, retry };
 }
 
 export type { AgentStatus };

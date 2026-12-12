@@ -1,6 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 
-import { answering, ask, field, QUAKE, serve, sse } from "./askStub.ts";
+import { answering, ask, field, QUAKE, serve, sse, said } from "./askStub.ts";
 import { expect, test } from "./fixtures.ts";
 
 function eventsWith(page: Page, matches: (url: URL) => boolean): Promise<Request> {
@@ -44,7 +44,7 @@ test.describe("ask actions, desktop", () => {
     const heat = page.getByRole("button", { name: "Satellite heat detections" });
     await expect(heat).toHaveAttribute("aria-pressed", "false");
     await ask(page, "Show satellite heat");
-    await expect(page.getByText("Map updated", { exact: true })).toBeVisible();
+    await expect(said(page).getByText("Map updated", { exact: true })).toBeVisible();
     await expect(heat).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -60,7 +60,7 @@ test.describe("ask actions, desktop", () => {
     );
     await page.goto("/ask");
     await ask(page, "Show bases");
-    await expect(page.getByText("No answer this time. Try asking another way.")).toBeVisible();
+    await expect(said(page).getByText("No answer this time. Try asking another way.")).toBeVisible();
     await expect(page.getByText("Filters changed")).toHaveCount(0);
   });
 });

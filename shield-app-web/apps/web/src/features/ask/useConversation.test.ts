@@ -11,6 +11,8 @@ interface Call {
   signal: AbortSignal;
   onEvent: (event: StreamEvent) => void;
   finish: (end: TurnEnd) => void;
+  /** The stream breaks mid-read, as a dropped connection does. */
+  fail: () => void;
 }
 
 const calls = vi.hoisted((): Call[] => []);
@@ -18,7 +20,7 @@ const cleared = vi.hoisted((): string[] => []);
 
 vi.mock(import("./askApi.ts"), () => ({
   // The turn ends when the test finishes it, or rejects when it is stopped, as fetch does.
-  askTurn: async ({ body, signal, onEvent }: Omit<Call, "finish">): Promise<TurnEnd> => {
+  askTurn: async ({ body, signal, onEvent }: Omit<Call, "finish" | "fail">): Promise<TurnEnd> => {
     const gate = new TransformStream<TurnEnd, TurnEnd>();
     const writer = gate.writable.getWriter();
     signal.addEventListener("abort", () => {
@@ -30,6 +32,9 @@ vi.mock(import("./askApi.ts"), () => ({
       onEvent,
       finish: (end) => {
         void writer.write(end);
+      },
+      fail: () => {
+        void writer.abort(new TypeError("network error"));
       },
     });
     const { value } = await gate.readable.getReader().read();
@@ -58,6 +63,21 @@ describe(useConversation, () => {
     cleanup();
     calls.length = 0;
     cleared.length = 0;
+  });
+
+  it("calls a stream that breaks mid-answer cut off, not stopped", async () => {
+    expect.hasAssertions();
+    const { result } = renderHook(() => useConversation());
+    act(() => {
+      result.current.send("Hello", { context: {}, apply: () => undefined });
+    });
+    act(() => {
+      lastCall().fail();
+    });
+    await waitFor(() => {
+      expect(result.current.running).toBe(false);
+    });
+    expect(result.current.turns[0]).toMatchObject({ status: "error", error: "cut_off" });
   });
 
   it("ignores what a stopped turn's stream still holds: no map move, no conversation", async () => {

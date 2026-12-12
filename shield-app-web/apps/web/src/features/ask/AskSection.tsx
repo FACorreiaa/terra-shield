@@ -1,10 +1,11 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import type { ReactElement } from "react";
-import { use, useCallback, useEffect } from "react";
+import type { ReactElement, RefObject } from "react";
+import { use, useCallback, useEffect, useRef } from "react";
 
 import { SheetDetentSetter } from "@/app/shell/sheetDetents.ts";
 import { useIsWide } from "@/app/shell/useBreakpoint.ts";
+import { clearHighlight } from "@/features/map/highlight.ts";
 
 import { AskConversation } from "./AskConversation.tsx";
 import { AskCountry } from "./AskCountry.tsx";
@@ -42,21 +43,28 @@ function AskHeader({
 }
 
 /**
- * Leaving Ask, by ✕ or for another section, stops a running answer: its actions would move a map
- * nobody is reading beside (DESIGN.md §10.9 "Closing"). The conversation stays for the next visit.
- * On a phone Ask opens at half height, so the map and every move Ask makes stay in view.
+ * On a phone Ask opens at half height, so the map and every move Ask makes stay in view. Leaving it
+ * stops a running answer (`useAskUpkeep`); the conversation stays for the next visit.
  */
-function useAskVisit(stop: () => void): void {
+function useHalfHeight(): void {
   const setDetent = use(SheetDetentSetter);
   useEffect(() => {
     setDetent?.("medium");
   }, [setDetent]);
-  useEffect(
-    () => () => {
-      stop();
-    },
-    [stop],
-  );
+}
+
+/** New conversation: forgets this one, clears its ring, and puts the keyboard in the empty field. */
+function useStartOver(startOver: () => void): [RefObject<HTMLElement | null>, () => void] {
+  const section = useRef<HTMLElement>(null);
+  const restart = useCallback(() => {
+    startOver();
+    clearHighlight();
+    // The button goes with the conversation: focus would otherwise fall to the page.
+    requestAnimationFrame(() => {
+      section.current?.querySelector("textarea")?.focus();
+    });
+  }, [startOver]);
+  return [section, restart];
 }
 
 /**
@@ -67,11 +75,11 @@ function AskSection(): ReactElement {
   const ask = useAsk();
   const { country } = useSearch({ from: "/_app/ask" });
   const navigate = useNavigate();
-  useAskVisit(ask.stop);
+  useHalfHeight();
+  const [section, startOver] = useStartOver(ask.startOver);
   const close = useCallback(() => {
-    ask.stop();
     void navigate({ to: "/map", search: {} });
-  }, [ask, navigate]);
+  }, [navigate]);
   const retry = useCallback(() => {
     ask.retry();
   }, [ask]);
@@ -79,10 +87,10 @@ function AskSection(): ReactElement {
     void navigate({ to: "/ask", search: (previous) => ({ ...previous, country: undefined }) });
   }, [navigate]);
   return (
-    <section aria-label="Ask" className="flex min-h-full flex-col">
+    <section ref={section} aria-label="Ask" className="flex min-h-full flex-col">
       {country === undefined ? undefined : <AskCountry iso2={country} onBack={back} />}
       <div hidden={country !== undefined} className="flex min-h-full flex-1 flex-col">
-        <AskHeader onStartOver={ask.turns.length === 0 ? undefined : ask.startOver} onClose={close} />
+        <AskHeader onStartOver={ask.turns.length === 0 ? undefined : startOver} onClose={close} />
         <AskNotice status={ask.status} onRetry={retry} />
         {ask.info === undefined ? undefined : <AskConversation info={ask.info} paused={ask.status !== "on"} />}
       </div>

@@ -830,6 +830,12 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        "That assistant isn’t available now. Start a new conversation.", "You’re offline.", "Ask
        can’t be reached right now.", else "Ask couldn’t take that question. Try again.", each with
        "Ask again".
+     - **Endings for screen readers:** once a turn ends, its answer or ending ("Map moved", "Stopped",
+       why there is none) is read once; "Ask again" is off while another answer is being written.
+       A stream that breaks mid-answer (the connection dropped) reads "The answer was cut off. Ask
+       again.", never "Stopped". A turn refused because Ask is resting, off or out of reach checks
+       Ask's status at once; while it is not on, it is checked every minute. New conversation clears
+       the answer's ring and puts the keyboard in the field; leaving Ask clears the ring too.
      - **Web deviations from DESIGN §10.9:** on a desktop Ask stays in the sidebar, with event
        detail in the right inspector (owner 2026-12-12); the privacy line sits in the intro; "Map
        updated" (no Apple string) for an answer that only changed a layer, the filters or the ring;
@@ -850,8 +856,10 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
          and brings the phone's sheet to half height. Only drawn markers are ringed: an event inside
          a cluster or hidden by the filters has no ring until it is drawn. The next question, or any
          tap on the map, clears it. Citations are never ringed on their own.
-     - **Context sent:** the view, zoom, projection, filters, layers, selection, the open country or
-       region, and saved regions as name and box (a country region as its code). Never a location.
+     - **Context sent:** the view, zoom, projection, filters, layers, selection, and saved regions as
+       name and box (a country region as its code). Never a location. The open country or region is
+       sent too, but Ask has its own section on the web, so while it is open no country or region
+       page is: those fields go empty (web deviation).
      - **Privacy** gains an "Ask" part, read from the server: the models that are on, by name and
        company, what goes to them, and that a conversation is kept 24 hours or until a new one.
 10. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,

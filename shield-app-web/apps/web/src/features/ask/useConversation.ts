@@ -47,12 +47,16 @@ interface Run {
   after: () => void;
 }
 
-/** Runs one request to its end; a Stop (an abort) ends the turn as stopped. */
+/**
+ * Runs one request to its end. A Stop (an abort) ends the turn as stopped; a stream that breaks for
+ * any other reason mid-answer (the connection dropped) was cut off, and says so with "Ask again".
+ */
 async function run({ body, signal, onEvent, update, after }: Run): Promise<void> {
   try {
     update(ended(await askTurn({ body, signal, onEvent })));
   } catch {
-    update((turn) => endTurn(turn, { status: "stopped" }));
+    const how = signal.aborted ? { status: "stopped" as const } : { status: "error" as const, error: "cut_off" };
+    update((turn) => endTurn(turn, how));
   }
   after();
 }

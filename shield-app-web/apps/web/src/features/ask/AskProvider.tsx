@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useAgentStatus } from "./agentStatus.ts";
 import type { Ask } from "./askState.ts";
 import { AskContext } from "./askState.ts";
+import { useAskUpkeep } from "./useAskUpkeep.ts";
 import { useConversation } from "./useConversation.ts";
 
 /**
@@ -14,6 +15,7 @@ function AskProvider({ children }: { children: ReactNode }): ReactElement {
   const { status, retry } = useAgentStatus();
   const conversation = useConversation();
   const { turns, running, provider, send, stop, startOver } = conversation;
+  useAskUpkeep({ turns, stop, refresh: retry });
   const info = status?.info;
   const kind = status?.kind;
   const label = info?.providers.find((each) => each.id === provider)?.label;
