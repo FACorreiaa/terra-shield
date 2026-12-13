@@ -13,6 +13,9 @@
 # Re-exclude inside the allowed directories (later lines win).
 **/*_test.go
 **/testdata/
+# The one fixture shipped in the binary: cmd/aircraft-replay's canned flights
+# (internal/sources/adsblol/replay.go embeds it).
+!internal/sources/adsblol/testdata/point.json
 **/.DS_Store
 # sqlc inputs (generated code is committed) and test-only helpers.
 db/queries/
