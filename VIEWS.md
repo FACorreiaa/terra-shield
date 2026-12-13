@@ -768,6 +768,20 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
      - **Empty:** "No active events in this view from covered sources at {time}." **Too far back:**
        "Replay goes back 90 days." A frame that fails to load leaves the last one up, with its time.
+     - **Apple (2026-12-13; layout approved by the owner):** the same bar, words and rules. The clock
+       button is under Layers on an iPhone and after the layers' switches on the Mac and iPad, with
+       ⌥⌘R (a draft; ⌥⌘T is the Mac's Show or Hide Toolbar). The bar is under the status on an
+       iPhone, one row of it unless the sheet is at peek, and along the map's bottom on the Mac and
+       iPad. Military bases and historic sites stay, since they are places. What differs:
+       - **Ask ends replay** (owner): its answers are about now. A country's page and the Countries
+         section pause it, as the web's other sections do, and closing them picks it up again.
+       - **The server's clock** comes from the last live answer's `generatedAt`, since the generated
+         client doesn't hand over the `Date` header.
+       - **A page that can't load today's copy** shows the frame's and says so, in new words for the
+         owner's verdict: "This page shows the event as it was then. Today’s didn’t load."
+       - **VoiceOver** hears the new time once the map has changed, not on every step of the slider.
+       - **Limit:** a minute from before the server began recording reads "No active events in this
+         view…", which says more than Shield knows. Fixed once the app reads `recordedSince`.
    - **Privacy** (`/privacy`), a page of the site like the landing page, with no map: linked from the
      footer and from Settings' "On this device". New words, for the owner's verdict: "Aegis Terra has no
      accounts, no tracking and no ads. What you save stays in this browser.", then what is kept in

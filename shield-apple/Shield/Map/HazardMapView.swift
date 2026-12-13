@@ -75,7 +75,7 @@ struct HazardMapView {
             selectedID: model.selectedEventID,
             highlighted: highlighted,
             localClustering: model.viewport.zoom >= MapViewport.detailZoom,
-            staleSources: Set(model.sources.values.filter { $0.isStale() }.map(\.id))
+            staleSources: model.staleSources
         )
         coordinator.apply(conflicts: model.conflicts)
         coordinator.apply(ash: model.ash)

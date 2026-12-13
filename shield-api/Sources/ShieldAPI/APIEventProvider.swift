@@ -94,6 +94,43 @@ public struct APIEventProvider: HazardEventProvider {
         }
     }
 
+    public var supportsReplay: Bool { true }
+
+    /// The map at a past minute (ADR 39). Nothing is matched again here: the filters count as of
+    /// then, and the server has applied them.
+    public func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame {
+        let q = Operations.ReplayEvents.Input.Query(query, in: viewport, at: at)
+        switch try await unwrapping({ try await client.replayEvents(query: q, headers: .jsonOnly) }) {
+        case .ok(let ok):
+            let list = try ok.body.json
+            return ReplayFrame(
+                snapshot: MapSnapshot(
+                    events: try list.events.map(HazardEvent.init),
+                    clusters: list.clusters.compactMap(EventCluster.init),
+                    truncated: list.truncated,
+                    generatedAt: list.generatedAt
+                ),
+                // The server always names the minute; without one it is the minute asked for.
+                asOf: list.asOf ?? at
+            )
+        case .notModified:
+            throw APIError.unexpectedNotModified
+        case .badRequest(let r):
+            let body = try? r.body.json
+            switch body?.code {
+            case "replay_too_old": throw ReplayRefusal.tooOld
+            case "replay_future": throw ReplayRefusal.future
+            default: throw APIError.server(status: 400, body?.reason)
+            }
+        case .tooManyRequests(let r):
+            throw APIError.rateLimited(retryAfter: r.headers.retryAfter)
+        case .serviceUnavailable:
+            throw APIError.unavailable
+        case .default(let status, let r):
+            throw APIError.server(status: status, try? r.body.json.reason)
+        }
+    }
+
     public var supportsAircraft: Bool { true }
 
     /// Live flights (ADR 28). The caller keeps `box` within 4 cells of 5° (`AircraftArea.fits`);
@@ -323,6 +360,20 @@ extension Operations.ListEvents.Input.Headers {
     /// `/v1/events` answers GeoJSON whenever `Accept` names it, and the generated default
     /// offers both types; the map reads the list shape, so ask for JSON only.
     static let jsonOnly = Self(accept: [.init(contentType: .json)])
+}
+
+extension Operations.ReplayEvents.Input.Headers {
+    /// As for the live list.
+    static let jsonOnly = Self(accept: [.init(contentType: .json)])
+}
+
+extension Operations.ReplayEvents.Input.Query {
+    /// The live list's filters without `status` (the server refuses it) and `since` (ignored).
+    init(_ query: EventQuery, in viewport: MapViewport, at: Date) {
+        let live = Operations.ListEvents.Input.Query(query.inReplay, now: at)
+        self.init(at: at, bbox: viewport.box.parameter, zoom: viewport.zoom, _type: live._type,
+                  severity: live.severity, kind: live.kind, country: live.country)
+    }
 }
 
 extension Operations.ListEvents.Input.Query {

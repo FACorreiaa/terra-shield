@@ -138,7 +138,7 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         ProcessInfo.processInfo.environment["SHIELD_UITEST_API"] ?? "http://localhost:8080"
     }
 
-    private nonisolated static func apiAnswers() -> Bool {
+    nonisolated static func apiAnswers() -> Bool {
         guard let url = URL(string: api + "/v1/sources") else { return false }
         var request = URLRequest(url: url)
         request.timeoutInterval = 3

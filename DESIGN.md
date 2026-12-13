@@ -258,6 +258,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 | ⌘R | Refresh now |
 | ⌘0 | Fit world |
 | ⌥⌘A · ⌥⌘B · ⌥⌘C · ⌥⌘E · ⌥⌘L · ⌥⌘V | Layers: flights · bases · conflicts · heat detections · historic sites · volcanic ash (⌥⌘V is a draft; not ⌥⌘H, the app menu's Hide Others; avoid ⌥⌘D, which shows and hides the Dock everywhere) |
+| ⌥⌘R | Replay, or back to live (VIEWS W10; a draft) |
 | ↑ / ↓ | Previous / next event in list |
 | Esc | Clear selection |
 | ⌘, | Settings |

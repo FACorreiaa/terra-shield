@@ -8,7 +8,10 @@ struct FilterSheet: View {
     @Bindable var model: LiveMapModel
     var done: () -> Void
 
-    private var canReset: Bool { model.query.canReset || model.showsDetections }
+    private var canReset: Bool {
+        // In replay, only what counts there.
+        model.isReplaying ? !model.shownQuery.isDefault : model.query.canReset || model.showsDetections
+    }
 
     var body: some View {
         ScrollView {
@@ -21,8 +24,15 @@ struct FilterSheet: View {
                 }
                 section("Minimum severity") { severityPicker }
                 section("Kind") { kindToggles }
-                section("Status") { statusToggle } // above the window: it switches the window on
-                section("Ended in the last") { windowPicker }
+                if model.isReplaying {
+                    Text(ReplayWords.filtersNote)
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    section("Status") { statusToggle } // above the window: it switches the window on
+                    section("Ended in the last") { windowPicker }
+                }
                 if model.provider.supportsHistoric {
                     section("Historic sites") {
                         historicToggles
@@ -47,8 +57,8 @@ struct FilterSheet: View {
             ToolbarItem(placement: .cancellationAction) {
                 if canReset {
                     Button("Reset") {
-                        model.query = EventQuery(country: model.query.country)
-                        model.showsDetections = false
+                        model.resetFilters()
+                        if !model.isReplaying { model.showsDetections = false }
                     }
                 }
             }
@@ -136,10 +146,13 @@ struct FilterSheet: View {
                         else if model.query.kinds.count > 1 { model.query.kinds.remove(kind) }
                     }
                 ), disabled: on && model.query.kinds.count == 1)
-                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
+                if kind != EventQuery.eventKinds.last || !model.isReplaying {
+                    Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
+                }
             }
-            // The FIRMS layer, the same switch as the map's ⌥⌘E control. Off by default (§5).
-            kindRow(.detection, isOn: $model.showsDetections, disabled: false)
+            // The FIRMS layer, the same switch as the map's ⌥⌘E control. Off by default (§5), and
+            // hidden with its layer in replay.
+            if !model.isReplaying { kindRow(.detection, isOn: $model.showsDetections, disabled: false) }
         }
         .padding(.horizontal, ShieldSpace.s3)
         .background(Color.ink.opacity(ShieldAlpha.hairline / 2), in: RoundedRectangle(cornerRadius: ShieldRadius.md))

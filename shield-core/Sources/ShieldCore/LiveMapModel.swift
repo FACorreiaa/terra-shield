@@ -21,12 +21,16 @@ public final class LiveMapModel {
     }
 
     public let provider: any HazardEventProvider
-    public private(set) var snapshot: MapSnapshot?
+    /// What the map and the list show: the live events, or in replay (ADR 39) the frame's.
+    public var snapshot: MapSnapshot? { isReplaying ? replayFrame?.snapshot : liveSnapshot }
+    private var liveSnapshot: MapSnapshot?
     public private(set) var detections: DetectionLayer = .empty
     /// Detections were asked for and could not be loaded.
     public private(set) var detectionsFailed = false
-    public private(set) var phase: Phase = .loading
-    /// When `snapshot` was received.
+    /// The last load of what `snapshot` shows.
+    public var phase: Phase { isReplaying ? framePhase : livePhase }
+    private var livePhase: Phase = .loading
+    /// When the live events were received.
     public private(set) var lastSuccess: Date?
     public private(set) var viewport: MapViewport = .world
     /// From `/v1/sources`, for per-source staleness (DESIGN.md §5). Kept from the last success.
@@ -89,8 +93,9 @@ public final class LiveMapModel {
     /// The conflicts layer; off by default. Saved with the filters.
     public var showsConflicts = false {
         didSet {
-            guard showsConflicts != oldValue, !restoring else { return }
+            guard showsConflicts != oldValue else { return }
             if !showsConflicts { conflicts = nil; conflictsFailed = false }
+            guard !restoring else { return }
             save()
             reload()
         }
@@ -105,8 +110,9 @@ public final class LiveMapModel {
     /// The ash layer; off by default. Saved with the filters.
     public var showsAsh = false {
         didSet {
-            guard showsAsh != oldValue, !restoring else { return }
+            guard showsAsh != oldValue else { return }
             if !showsAsh { ash = nil; ashFailed = false }
+            guard !restoring else { return }
             save()
             reload()
         }
@@ -324,8 +330,9 @@ public final class LiveMapModel {
     /// The FIRMS layer; off by default (DESIGN.md §5). Saved with the filters.
     public var showsDetections = false {
         didSet {
-            guard showsDetections != oldValue, !restoring else { return }
+            guard showsDetections != oldValue else { return }
             if !showsDetections { detections = .empty; detectionsFailed = false }
+            guard !restoring else { return }
             save()
             reload()
         }
@@ -373,9 +380,20 @@ public final class LiveMapModel {
         return detail.geometry
     }
 
-    /// The event's source has missed three polls (DECISIONS #8): fade it, don't hide it.
+    /// The event's source has missed three polls (DECISIONS #8): fade it, don't hide it. Never in
+    /// replay: that its source is quiet today says nothing about then.
     public func isStale(_ event: HazardEvent) -> Bool {
+        !isReplaying && isStaleToday(event)
+    }
+
+    /// For the event's own page, which is today's in replay too.
+    public func isStaleToday(_ event: HazardEvent) -> Bool {
         sources[event.source]?.isStale(now: now()) ?? false
+    }
+
+    /// The sources whose events the map fades.
+    public var staleSources: Set<String> {
+        isReplaying ? [] : Set(sources.values.filter { $0.isStale(now: now()) }.map(\.id))
     }
 
     /// The map itself has not refreshed for three refresh intervals, e.g. after failures.
@@ -387,6 +405,16 @@ public final class LiveMapModel {
 
     public var selectedEvent: HazardEvent? {
         guard let selectedEventID else { return nil }
+        // In replay the page is today's: the detail's copy, or until it loads the live map's. The
+        // frame's own has the severity of then, so it comes last.
+        if isReplaying {
+            switch selectedDetail {
+            case .loaded(let detail) where detail.event.id == selectedEventID: return detail.event
+            case .gone(let last?, _): return last
+            default: break
+            }
+            if let live = liveSnapshot?.events.first(where: { $0.id == selectedEventID }) { return live }
+        }
         if let shown = snapshot?.events.first(where: { $0.id == selectedEventID }) { return shown }
         if let conflict = conflicts?.events.first(where: { $0.id == selectedEventID }) { return conflict }
         if let advisory = ash?.events.first(where: { $0.id == selectedEventID }) { return advisory }
@@ -530,8 +558,10 @@ public final class LiveMapModel {
     @ObservationIgnored private var restoring = false
 
     private func save() {
-        filterStore?.save(SavedFilters(query: query, showsDetections: showsDetections, showsConflicts: showsConflicts,
-                                       showsAsh: showsAsh, showsBases: showsBases, showsHistoric: showsHistoric,
+        // Replay hides these three; what is saved is how the live map has them.
+        let layers = heldLayers ?? HeldLayers(self)
+        filterStore?.save(SavedFilters(query: query, showsDetections: layers.detections,
+                                       showsConflicts: layers.conflicts, showsAsh: layers.ash, showsBases: showsBases, showsHistoric: showsHistoric,
                                        historicKinds: historicKinds,
                                        historicWorldHeritageOnly: historicWorldHeritageOnly))
     }
@@ -562,7 +592,7 @@ public final class LiveMapModel {
         while !Task.isCancelled {
             try? await Task.sleep(for: interval)
             if Task.isCancelled { return }
-            reload()
+            if isReplaying { keepReplayCurrent() } else { reload() }
         }
     }
 
@@ -619,11 +649,11 @@ public final class LiveMapModel {
             streamReady = true
             lastStreamActivity = now()
             // The stream is open before this load, so no change can fall between the two.
-            reload()
+            if !isReplaying { reload() }
         case .reset:
-            reload()
+            if !isReplaying { reload() }
         case .created(let event):
-            if streamReady { noteArrival(event) }
+            if streamReady, !isReplaying { noteArrival(event) }
             apply(.upsert(event))
         case .upsert(let event):
             // An event chosen outside the map's list keeps up too: it may never be in the snapshot.
@@ -631,7 +661,8 @@ public final class LiveMapModel {
             if event.id == selectedEventID { loadSelectedArea(keepingCurrent: true) }
             // The answer on its way may predate this change: ask again.
             if relatedOpening == .loading(event.id) { openRelated(event.id) }
-            guard let snapshot else { return }
+            // A past frame never takes a live change; leaving replay loads the live map.
+            guard !isReplaying, let snapshot = liveSnapshot else { return }
             let shown = snapshot.events.contains { $0.id == event.id }
             let inView = viewport.box.contains(event.centroid)
             guard shown || inView else { return }
@@ -641,7 +672,7 @@ public final class LiveMapModel {
             }
             var events = snapshot.events.filter { $0.id != event.id }
             if inView, query.matches(event, now: now()) { events.append(event) }
-            self.snapshot = snapshot.replacing(events: events.sortedForDisplay())
+            liveSnapshot = snapshot.replacing(events: events.sortedForDisplay())
         case .removed(let id):
             // An open detail stays open and says so (DESIGN.md §10.3 "Gone"); closing it under
             // the reader would hide why the marker went.
@@ -653,10 +684,10 @@ public final class LiveMapModel {
                 relatedRequest?.cancel()
                 relatedOpening = .gone(id)
             }
-            guard let snapshot else { return }
+            guard !isReplaying, let snapshot = liveSnapshot else { return }
             let shown = snapshot.events.contains { $0.id == id }
             if canPatch(snapshot), !(shown && inBurst()) {
-                if shown { self.snapshot = snapshot.replacing(events: snapshot.events.filter { $0.id != id }) }
+                if shown { liveSnapshot = snapshot.replacing(events: snapshot.events.filter { $0.id != id }) }
             } else if shown || !snapshot.clusters.isEmpty || snapshot.truncated {
                 // It may be a cluster member, or its removal lets a cut event in.
                 schedule(after: debounce)
@@ -767,6 +798,7 @@ public final class LiveMapModel {
     }
 
     private func load(generation: Int) async {
+        if let replay { return await loadFrame(at: replay.at, generation: generation) }
         let viewport = viewport, query = query, wantsDetections = showsDetections, provider = provider
         let wantsConflicts = showsConflicts, wantsAsh = showsAsh
         // Flights run on their own: the server waits on the feed, and hazards must not.
@@ -787,12 +819,13 @@ public final class LiveMapModel {
 
         switch eventResult {
         case .success(let snapshot):
-            self.snapshot = snapshot
+            liveSnapshot = snapshot
             lastSuccess = now()
-            phase = .loaded
+            serverClock = (snapshot.generatedAt, now())
+            livePhase = .loaded
         case .failure(let error):
             if LoadFailure.isCancellation(error) { return }
-            phase = .failed(LoadFailure(error))
+            livePhase = .failed(LoadFailure(error))
         }
         if case .success(let list) = sourceResult { setSources(list) }
         switch conflictResult {
@@ -824,6 +857,188 @@ public final class LiveMapModel {
         case nil:
             break
         }
+    }
+
+    // MARK: Replay (ADR 39)
+
+    /// Where the time bar stands; nil while the map is live, or paused beside a page that says how
+    /// things are now.
+    public var replay: ReplayPosition? { replayIsPaused ? nil : heldReplay }
+    public var isReplaying: Bool { replay != nil }
+    /// In memory only: the app always opens live.
+    private var heldReplay: ReplayPosition?
+    private var replayIsPaused = false
+
+    /// The frame on the map: through a load or a failure the last one, with its own time. Nil until
+    /// the first one of this replay arrives.
+    public private(set) var replayFrame: ReplayFrame?
+    private var framePhase: Phase = .loading
+
+    /// The bar has moved on from the frame on the map.
+    public var replayIsCatchingUp: Bool {
+        guard let replay else { return false }
+        if case .failed = framePhase { return false }
+        return replay.at != replayFrame?.asOf
+    }
+
+    /// "Replay · 1 Dec, 14:00 UTC".
+    public var replayStatus: String { ReplayWords.status(asOf: replayFrame?.asOf, phase: framePhase) }
+
+    /// The layers replay hides, as the live map has them.
+    private struct HeldLayers {
+        let flights: Bool, detections: Bool, conflicts: Bool, ash: Bool
+
+        @MainActor init(_ model: LiveMapModel) {
+            flights = model.showsFlights
+            detections = model.showsDetections
+            conflicts = model.showsConflicts
+            ash = model.showsAsh
+        }
+    }
+
+    @ObservationIgnored private var heldLayers: HeldLayers?
+
+    /// The server's time in the last live answer, and this device's when it came.
+    @ObservationIgnored private var serverClock: (server: Date, device: Date)?
+    /// Server time less device time, once the server has refused a minute that hasn't come.
+    @ObservationIgnored private var clockOffset: TimeInterval = 0
+
+    /// The present the bar measures from: the server's, when this device's clock runs ahead.
+    public var replayNow: Date { now().addingTimeInterval(clockOffset) }
+
+    /// Shows the past: the last 7 days at the newest frame, or where a paused replay stood.
+    public func startReplay() {
+        guard !isReplaying, provider.supportsReplay else { return }
+        heldReplay = heldReplay?.current(now: replayNow) ?? .start(now: replayNow)
+        replayIsPaused = false
+        enterReplay()
+    }
+
+    /// Back to live.
+    public func endReplay() {
+        let was = isReplaying
+        heldReplay = nil
+        replayIsPaused = false
+        if was { leaveReplay() }
+    }
+
+    /// While a page that says how things are now (a country's) is open, the map beside it is live.
+    public func pauseReplay() {
+        guard isReplaying else { return }
+        replayIsPaused = true
+        leaveReplay()
+    }
+
+    /// Picks a paused replay up at the same time.
+    public func resumeReplay() {
+        if replayIsPaused { startReplay() }
+    }
+
+    /// Moves the bar at once, and the map once the bar has rested: a scrub doesn't load every frame
+    /// it passes.
+    public func moveReplay(to position: Int) {
+        guard let replay else { return }
+        // On the grid it was drawn with, so a step is a step.
+        let moved = replay.moved(to: position)
+        guard moved != replay else { return }
+        heldReplay = moved
+        schedule(after: min(debounce, Self.scrubPause))
+    }
+
+    static let scrubPause: Duration = .milliseconds(250)
+
+    public func setReplayRange(_ range: ReplayRange) {
+        guard let replay, replay.range != range else { return }
+        let before = replay.at
+        heldReplay = replay.with(range, now: replayNow)
+        if heldReplay?.at != before { reload() }
+    }
+
+    /// The filters that count in what is shown.
+    public var shownQuery: EventQuery { isReplaying ? query.inReplay : query }
+
+    /// "Reset filters": every filter but the country, or in replay only those replay applies.
+    public func resetFilters() {
+        query = isReplaying ? query.resetInReplay : EventQuery(country: query.country)
+    }
+
+    /// The selected event as the frame has it; nil while live or before the first frame.
+    public var replayedSelection: ReplayedEvent? {
+        guard isReplaying, let replayFrame, let selectedEventID else { return nil }
+        let then = replayFrame.snapshot.events.first { $0.id == selectedEventID }
+        return ReplayedEvent(asOf: replayFrame.asOf, event: then,
+                             pageIsThen: selectedDetail == .failed && then != nil && selectedEvent == then)
+    }
+
+    private func enterReplay() {
+        heldLayers = HeldLayers(self)
+        showLayers(flights: false, detections: false, conflicts: false, ash: false)
+        toast = nil
+        arrivals = []
+        arrivalTimes = [:]
+        replayFrame = nil
+        framePhase = .loading
+        reload()
+    }
+
+    private func leaveReplay() {
+        replayFrame = nil
+        if let held = heldLayers {
+            heldLayers = nil
+            showLayers(flights: held.flights, detections: held.detections, conflicts: held.conflicts, ash: held.ash)
+        }
+        reload()
+    }
+
+    /// Switches the layers without saving: the person didn't.
+    private func showLayers(flights: Bool, detections: Bool, conflicts: Bool, ash: Bool) {
+        restoring = true
+        defer { restoring = false }
+        showsFlights = flights
+        showsDetections = detections
+        showsConflicts = conflicts
+        showsAsh = ash
+    }
+
+    /// Each minute in replay: the bar's end follows the present. A past minute doesn't change, so it
+    /// is loaded again only while it is still settling, or after a failure.
+    private func keepReplayCurrent() {
+        guard let replay else { return }
+        heldReplay = replay.current(now: replayNow)
+        let settling = replayNow.timeIntervalSince(replay.at) < 120
+        if settling || framePhase != .loaded || heldReplay?.at != replay.at { reload() }
+    }
+
+    private func loadFrame(at: Date, generation: Int) async {
+        let viewport = viewport, query = query, provider = provider
+        // Places, not events: these two stay in replay.
+        if showsBases, bases == nil, basesTask == nil { startBases() }
+        startHistoric()
+        let result = await Self.capture { try await provider.replay(matching: query, in: viewport, at: at) }
+        // A newer load, or the live map, started meanwhile.
+        guard generation == self.generation, !Task.isCancelled, isReplaying else { return }
+        switch result {
+        case .success(let frame):
+            replayFrame = frame
+            framePhase = .loaded
+        case .failure(let error):
+            if LoadFailure.isCancellation(error) { return }
+            if error as? ReplayRefusal == .future, followServerClock() { return }
+            framePhase = .failed(LoadFailure(error))
+        }
+    }
+
+    /// The device's clock runs ahead: measures from the server's instead and asks again. False when
+    /// that changes nothing, so a refusal can't loop.
+    private func followServerClock() -> Bool {
+        guard let serverClock, let replay else { return false }
+        let offset = serverClock.server.timeIntervalSince(serverClock.device)
+        guard offset < clockOffset - 30 else { return false }
+        clockOffset = offset
+        heldReplay = replay.current(now: replayNow)
+        guard heldReplay?.at != replay.at else { return false }
+        reload()
+        return true
     }
 
     private nonisolated static func capture<T: Sendable>(

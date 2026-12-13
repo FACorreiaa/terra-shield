@@ -61,6 +61,7 @@ struct MapScreen: View {
             // Whether Ask is on decides whether its entry shows.
             .task { await ask?.model.refresh() }
             .modifier(AskTracking(screen: self))
+            .modifier(ReplayTracking(screen: self))
             // Flights refresh on their own minute while the layer is on (ADR 28).
             .task(id: model.showsFlights && scenePhase != .background) {
                 if model.showsFlights, scenePhase != .background { await model.keepFlightsFresh() }
@@ -385,8 +386,8 @@ struct MapScreen: View {
             CountryView(overview: country, model: model, close: closeCountry,
                         selectEvent: { model.select($0) })
         } else if !search.isActive {
-            StatStrip(cells: StatStrip.Cell.liveMap(model.snapshot, includesResolved: model.query.includeResolved),
-                      query: model.query, tap: { model.query = model.query.toggling($0) })
+            StatStrip(cells: StatStrip.Cell.liveMap(model.snapshot, includesResolved: model.shownQuery.includeResolved),
+                      query: model.shownQuery, tap: { model.query = model.query.toggling($0) })
                 .padding(.horizontal, ShieldSpace.s4)
                 .padding(.vertical, ShieldSpace.s3)
         } else {
@@ -595,7 +596,7 @@ struct MapScreen: View {
     private func fitWorld() { fitWorldRequest += 1 }
 
     private var filterChips: some View {
-        FilterChips(query: model.query,
+        FilterChips(query: model.shownQuery,
                     openFilters: { showsFilters = true },
                     remove: { model.query = model.query.removing($0) })
     }
@@ -659,7 +660,8 @@ struct MapScreen: View {
             event: event,
             state: model.selectedDetail,
             source: model.sources[event.source] ?? detailSource,
-            isStale: model.isStale(event),
+            isStale: model.isStaleToday(event),
+            replayed: model.replayedSelection,
             countryName: countryName,
             openCountry: { iso2 in open(search.countries.first { $0.iso2 == iso2 }, iso2: iso2) },
             showOnMap: { showOnMap(event) },
@@ -860,12 +862,67 @@ struct MapScreen: View {
     }
 
 
-    /// The map's layers, top to bottom: those this provider has, all off until asked for.
+    // MARK: Replay (ADR 39)
+
+    /// The clock button: the map at a past minute, or back to live.
+    private func toggleReplay() {
+        if model.isReplaying {
+            model.endReplay()
+            return
+        }
+        // Ask and an open country say how things are now.
+        ask?.close()
+        ask?.dismissUndo()
+        if country != nil { closeCountry() }
+        section = .monitor
+        model.startReplay()
+    }
+
+    /// iPhone: the bar sits under the status, one row of it while the sheet leaves little map.
+    private var replayBarIsCompact: Bool {
+        #if os(iOS)
+        detent != .height(peekHeight)
+        #else
+        false
+        #endif
+    }
+
+    /// A page that says how things are now: the map beside it is live.
+    private var showsTodayBesideTheMap: Bool { country != nil || section == .countries }
+
+    fileprivate func trackingReplay(_ content: some View) -> some View {
+        content
+            .onChange(of: showsTodayBesideTheMap) { _, today in
+                if today { model.pauseReplay() } else { model.resumeReplay() }
+            }
+            // Ask answers about now.
+            .onChange(of: ask?.isOpen) { _, open in
+                if open == true { model.endReplay() }
+            }
+            // The map changed under a step or a scrub: VoiceOver hears which minute it shows.
+            .onChange(of: model.replayFrame?.asOf) { _, asOf in
+                if asOf != nil { AccessibilityNotification.Announcement(model.replayStatus).post() }
+            }
+            #if DEBUG
+            // Automation: `SHIELD_REPLAY=<range>:<steps back>` (`day`, `week`, `quarter`) replays.
+            .task {
+                let parts = ProcessInfo.processInfo.environment["SHIELD_REPLAY"]?.split(separator: ":").map(String.init) ?? []
+                guard let range = parts.first.flatMap(ReplayRange.init(rawValue:)) else { return }
+                for _ in 0..<40 where model.snapshot == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                if !model.isReplaying { toggleReplay() }
+                model.setReplayRange(range)
+                if parts.count == 2, let back = Int(parts[1]) { model.moveReplay(to: range.steps - back) }
+            }
+            #endif
+    }
+
+    /// The map's layers, top to bottom: those this provider has, all off until asked for. In replay
+    /// only the places: the others show now, and come back with the live map.
     private var layers: [MapLayer] {
         @Bindable var model = model
         var all: [MapLayer] = []
         // Live flights (ADR 28): off at every launch, never saved.
-        if model.provider.supportsAircraft {
+        if model.provider.supportsAircraft, !model.isReplaying {
             all.append(MapLayer(name: "Live flights", symbol: "airplane", isOn: $model.showsFlights, key: "a"))
         }
         // The others are saved with the filters: military bases (ADR 29), historic sites (ADR 30),
@@ -875,6 +932,7 @@ struct MapScreen: View {
         if model.provider.supportsHistoric {
             all.append(MapLayer(name: "Historic sites", symbol: "building.columns", isOn: $model.showsHistoric, key: "l"))
         }
+        if model.isReplaying { return all }
         // armed conflicts (ADR 27), volcanic ash (ADR 38; a draft key, the web's is `v`),
         all.append(MapLayer(name: "Armed conflicts", symbol: HazardType.conflict.sfSymbol,
                             isOn: $model.showsConflicts, key: "c"))
@@ -947,32 +1005,13 @@ struct MapScreen: View {
 
             VStack(spacing: ShieldSpace.s2) {
                 HStack(alignment: .top) {
-                    // iPhone: the chips sit under the capsule, left of the controls (DESIGN.md
-                    // §10 shells); the Mac puts them top-centre.
-                    VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-                        StatusCapsule(model: model, ask: capsuleAsk, askIsOpen: ask?.isOpen == true)
-                        #if os(iOS)
-                        filterChips
-                        #endif
-                        // Under the chips it changed, beside the controls rather than below them.
-                        if let ask, let undo = ask.undo {
-                            FiltersChangedToast(undo: ask.undoFilters, dismiss: ask.dismissUndo)
-                                .id(undo.id)
-                                .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
-                        }
-                    }
+                    statusAndChips
                     Spacer(minLength: ShieldSpace.s2)
                     #if os(macOS)
                     filterChips.fixedSize()
                     Spacer(minLength: ShieldSpace.s2)
                     #endif
-                    MapControls(
-                        isRefreshing: model.phase == .loading,
-                        layers: layers,
-                        groupsLayers: groupsLayers,
-                        fitWorld: fitWorld,
-                        refresh: { model.reload() }
-                    )
+                    mapControls
                 }
                 if let toast = model.toast {
                     NewEventToast(toast: toast, open: {
@@ -989,52 +1028,12 @@ struct MapScreen: View {
                 if model.provider.isSampleData {
                     HStack { SampleDataBadge(); Spacer() }
                 }
-                if model.showsDetections {
-                    HStack {
-                        DetectionLegend(layer: model.detections, failed: model.detectionsFailed,
-                                        isLoading: model.phase == .loading)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
-                if model.showsFlights {
-                    HStack {
-                        FlightsLegend(model: model)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
-                if model.showsBases {
-                    HStack {
-                        BasesLegend(model: model)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
-                if model.showsHistoric {
-                    HStack {
-                        HistoricLegend(model: model)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
-                if model.showsConflicts {
-                    HStack {
-                        ConflictLegend(count: model.conflicts?.totalCount, truncated: model.conflicts?.truncated ?? false,
-                                       failed: model.conflictsFailed)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
-                if model.showsAsh {
-                    HStack {
-                        AshLegend(count: model.ash?.events.count, failed: model.ashFailed)
-                        Spacer()
-                    }
-                    .transition(.opacity)
-                }
+                legends
                 Spacer()
-                bottom(showsNotices: showsNotices)
+                VStack(spacing: ShieldSpace.s2) {
+                    bottom(showsNotices: showsNotices)
+                    if isSplit { ReplayBar(model: model, backToLive: model.endReplay) }
+                }
                     // Clear of the map's attribution ("Maps · Legal"), which must stay
                     // visible (DECISIONS #11).
                     .padding(.bottom, ShieldSpace.s6)
@@ -1056,6 +1055,7 @@ struct MapScreen: View {
             .animation(ShieldMotion.standard, value: model.showsHistoric)
             .animation(ShieldMotion.standard, value: model.toast)
             .animation(ShieldMotion.standard, value: ask?.undo)
+            .animation(ShieldMotion.standard, value: model.isReplaying)
         }
         // The undo toast is read out and leaves after 6 s, like the new-event one.
         .task(id: ask?.undo?.id) {
@@ -1073,14 +1073,96 @@ struct MapScreen: View {
         }
     }
 
+    private var mapControls: some View {
+        MapControls(
+            isRefreshing: model.phase == .loading,
+            layers: layers,
+            groupsLayers: groupsLayers,
+            isReplaying: model.isReplaying,
+            replay: model.provider.supportsReplay ? { toggleReplay() } : nil,
+            fitWorld: fitWorld,
+            refresh: { model.reload() }
+        )
+    }
+
+    /// Top-left: the status, and on iOS replay's bar and the filters under it.
+    private var statusAndChips: some View {
+        // iPhone: the chips sit under the capsule, left of the controls (DESIGN.md
+        // §10 shells); the Mac puts them top-centre.
+        VStack(alignment: .leading, spacing: ShieldSpace.s2) {
+            StatusCapsule(model: model, isNarrow: !isSplit, ask: capsuleAsk, askIsOpen: ask?.isOpen == true)
+            #if os(iOS)
+            if !isSplit {
+                ReplayBar(model: model, isCompact: replayBarIsCompact, backToLive: model.endReplay)
+            }
+            filterChips
+            #endif
+            // Under the chips it changed, beside the controls rather than below them.
+            if let ask, let undo = ask.undo {
+                FiltersChangedToast(undo: ask.undoFilters, dismiss: ask.dismissUndo)
+                    .id(undo.id)
+                    .transition(reduceMotionForToast ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+
+    /// The key of each layer that is on.
+    @ViewBuilder
+    private var legends: some View {
+        if model.showsDetections {
+            HStack {
+                DetectionLegend(layer: model.detections, failed: model.detectionsFailed,
+                                isLoading: model.phase == .loading)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.showsFlights {
+            HStack {
+                FlightsLegend(model: model)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.showsBases {
+            HStack {
+                BasesLegend(model: model)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.showsHistoric {
+            HStack {
+                HistoricLegend(model: model)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.showsConflicts {
+            HStack {
+                ConflictLegend(count: model.conflicts?.totalCount, truncated: model.conflicts?.truncated ?? false,
+                               failed: model.conflictsFailed)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.showsAsh {
+            HStack {
+                AshLegend(count: model.ash?.events.count, failed: model.ashFailed)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+    }
+
     /// The empty and truncated notices, when no list is in view to show them.
     @ViewBuilder
     private func bottom(showsNotices: Bool) -> some View {
         if !showsNotices {
             EmptyView()
         } else if let snapshot = model.snapshot, snapshot.totalCount == 0 {
-            EmptyViewNotice(filtered: !model.query.isDefault, zoomOut: fitWorld,
-                            resetFilters: { model.query = EventQuery(country: model.query.country) })
+            EmptyViewNotice(filtered: !model.shownQuery.isDefault, replayedAt: model.replayFrame?.asOf,
+                            zoomOut: fitWorld, resetFilters: model.resetFilters)
         } else if model.snapshot?.truncated == true {
             Notice(text: "Showing the most severe events here. Zoom in to see them all.")
         }
@@ -1092,6 +1174,8 @@ struct MapScreen: View {
 /// `AEGIS TERRA` · live dot · freshness (DESIGN.md §10 shells). Re-reads the clock every 10 s.
 private struct StatusCapsule: View {
     let model: LiveMapModel
+    /// iPhone: the wordmark gives its room to replay's time.
+    var isNarrow = false
     /// iPhone: Ask's entry, at the capsule's end (DESIGN.md §10.9); nil hides it.
     var ask: (() -> Void)?
     var askIsOpen = false
@@ -1099,14 +1183,16 @@ private struct StatusCapsule: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             HStack(spacing: ShieldSpace.s2) {
-                    Text("AEGIS TERRA")
-                        .font(ShieldFont.micro)
-                        .tracking(ShieldTracking.micro)
-                        .foregroundStyle(Color.muted)
+                    if !(isNarrow && model.isReplaying) {
+                        Text("AEGIS TERRA")
+                            .font(ShieldFont.micro)
+                            .tracking(ShieldTracking.micro)
+                            .foregroundStyle(Color.muted)
+                    }
                     // Filled while the live stream is connected, a ring while only polling:
                     // shape as well as colour (DESIGN.md §14).
                     Circle()
-                        .fill(model.isLive ? dotColor : .clear)
+                        .fill(isLive ? dotColor : .clear)
                         .strokeBorder(dotColor, lineWidth: 1.5)
                         .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
@@ -1124,11 +1210,11 @@ private struct StatusCapsule: View {
             .padding(.horizontal, ShieldSpace.s3)
             .padding(.vertical, ShieldSpace.s2)
             .accessibilityElement(children: .combine)
-            .accessibilityValue(model.isLive ? "Live" : "")
+            .accessibilityValue(isLive ? "Live" : "")
             // Its own element: the status above reads as one.
             .modifier(AskEntry(ask: ask, isOpen: askIsOpen))
             // An overlay, so the line takes the capsule's width instead of widening it.
-            .overlay(alignment: .bottom) { ProgressLine(isActive: model.phase == .loading) }
+            .overlay(alignment: .bottom) { ProgressLine(isActive: model.phase == .loading || model.replayIsCatchingUp) }
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
             .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md)
                 .strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
@@ -1136,7 +1222,11 @@ private struct StatusCapsule: View {
         }
     }
 
+    /// Never in replay, whatever the stream does meanwhile.
+    private var isLive: Bool { model.isLive && !model.isReplaying }
+
     private func status(now: Date) -> String {
+        if model.isReplaying { return model.replayStatus }
         switch model.phase {
         case .loading where model.lastSuccess == nil:
             return "Loading events…"
@@ -1151,7 +1241,8 @@ private struct StatusCapsule: View {
     }
 
     private var dotColor: Color {
-        switch model.phase {
+        if model.isReplaying { return Color.warning }
+        return switch model.phase {
         case .failed(.offline): Color.muted
         case .failed: Color.danger
         default: model.dataIsStale ? Color.warning : Color.ok
@@ -1159,6 +1250,7 @@ private struct StatusCapsule: View {
     }
 
     private var textColor: Color {
+        if model.isReplaying { return Color.warning }
         if case .failed(.offline) = model.phase { return Color.warning }
         return model.dataIsStale ? Color.warning : Color.ink
     }
@@ -1236,6 +1328,9 @@ private struct MapControls: View {
     /// One Layers button (owner, 2026-12-13) on an iPhone and in a narrow iPad window: a switch each
     /// would run under the sheet at medium. The Mac and a full iPad have the height.
     var groupsLayers: Bool
+    var isReplaying: Bool
+    /// Nil hides the button: no server to replay from (sample data).
+    var replay: (() -> Void)?
     var fitWorld: () -> Void
     var refresh: () -> Void
 
@@ -1250,6 +1345,10 @@ private struct MapControls: View {
                     switchButton(layer)
                     Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
                 }
+            }
+            if let replay {
+                replayButton(replay)
+                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             }
             button("globe.europe.africa", label: "Show the whole world", action: fitWorld)
                 .keyboardShortcut("0", modifiers: .command)
@@ -1309,6 +1408,18 @@ private struct MapControls: View {
     /// In English, like the names it joins.
     private static func list(_ names: [String]) -> String {
         names.formatted(.list(type: .and).locale(Locale(identifier: "en")))
+    }
+
+    /// The map at a past minute (ADR 39), tinted like its status while on. ⌥⌘R (owner, 2026-12-13):
+    /// ⌥⌘T hides the toolbar in most Mac apps.
+    private func replayButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) { icon("clock", isOn: isReplaying, tint: .warning) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Replay")
+            .accessibilityValue(isReplaying ? "On" : "Off")
+            .accessibilityAddTraits(.isToggle)
+            .help(isReplaying ? "Back to live" : "Replay")
+            .keyboardShortcut("r", modifiers: [.command, .option])
     }
 
     private func switchButton(_ layer: MapLayer) -> some View {
@@ -1480,12 +1591,13 @@ private struct ErrorBanner: View {
 private struct EmptyViewNotice: View {
     /// Filters are on: they, not the sources, may be what hides the events (DESIGN.md §15).
     var filtered: Bool
+    var replayedAt: Date?
     var zoomOut: () -> Void
     var resetFilters: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-            EmptyViewWords(filtered: filtered)
+            EmptyViewWords(filtered: filtered, replayedAt: replayedAt)
             HStack(spacing: ShieldSpace.s5) {
                 if filtered {
                     Button("Reset filters", action: resetFilters)
@@ -1526,6 +1638,11 @@ enum AskFront: Hashable {
 }
 
 /// Applies `MapScreen.trackingAsk`, keeping that chain out of `body`.
+private struct ReplayTracking: ViewModifier {
+    let screen: MapScreen
+    func body(content: Content) -> some View { screen.trackingReplay(content) }
+}
+
 private struct AskTracking: ViewModifier {
     let screen: MapScreen
     func body(content: Content) -> some View { screen.trackingAsk(content) }

@@ -12,15 +12,34 @@ struct EventList: View {
     var zoomOut: () -> Void
 
     var body: some View {
+        if model.isReplaying {
+            VStack(spacing: 0) {
+                // The list says so itself: at large the sheet covers the status and the bar.
+                Text(model.replayStatus)
+                    .font(ShieldFont.meta.weight(.semibold))
+                    .foregroundStyle(Color.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, ShieldSpace.s5)
+                    .padding(.top, ShieldSpace.s3)
+                    .accessibilityAddTraits(.isHeader)
+                content
+            }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let snapshot = model.snapshot {
             if snapshot.totalCount == 0, model.conflicts?.events.isEmpty ?? true, model.ash?.events.isEmpty ?? true {
                 message {
                     // The list, not the map, so the Sentinel may stand here (DESIGN.md §11).
                     EmptyState {
-                        EmptyViewWords(filtered: !model.query.isDefault)
+                        EmptyViewWords(filtered: !model.shownQuery.isDefault, replayedAt: model.replayFrame?.asOf)
                     } actions: {
-                        if !model.query.isDefault {
-                            Button("Reset filters") { model.query = EventQuery(country: model.query.country) }
+                        if !model.shownQuery.isDefault {
+                            Button("Reset filters", action: model.resetFilters)
                         }
                         Button("Zoom out", action: zoomOut)
                     }
@@ -40,7 +59,7 @@ struct EventList: View {
             }
         } else {
             message {
-                Text("Loading events…")
+                Text(model.isReplaying ? "Loading replay…" : "Loading events…")
                     .font(ShieldFont.body)
                     .foregroundStyle(Color.muted)
             }
@@ -143,7 +162,8 @@ struct EventList: View {
 
     private func row(_ event: HazardEvent) -> some View {
         EventRow(event: event, source: model.sources[event.source],
-                 isStale: model.isStale(event), isSelected: model.selectedEventID == event.id)
+                 isStale: model.isStale(event), isReplayed: model.isReplaying,
+                 isSelected: model.selectedEventID == event.id)
     }
 
     private func footnote(clustered: Int, listed: Int, truncated: Bool) -> some View {
@@ -179,10 +199,13 @@ struct EventList: View {
 /// be what hides events here (DESIGN.md §15, data honesty).
 struct EmptyViewWords: View {
     var filtered: Bool
+    /// The minute shown, in replay.
+    var replayedAt: Date? = nil
 
     var body: some View {
         Text(filtered ? "No events in this view match your filters."
-                      : "No active events in this view from covered sources.")
+                      : replayedAt.map { ReplayWords.empty(at: $0) }
+                          ?? "No active events in this view from covered sources.")
             .font(ShieldFont.body)
             .foregroundStyle(Color.ink)
         Text("Absence of data is not safety. Official warnings come from national services.")
