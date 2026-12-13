@@ -9,6 +9,8 @@ struct EventRow: View {
     /// From `/v1/sources`; `nil` until they load, and the row then shows the source id.
     var source: Source?
     var isStale = false
+    /// A row of a past frame (ADR 39): that its source is quiet today says nothing about then.
+    var isReplayed = false
     var isSelected = false
     /// Where it is, when the list around it doesn't say: "Near Chile, 38 km offshore" in Chile's
     /// overview (ADR 4).
@@ -78,7 +80,7 @@ struct EventRow: View {
 
     /// The same clock the marker's stale rule reads: the source's last successful poll.
     private var lastFetch: Date { source?.lastSuccessAt ?? event.fetchedAt }
-    private var pollInterval: TimeInterval { source?.pollInterval ?? 600 }
+    private var pollInterval: TimeInterval { isReplayed ? .infinity : source?.pollInterval ?? 600 }
 
     /// Like the marker's label, plus what a list can add (DESIGN.md §14): "M6.1 earthquake off
     /// Coquimbo. Severe earthquake, observed, updated 12 min ago, source USGS."

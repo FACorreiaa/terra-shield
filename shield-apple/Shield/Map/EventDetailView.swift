@@ -14,6 +14,8 @@ struct EventDetailView: View {
     /// From `/v1/sources`, else the detail's own `sourceInfo`.
     let source: Source?
     let isStale: Bool
+    /// While the map replays (ADR 39): the event as it was then. The page itself is today's.
+    var replayed: ReplayedEvent? = nil
     /// Display name for an ISO code.
     var countryName: (String) -> String
     var openCountry: ((String) -> Void)? = nil
@@ -35,6 +37,7 @@ struct EventDetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s5) {
             header
+            if let replayed { ReplayNote(replayed: replayed) }
             if isGone {
                 GoneBanner(source: source)
             } else if isStale && !event.isResolved {

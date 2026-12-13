@@ -73,6 +73,28 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
     private var _ashRequests: [(query: EventQuery, viewport: MapViewport)] = []
     var ashRequests: [(query: EventQuery, viewport: MapViewport)] { lock.withLock { _ashRequests } }
 
+    /// Replay: each minute asked for, and what answers it.
+    var replayFailure: (any Error)?
+    var replayDelays: [Date: Duration] = [:]
+    /// The server's clock: a later minute is refused.
+    var replayServerNow: Date?
+    var replayAnswersAsOf: Date?
+    var liveGeneratedAt = Date(timeIntervalSince1970: 0)
+    var replayEvents = [ReplayFixture.then()]
+    var offersReplay = true
+    var supportsReplay: Bool { offersReplay }
+    private var _replayRequests: [(query: EventQuery, at: Date)] = []
+    var replayRequests: [(query: EventQuery, at: Date)] { lock.withLock { _replayRequests } }
+
+    func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame {
+        lock.withLock { _replayRequests.append((query, at)) }
+        if let delay = replayDelays[at] { try await Task.sleep(for: delay) }
+        if let replayFailure { throw replayFailure }
+        if let replayServerNow, at > replayServerNow { throw ReplayRefusal.future }
+        return ReplayFrame(snapshot: MapSnapshot(events: replayEvents, clusters: [], truncated: false, generatedAt: at),
+                           asOf: replayAnswersAsOf ?? at)
+    }
+
     var requests: [MapViewport] { lock.withLock { _requests } }
     var fireRequests: Int { lock.withLock { _fireRequests } }
 
@@ -106,7 +128,7 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
         if let failure { throw failure }
         // The zoom is echoed through `truncated`/count so tests can tell answers apart.
         let events = Array(SampleData.events(now: .init(timeIntervalSince1970: 0)).prefix(viewport.zoom))
-        return MapSnapshot(events: events, clusters: [], truncated: false, generatedAt: .init(timeIntervalSince1970: 0))
+        return MapSnapshot(events: events, clusters: [], truncated: false, generatedAt: liveGeneratedAt)
     }
 
     /// A square around each event's centroid, so tests can tell answers apart.

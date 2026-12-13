@@ -78,6 +78,11 @@ public protocol HazardEventProvider: Sendable {
     func historic(_ request: HistoricRequest) async throws -> HistoricLayer
     /// Whether `historic(_:)` has anything behind it; the map offers the layer only then.
     var supportsHistoric: Bool { get }
+    /// The map at a past minute (ADR 39), with the filters replay applies (`EventQuery.inReplay`).
+    /// Throws `ReplayRefusal` for a minute the server won't show.
+    func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame
+    /// Whether `replay(matching:in:at:)` has anything behind it; the map offers it only then.
+    var supportsReplay: Bool { get }
     /// Whether `changes(after:)` streams anything (S3.6). Defaults to false.
     var supportsLiveChanges: Bool { get }
     /// Live updates after `cursor`. Ends or throws when the connection drops; the caller
@@ -97,4 +102,8 @@ extension HazardEventProvider {
                       license: "CC0 1.0", note: "")
     }
     public var supportsHistoric: Bool { false }
+    public func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame {
+        ReplayFrame(snapshot: MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: at), asOf: at)
+    }
+    public var supportsReplay: Bool { false }
 }

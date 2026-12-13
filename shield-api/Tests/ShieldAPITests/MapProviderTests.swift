@@ -53,7 +53,8 @@ private let firePoints = """
         // /v1/events has a GeoJSON alternative, as on the server: a client that offers
         // geo+json gets it and fails to read the list (found against the live API).
         let t = StubTransport(routes, contentTypes: ["/v1/fires": "application/geo+json"],
-                              geoJSON: ["/v1/events": #"{"type":"FeatureCollection","features":[]}"#])
+                              geoJSON: ["/v1/events": #"{"type":"FeatureCollection","features":[]}"#,
+                                        "/v1/replay": #"{"type":"FeatureCollection","features":[]}"#])
         return (APIEventProvider(client: .shield(baseURL: base, transport: t), now: { now }), t)
     }
 
@@ -95,6 +96,40 @@ private let firePoints = """
         _ = try await p.snapshot(matching: .conflicts, in: viewport)
         let q = try query(t)
         #expect(q["type"] == "conflict" && q["kind"] == "observed" && q["since"] == nil)
+    }
+
+    // MARK: Replay (ADR 39)
+
+    @Test func replayAsksForTheMinuteWithoutStatusOrWindow() async throws {
+        let answer = worldView.replacingOccurrences(of: #""truncated": false"#,
+                                                    with: #""truncated": true, "asOf": "2026-11-14T09:00:00Z""#)
+        let (p, t) = provider(["/v1/replay": (.ok, answer)])
+        var live = EventQuery()
+        live.includeResolved = true
+        live.window = 3600
+        live.minimumSeverity = .severe
+        live.country = "CL"
+        let at = Date(timeIntervalSince1970: 1_794_646_800) // 2026-11-14T09:00:00Z
+        let frame = try await p.replay(matching: live, in: MapViewport(box: .world, zoom: 2), at: at)
+
+        let q = try query(t)
+        #expect(t.requests.last?.headerFields[.accept] == "application/json")
+        #expect(q["at"].map { $0.hasPrefix("2026-11-14T09:00:00") } == true)
+        #expect(q["status"] == nil && q["since"] == nil)
+        #expect(q["severity"] == "extreme,severe" && q["kind"] == "forecast,observed,warning" && q["country"] == "CL")
+        #expect(q["zoom"] == "2" && q["bbox"] == "-180.0000,-85.0511,180.0000,85.0511")
+
+        #expect(frame.asOf == at)
+        // Events and clusters as they came, and the cut is kept.
+        #expect(frame.snapshot.events.count == 1 && frame.snapshot.clusters.count == 1 && frame.snapshot.truncated)
+    }
+
+    @Test(arguments: [("replay_too_old", ReplayRefusal.tooOld), ("replay_future", .future)])
+    func aRefusedMinuteSaysWhy(code: String, refusal: ReplayRefusal) async throws {
+        let (p, _) = provider(["/v1/replay": (.badRequest, #"{"error":true,"code":"\#(code)","reason":"at"}"#)])
+        await #expect(throws: refusal) {
+            _ = try await p.replay(matching: EventQuery(), in: MapViewport(box: .world, zoom: 2), at: now)
+        }
     }
 
     @Test func gridDetectionsBelowZoomSix() async throws {

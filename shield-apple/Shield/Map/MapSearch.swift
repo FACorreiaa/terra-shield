@@ -225,7 +225,7 @@ struct MapSearchResults: View {
                         ForEach(events) { event in
                             Button { selectEvent(event) } label: {
                                 EventRow(event: event, source: model.sources[event.source],
-                                         isStale: model.isStale(event))
+                                         isStale: model.isStale(event), isReplayed: model.isReplaying)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
