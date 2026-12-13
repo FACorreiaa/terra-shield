@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { emptyAnswerWords, errorWords, toolWords } from "./askWords.ts";
+import { startTurn } from "./askTurn.ts";
+import { emptyAnswerWords, errorWords, spokenEnding, toolWords } from "./askWords.ts";
 import { DEFAULT_QUERY } from "./filters.ts";
 
 function limit(retryAfter?: number): string {
@@ -44,5 +45,17 @@ describe(emptyAnswerWords, () => {
     expect(emptyAnswerWords({ ...none, changed: true })).toBe("Map updated");
     expect(emptyAnswerWords({ ...none, filters: { before: DEFAULT_QUERY, after: DEFAULT_QUERY } })).toBe("Map updated");
     expect(emptyAnswerWords(none)).toBe("No answer this time. Try asking another way.");
+  });
+});
+
+describe(spokenEnding, () => {
+  const base = startTurn(1, "Q");
+
+  it("says how every ending turned out, once it has ended", () => {
+    expect(spokenEnding(base)).toBeUndefined();
+    expect(spokenEnding({ ...base, status: "done", answer: "One quake." })).toBe("One quake.");
+    expect(spokenEnding({ ...base, status: "done", moved: true })).toBe("Map moved");
+    expect(spokenEnding({ ...base, status: "stopped" })).toBe("Stopped");
+    expect(spokenEnding({ ...base, status: "error", error: "cut_off" })).toBe("The answer was cut off. Ask again.");
   });
 });

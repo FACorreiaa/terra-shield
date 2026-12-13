@@ -13,20 +13,21 @@ import { useAskContext } from "./useAskContext.ts";
  * Ask's moves show (DESIGN.md §10.9). Does nothing while `paused` (Ask resting or out of reach).
  */
 function useAskQuestion(paused: boolean): (question: string) => void {
-  const { send } = useAsk();
+  const { send, running } = useAsk();
   const setDetent = use(SheetDetentSetter);
   const context = useAskContext();
   const apply = useAskActions();
   return useCallback(
     (question: string) => {
-      if (paused) {
+      // One answer at a time: an older turn's "Ask again" mid-answer would clear the live ring.
+      if (paused || running) {
         return;
       }
       clearHighlight();
       send(question, { context: context(), apply });
       setDetent?.("medium");
     },
-    [paused, send, context, apply, setDetent],
+    [paused, running, send, context, apply, setDetent],
   );
 }
 

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useCallback, useEffect, useRef } from "react";
 
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
+import { spokenEnding } from "@/domain/askWords.ts";
 
 import type { AgentInfo } from "./askApi.ts";
 import { AskComposer } from "./AskComposer.tsx";
@@ -53,13 +54,14 @@ function AskConversation({ info, paused }: { info: AgentInfo; paused: boolean })
               selectedId={selectedId}
               onSelect={select}
               onAskAgain={onAsk}
+              canAsk={!running && !paused}
               now={now}
             />
           ))}
         </ol>
       )}
-      {/* The answer is read once it is whole, never word by word as it streams. */}
-      <output className="sr-only">{last?.status === "done" ? last.answer : ""}</output>
+      {/* How the turn ended is read once, never word by word as it streams. */}
+      <output className="sr-only">{last === undefined ? "" : (spokenEnding(last) ?? "")}</output>
       <AskComposer running={running} disabled={paused} limit={info.limits.messageChars} onSend={onAsk} onStop={stop} />
     </>
   );

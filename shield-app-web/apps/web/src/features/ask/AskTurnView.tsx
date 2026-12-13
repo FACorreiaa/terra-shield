@@ -16,6 +16,8 @@ interface AskTurnViewProps {
   selectedId: string | undefined;
   onSelect: (id: string) => void;
   onAskAgain: (question: string) => void;
+  /** Off while another answer is being written: there is one at a time. */
+  canAsk: boolean;
   now: Date;
 }
 
@@ -42,19 +44,27 @@ function Citations({
 }
 
 const ASK_AGAIN =
-  "-my-3 inline-flex min-h-11 items-center rounded-sm font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent";
+  "-my-3 inline-flex min-h-11 items-center rounded-sm font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:text-muted disabled:no-underline";
 
 /**
  * Why a turn has no answer, said once under it (DESIGN.md §10.9 "Endings"): the server's own words for
  * a stream error (`danger`), the app's for a refusal or a failed request (`warning`). "Ask again" asks
  * the same question; in "The answer was cut off. Ask again." those words are the button.
  */
-function Ending({ turn, onAskAgain }: { turn: AskTurn; onAskAgain: () => void }): ReactElement {
+function Ending({
+  turn,
+  canAsk,
+  onAskAgain,
+}: {
+  turn: AskTurn;
+  canAsk: boolean;
+  onAskAgain: () => void;
+}): ReactElement {
   if (turn.error === "cut_off") {
     return (
       <p className="text-body text-warning">
         The answer was cut off.{" "}
-        <button type="button" onClick={onAskAgain} className={ASK_AGAIN}>
+        <button type="button" disabled={!canAsk} onClick={onAskAgain} className={ASK_AGAIN}>
           Ask again
         </button>
         .
@@ -64,7 +74,7 @@ function Ending({ turn, onAskAgain }: { turn: AskTurn; onAskAgain: () => void })
   return (
     <div className="flex flex-col items-start gap-1">
       <p className={`text-body ${turn.message === undefined ? "text-warning" : "text-danger"}`}>{errorWords(turn)}</p>
-      <button type="button" onClick={onAskAgain} className={`text-body ${ASK_AGAIN} my-0`}>
+      <button type="button" disabled={!canAsk} onClick={onAskAgain} className={`text-body ${ASK_AGAIN} my-0`}>
         Ask again
       </button>
     </div>
@@ -72,13 +82,13 @@ function Ending({ turn, onAskAgain }: { turn: AskTurn; onAskAgain: () => void })
 }
 
 /** What the answer says, or why there is none. */
-function Answer({ turn, onAskAgain }: Pick<AskTurnViewProps, "turn" | "onAskAgain">): ReactElement {
+function Answer({ turn, canAsk, onAskAgain }: Pick<AskTurnViewProps, "turn" | "canAsk" | "onAskAgain">): ReactElement {
   const { question } = turn;
   const askAgain = useCallback(() => {
     onAskAgain(question);
   }, [onAskAgain, question]);
   if (turn.status === "error") {
-    return <Ending turn={turn} onAskAgain={askAgain} />;
+    return <Ending turn={turn} canAsk={canAsk} onAskAgain={askAgain} />;
   }
   const empty = turn.answer.trim() === "";
   return (
@@ -102,7 +112,7 @@ function AskTurnView(props: AskTurnViewProps): ReactElement {
         <span className="sr-only">You asked: </span>
         {turn.question}
       </p>
-      <Answer turn={turn} onAskAgain={onAskAgain} />
+      <Answer turn={turn} canAsk={props.canAsk} onAskAgain={onAskAgain} />
       {turn.filters === undefined ? undefined : <FiltersChanged change={turn.filters} />}
       {turn.failover === undefined ? undefined : (
         <p className="text-meta text-muted">{`Answered by ${labelOf(turn.failover)}`}</p>

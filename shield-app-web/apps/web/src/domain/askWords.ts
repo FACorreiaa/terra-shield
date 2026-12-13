@@ -83,4 +83,21 @@ function emptyAnswerWords(turn: Pick<AskTurn, "moved" | "changed" | "filters">):
   return turn.changed || turn.filters !== undefined ? "Map updated" : "No answer this time. Try asking another way.";
 }
 
-export { emptyAnswerWords, errorWords, toolWords };
+/**
+ * What a screen reader hears once a turn ends, said once and never word by word: the answer, or why
+ * there is none, or "Stopped". Undefined while it runs.
+ */
+function spokenEnding(turn: AskTurn): string | undefined {
+  if (turn.status === "running") {
+    return undefined;
+  }
+  if (turn.status === "stopped") {
+    return "Stopped";
+  }
+  if (turn.status === "error") {
+    return errorWords(turn);
+  }
+  return turn.answer.trim() === "" ? emptyAnswerWords(turn) : turn.answer;
+}
+
+export { emptyAnswerWords, errorWords, spokenEnding, toolWords };

@@ -17,6 +17,17 @@ interface AskComposerProps {
 const COUNT_FROM = 200;
 
 /**
+ * Full height while typing, on a phone: on focus, on a tap in a field that already has focus, and on
+ * the first letter of a follow-up after Enter sent one (the keyboard stayed up, so no new focus).
+ */
+function useFullWhileTyping(): () => void {
+  const setDetent = use(SheetDetentSetter);
+  return useCallback(() => {
+    setDetent?.("large");
+  }, [setDetent]);
+}
+
+/**
  * The question field, pinned under the conversation (DESIGN.md §10.9 "Composer"): Enter sends,
  * Shift+Enter breaks the line, Send turns into Stop while answering. On a phone, typing takes the
  * sheet to full height, clear of the keyboard; sending brings it back to half, so the map shows.
@@ -24,7 +35,6 @@ const COUNT_FROM = 200;
 function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerProps): ReactElement {
   const [text, setText] = useState("");
   const fieldId = useId();
-  const setDetent = use(SheetDetentSetter);
   const question = text.trim();
   const submit = useCallback(
     (event?: SyntheticEvent) => {
@@ -32,15 +42,13 @@ function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerPr
       if (running || disabled || question === "") {
         return;
       }
+      // Back to half height on a phone comes with asking (useAskQuestion).
       onSend(question);
       setText("");
-      setDetent?.("medium");
     },
-    [running, disabled, question, onSend, setDetent],
+    [running, disabled, question, onSend],
   );
-  const onFocus = useCallback(() => {
-    setDetent?.("large");
-  }, [setDetent]);
+  const toFull = useFullWhileTyping();
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -49,9 +57,15 @@ function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerPr
     },
     [submit],
   );
-  const onChange = useCallback((event: ChangeEvent<HTMLTextAreaElement>) => {
-    setText(event.target.value);
-  }, []);
+  const onChange = useCallback(
+    (event: ChangeEvent<HTMLTextAreaElement>) => {
+      if (text === "") {
+        toFull();
+      }
+      setText(event.target.value);
+    },
+    [text, toFull],
+  );
   const left = limit - text.length;
   return (
     <form
@@ -71,7 +85,8 @@ function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerPr
           placeholder="Ask about what’s on the map"
           onChange={onChange}
           onKeyDown={onKeyDown}
-          onFocus={onFocus}
+          onFocus={toFull}
+          onPointerDown={toFull}
           className="min-h-11 flex-1 resize-none rounded-md border border-hairline bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-accent"
         />
         {running ? (

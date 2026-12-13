@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 
-import { CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, serve, sse, stream } from "./askStub.ts";
+import { CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, serve, sse, stream, said } from "./askStub.ts";
 import { expect, test } from "./fixtures.ts";
 
 test.describe("ask, desktop", () => {
@@ -80,7 +80,9 @@ test.describe("ask, desktop", () => {
     await page.goto("/ask");
     await field(page).fill("Zoom to Lisbon");
     await field(page).press("Enter");
-    await expect(page.getByText("Map moved", { exact: true })).toBeVisible();
+    await expect(said(page).getByText("Map moved", { exact: true })).toBeVisible();
+    // Read to screen readers once, as an ending, not only as an answer's text.
+    await expect(page.getByRole("region", { name: "Ask" }).getByRole("status")).toHaveText("Map moved");
   });
 
   test("says when the turns are spent, and when every model failed", async ({ page }) => {
@@ -100,10 +102,10 @@ test.describe("ask, desktop", () => {
     await page.goto("/ask");
     await field(page).fill("Anything?");
     await field(page).press("Enter");
-    await expect(page.getByText("You’ve asked a lot recently. Try again in 12 minutes.")).toBeVisible();
+    await expect(said(page).getByText("You’ve asked a lot recently. Try again in 12 minutes.")).toBeVisible();
     await page.getByRole("button", { name: "Ask again" }).click();
     // A stream error is said in the server's own words.
-    await expect(page.getByText("Every provider failed.")).toBeVisible();
+    await expect(said(page).getByText("Every provider failed.")).toBeVisible();
   });
 
   test("Stop ends a turn that is still answering", async ({ page }) => {
@@ -120,7 +122,7 @@ test.describe("ask, desktop", () => {
     await field(page).press("Enter");
     await expect(page.getByText("Writing…")).toBeVisible();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+    await expect(said(page).getByText("Stopped", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   });
 });

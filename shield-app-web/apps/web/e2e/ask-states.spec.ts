@@ -1,4 +1,4 @@
-import { answering, ask, field, QUAKE_TITLE, serve, sse } from "./askStub.ts";
+import { answering, ask, field, QUAKE_TITLE, serve, sse, said } from "./askStub.ts";
 import { chileSummary, stubCountries } from "./countryStubs.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -51,7 +51,7 @@ test.describe("ask states, desktop", () => {
     await expect(page).toHaveURL(/\/map/u);
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Ask" }).click();
     await expect(page.getByText("Slow one")).toBeVisible();
-    await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+    await expect(said(page).getByText("Stopped", { exact: true })).toBeVisible();
   });
 
   test("a country an answer opens stacks over the conversation, and ‹ Ask goes back", async ({ page }) => {

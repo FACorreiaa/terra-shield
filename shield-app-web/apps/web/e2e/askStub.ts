@@ -79,6 +79,9 @@ async function serve(page: Page, answer: Answer = (route) => sse(route, ANSWER))
 
 const field = (page: Page): Locator => page.getByLabel("Ask a question");
 
+/** The conversation as shown; the screen reader's copy of an ending is a separate live region. */
+const said = (page: Page): Locator => page.getByRole("list", { name: "Conversation" });
+
 /** One turn that applies `actions`, says `words`, and ends. */
 function answering(actions: readonly Record<string, unknown>[], words = ""): string {
   return stream([
@@ -95,4 +98,4 @@ async function ask(page: Page, question: string): Promise<void> {
 }
 
 export type { Served };
-export { ANSWER, answering, ask, CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, serve, sse, stream };
+export { ANSWER, answering, ask, CONVERSATION, DISCLAIMER, field, QUAKE, QUAKE_TITLE, said, serve, sse, stream };
