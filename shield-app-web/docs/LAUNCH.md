@@ -38,10 +38,8 @@ work, and the policy blocks nothing.
       Cloudflare Pages: a Worker takes a custom domain only from a Cloudflare zone. Changing the
       address later would reset visitors' saved regions, filters and alerts, which live in the
       browser per address.
-- [ ] **Connect the address,** in this order, once production has been deployed:
-      1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`.
-      2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
-         would answer with a 522 error.
+- [ ] **Connect the address,** in this order, once production has been deployed: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
+      would answer with a 522 error.
 - [ ] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
       Settings: Read). Editing the token's permissions keeps its value, so the secret stays as it is.
 - [ ] **Delete the first beta,** the Worker `aegis-terra-beta` on `workers.dev`: its address carries
