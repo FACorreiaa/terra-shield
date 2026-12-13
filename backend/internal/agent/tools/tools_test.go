@@ -38,6 +38,8 @@ func (s *stubs) List(_ context.Context, q domain.EventQuery) ([]domain.EventReco
 	return s.events, s.more, nil
 }
 
+func (*stubs) FirstSeen(context.Context) (time.Time, error) { return time.Time{}, nil }
+
 func (s *stubs) Detail(_ context.Context, id uuid.UUID) (domain.EventDetail, error) {
 	if s.detail.ID != id.String() {
 		return domain.EventDetail{}, domain.ErrNotFound

@@ -118,7 +118,7 @@ export interface paths {
         };
         /**
          * The map as Shield showed it at a past minute (timeline replay).
-         * @description ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+         * @description ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. While Shield's record is younger than 90 days, `recordedSince` is its first minute; an earlier `at` answers 200 with no events. Replay never feeds the stream or alerts.
          */
         get: operations["replayEvents"];
         put?: never;
@@ -630,6 +630,11 @@ export interface components {
              * @description Only on replay: the minute the list shows (`at` rounded down).
              */
             asOf?: string;
+            /**
+             * Format: date-time
+             * @description Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
+             */
+            recordedSince?: string;
         };
         /** @description A GeoJSON geometry (RFC 7946), WGS 84, longitude first. */
         Geometry: {
@@ -655,6 +660,11 @@ export interface components {
              * @description Only on replay: the minute the collection shows (`at` rounded down).
              */
             asOf?: string;
+            /**
+             * Format: date-time
+             * @description Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
+             */
+            recordedSince?: string;
         };
         Revision: {
             /** Format: date-time */

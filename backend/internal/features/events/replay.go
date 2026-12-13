@@ -81,5 +81,28 @@ func (f *Feature) replay(c *echo.Context) error {
 	if f.now().Sub(*rq.Query.AsOf) < replaySettle {
 		age = maxAge
 	}
-	return f.respond(c, listParams{query: rq.Query, zoom: rq.Zoom}, rq.Query.AsOf, age)
+	first, err := f.events.FirstSeen(c.Request().Context())
+	if err != nil {
+		return err
+	}
+	mark := replayMark{AsOf: rq.Query.AsOf, RecordedSince: recordedSince(first, f.now())}
+	return f.respond(c, listParams{query: rq.Query, zoom: rq.Zoom}, mark, age)
+}
+
+// recordedSince is the first minute replay can show anything of, given when
+// Shield first saw an event: that time rounded up, as `at` is rounded down.
+// It is nil when the record covers the whole replay window, and the next
+// minute when nothing has been seen yet, so every `at` is before it.
+func recordedSince(first, now time.Time) *time.Time {
+	if first.IsZero() {
+		first = now.Truncate(time.Minute).Add(time.Minute)
+	}
+	if !first.After(now.Add(-ReplayWindow)) {
+		return nil
+	}
+	since := first.UTC().Truncate(time.Minute)
+	if since.Before(first) {
+		since = since.Add(time.Minute)
+	}
+	return &since
 }

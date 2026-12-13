@@ -74,8 +74,17 @@ type eventPage struct {
 	Events    []Event   `json:"events"`
 	Clusters  []Cluster `json:"clusters"`
 	Truncated bool      `json:"truncated"`
-	// AsOf is set on replay: the minute the list shows.
+	replayMark
+}
+
+// replayMark is what a replay answer adds; the live list leaves both out.
+type replayMark struct {
+	// AsOf is the minute the answer shows.
 	AsOf *time.Time `json:"asOf,omitempty"`
+	// RecordedSince is the first minute Shield has a record of, left out
+	// once that is further back than replay reaches. Before it an empty
+	// answer means "no record", not "nothing was happening".
+	RecordedSince *time.Time `json:"recordedSince,omitempty"`
 }
 
 type eventList struct {
@@ -94,8 +103,7 @@ type featureCollection struct {
 	Type      string    `json:"type"`
 	Features  []feature `json:"features"`
 	Truncated bool      `json:"truncated"`
-	// AsOf is set on replay, as on eventPage.
-	AsOf *time.Time `json:"asOf,omitempty"`
+	replayMark
 }
 
 // provisionalKey is the attr adapters set; the API lifts it to the top level.

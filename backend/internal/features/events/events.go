@@ -23,6 +23,9 @@ type Repository interface {
 	List(ctx context.Context, q domain.EventQuery) ([]domain.EventRecord, bool, error)
 	// Detail returns one event, or domain.ErrNotFound.
 	Detail(ctx context.Context, id uuid.UUID) (domain.EventDetail, error)
+	// FirstSeen returns when Shield first saw any event it still holds, or
+	// the zero time when it has seen none.
+	FirstSeen(ctx context.Context) (time.Time, error)
 }
 
 const (
@@ -91,14 +94,14 @@ func (f *Feature) list(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return f.respond(c, p, nil, maxAge)
+	return f.respond(c, p, replayMark{}, maxAge)
 }
 
-// respond answers a list or a replay (asOf set) with JSON or GeoJSON.
-func (f *Feature) respond(c *echo.Context, p listParams, asOf *time.Time, maxAge time.Duration) error {
+// respond answers a list or a replay (mark.AsOf set) with JSON or GeoJSON.
+func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge time.Duration) error {
 	c.Response().Header().Add("Vary", "Accept")
 	if wantsGeoJSON(c.Request().Header.Get("Accept")) {
-		return f.listGeoJSON(c, p, asOf, maxAge)
+		return f.listGeoJSON(c, p, mark, maxAge)
 	}
 
 	q := p.query
@@ -125,8 +128,8 @@ func (f *Feature) respond(c *echo.Context, p listParams, asOf *time.Time, maxAge
 	}
 	page.Events = toWireList(singles)
 	page.Truncated = truncated
-	if asOf != nil {
-		page.AsOf = asOf
+	if mark.AsOf != nil {
+		page.replayMark = mark
 		for i := range page.Events {
 			page.Events[i].GeometryCurrent = true
 		}
@@ -143,7 +146,7 @@ func (f *Feature) respond(c *echo.Context, p listParams, asOf *time.Time, maxAge
 	return httpx.Cached(c, mimeJSON, body, httpx.ETag(etagSource), maxAge)
 }
 
-func (f *Feature) listGeoJSON(c *echo.Context, p listParams, asOf *time.Time, maxAge time.Duration) error {
+func (f *Feature) listGeoJSON(c *echo.Context, p listParams, mark replayMark, maxAge time.Duration) error {
 	q := p.query
 	q.Geometry = true
 	if p.zoom != nil {
@@ -153,10 +156,10 @@ func (f *Feature) listGeoJSON(c *echo.Context, p listParams, asOf *time.Time, ma
 	if err != nil {
 		return err
 	}
-	fc := featureCollection{Type: "FeatureCollection", Features: make([]feature, 0, len(recs)), Truncated: truncated, AsOf: asOf}
+	fc := featureCollection{Type: "FeatureCollection", Features: make([]feature, 0, len(recs)), Truncated: truncated, replayMark: mark}
 	for i := range recs {
 		ev := FromRecord(&recs[i])
-		ev.GeometryCurrent = asOf != nil
+		ev.GeometryCurrent = mark.AsOf != nil
 		fc.Features = append(fc.Features, feature{Type: "Feature", ID: ev.ID, Geometry: recs[i].Geometry, Properties: ev})
 	}
 	body, err := json.Marshal(fc)

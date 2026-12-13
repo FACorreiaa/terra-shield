@@ -42,7 +42,10 @@ type fakeLister struct {
 	err    error
 	got    domain.EventQuery
 	detail *domain.EventDetail
+	first  time.Time
 }
+
+func (f *fakeLister) FirstSeen(context.Context) (time.Time, error) { return f.first, f.err }
 
 func (f *fakeLister) Detail(_ context.Context, id uuid.UUID) (domain.EventDetail, error) {
 	if f.err != nil {

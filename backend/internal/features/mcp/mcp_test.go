@@ -33,6 +33,8 @@ func (s eventsStub) List(_ context.Context, q domain.EventQuery) ([]domain.Event
 	return []domain.EventRecord{{ID: eventID, SourceID: "usgs", Event: domain.Event{Title: "M 6.1 - near Tokyo", Type: domain.TypeEarthquake}}}, false, nil
 }
 
+func (eventsStub) FirstSeen(context.Context) (time.Time, error) { return time.Time{}, nil }
+
 func (eventsStub) Detail(context.Context, uuid.UUID) (domain.EventDetail, error) {
 	return domain.EventDetail{}, domain.ErrNotFound
 }

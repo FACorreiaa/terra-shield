@@ -39,6 +39,21 @@ func (r *EventRepository) List(ctx context.Context, q domain.EventQuery) ([]doma
 	return listEvents(ctx, tx, q)
 }
 
+// FirstSeen is when Shield first saw any event it still holds (the zero
+// time when none): where replay's record begins. It reads one end of
+// events_first_seen_idx. Nothing resolved is purged for 90 days, so it
+// holds while the record is shorter than replay's window.
+func (r *EventRepository) FirstSeen(ctx context.Context) (time.Time, error) {
+	var first *time.Time
+	if err := r.pool.QueryRow(ctx, `SELECT min(first_seen_at) FROM events WHERE first_seen_at IS NOT NULL`).Scan(&first); err != nil {
+		return time.Time{}, fmt.Errorf("first seen: %w", err)
+	}
+	if first == nil {
+		return time.Time{}, nil
+	}
+	return *first, nil
+}
+
 // querier is a pool or a transaction.
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
