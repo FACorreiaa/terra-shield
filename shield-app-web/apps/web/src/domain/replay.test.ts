@@ -10,6 +10,7 @@ import {
   frameAt,
   inReplay,
   REPLAY_RANGES,
+  recordBegins,
   replayStatus,
   resetInReplay,
   replayTime,
@@ -107,6 +108,19 @@ describe(resetInReplay, () => {
       windowSeconds: 3600,
       country: "CL",
     });
+  });
+});
+
+describe(recordBegins, () => {
+  const since = "2026-12-13T09:20:00Z";
+
+  it("is the record's first minute, for a frame before it", () => {
+    expect(recordBegins("2026-12-13T09:19:00Z", since)?.toISOString()).toBe("2026-12-13T09:20:00.000Z");
+  });
+
+  it("is nothing from that minute on, while live, or once the record covers 90 days", () => {
+    const answers = [recordBegins(since, since), recordBegins(undefined, since), recordBegins(since, undefined)];
+    expect(answers).toStrictEqual([undefined, undefined, undefined]);
   });
 });
 

@@ -29,7 +29,7 @@ function MonitorBody(): ReactElement {
     return problem === undefined ? <LoadingRows /> : <NothingLoaded message={problem} onRetry={retry} />;
   }
   if (empty && sideLayersEmpty(conflicts, ash)) {
-    return <EmptyView query={query} asOf={shown.asOf} onReset={reset} onZoomOut={zoomOut} />;
+    return <EmptyView query={query} frame={shown} onReset={reset} onZoomOut={zoomOut} />;
   }
   const clustered = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
   const notes = listFootnote({ clustered, listed: list.length, truncated: shown.truncated });

@@ -16,14 +16,14 @@ import { StatusCapsule } from "./StatusCapsule.tsx";
  * fails (DESIGN.md §10.1), and the keys of the layers that are on.
  */
 function PhoneTopStack(): ReactElement {
-  const { query, setQuery } = useLiveMap();
+  const { query, setQuery, shown } = useLiveMap();
   // With the sheet up the map is short; the bar keeps one row of itself.
   const compact = use(RestingDetent) !== "peek";
   return (
     <>
       <StatusCapsule />
       <div className="pointer-events-none absolute inset-x-3 top-[4.25rem] z-20 flex flex-col gap-2 *:pointer-events-auto">
-        <ReplayBar compact={compact} />
+        <ReplayBar compact={compact} recordedSince={shown?.recordedSince} />
         <FilterChips query={query} onChange={setQuery} />
         {/* Clear of the map controls' column on the right. */}
         <ArrivalToast className="mr-14" />

@@ -36,6 +36,8 @@ interface Served {
   asked: URLSearchParams[];
   /** Paths asked of the layers replay hides. */
   layers: string[];
+  /** Shield's record begins then: an earlier frame is empty, and every frame says so. */
+  recordSince: (begins: string) => void;
   /** What the next replay requests answer instead of a frame. */
   refuse: (answer: { status: number; code: string } | undefined) => void;
 }
@@ -44,7 +46,10 @@ interface Served {
 async function stub(page: Page): Promise<Served> {
   const asked: URLSearchParams[] = [];
   const layers: string[] = [];
-  const state: { refusal: { status: number; code: string } | undefined } = { refusal: undefined };
+  const state: { refusal: { status: number; code: string } | undefined; begins: string | undefined } = {
+    refusal: undefined,
+    begins: undefined,
+  };
   const current = quake(QUAKE, QUAKE_TITLE, { severity: "moderate", sourceSeverity: "PAGER green" });
   const past = { ...current, severity: "extreme", sourceSeverity: "PAGER red", geometryCurrent: true };
   const other = quake(LATER, LIVE_TITLE, {
@@ -75,9 +80,12 @@ async function stub(page: Page): Promise<Served> {
   await page.route("**/v1/replay?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
     asked.push(query);
-    const { refusal } = state;
+    const { refusal, begins } = state;
+    const at = query.get("at") ?? "";
+    const recorded = begins === undefined || new Date(at) >= new Date(begins);
+    const record = begins === undefined ? {} : { recordedSince: begins };
     return refusal === undefined
-      ? route.fulfill({ json: { ...answer, events: [past], asOf: query.get("at") } })
+      ? route.fulfill({ json: { ...answer, ...record, events: recorded ? [past] : [], asOf: at } })
       : route.fulfill({ status: refusal.status, json: { error: true, code: refusal.code, reason: "refused" } });
   });
   page.on("request", (request) => {
@@ -89,6 +97,9 @@ async function stub(page: Page): Promise<Served> {
   return {
     asked,
     layers,
+    recordSince: (begins) => {
+      state.begins = begins;
+    },
     refuse: (next) => {
       state.refusal = next;
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { emptyWords, listFootnote } from "./listNotes.ts";
+import { emptyWords, listFootnote, noRecordWords } from "./listNotes.ts";
 
 describe(listFootnote, () => {
   it("counts the clustered events, with or without listed ones", () => {
@@ -17,6 +17,14 @@ describe(listFootnote, () => {
       "Showing the most severe events here. Zoom in to see them all.",
     ]);
     expect(listFootnote({ clustered: 0, listed: 9, truncated: false })).toStrictEqual([]);
+  });
+});
+
+describe(noRecordWords, () => {
+  it("says there is no record, never that nothing was active", () => {
+    expect(noRecordWords("6 Dec, 14:00 UTC", "13 Dec, 09:20 UTC").title).toBe(
+      "Aegis Terra has no record of 6 Dec, 14:00 UTC. It began recording on 13 Dec, 09:20 UTC.",
+    );
   });
 });
 

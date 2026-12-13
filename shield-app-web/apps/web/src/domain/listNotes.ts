@@ -28,6 +28,13 @@ function listFootnote({
   return lines;
 }
 
+const NOT_SAFETY = "Absence of data is not safety. Official warnings come from national services.";
+
+/** A replayed minute from before Shield's record: no claim about what was active then. */
+function noRecordWords(then: string, begins: string): { title: string; note: string } {
+  return { title: `Aegis Terra has no record of ${then}. It began recording on ${begins}.`, note: NOT_SAFETY };
+}
+
 /**
  * The empty view's words: with filters on, the filters may be what hides events (DESIGN.md §15).
  * `then` is the minute replayed ("1 Dec, 14:00 UTC"); undefined while live.
@@ -38,8 +45,8 @@ function emptyWords(filtered: boolean, then?: string): { title: string; note: st
     title: filtered
       ? `No events in this view match your filters${when}.`
       : `No active events in this view from covered sources${when}.`,
-    note: "Absence of data is not safety. Official warnings come from national services.",
+    note: NOT_SAFETY,
   };
 }
 
-export { emptyWords, listFootnote };
+export { emptyWords, listFootnote, noRecordWords };

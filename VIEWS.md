@@ -766,6 +766,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **"Updated" in a replayed row** is the last change Shield had recorded by then; the event's
        page gives the source's own time (ADR 39), so the two can differ.
      - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
+     - **Before our record** (it began on 2026-12-13, `recordedSince`): an empty frame says nothing about
+       what was active, so the list reads "Aegis Terra has no record of {time}. It began
+       recording on {time}." (agreed with the apps), the counts are dashes, and the bar's line is "No
+       record before {time}." ("No record" on the one-row bar), in `warning`. The bar keeps its ranges. The list offers "Back to live" and no reset or zoom out:
+       neither would find anything. Goes by itself once the record covers 90 days.
      - **Empty:** "No active events in this view from covered sources at {time}." **Too far back:**
        "Replay goes back 90 days." A frame that fails to load leaves the last one up, with its time.
    - **Privacy** (`/privacy`), a page of the site like the landing page, with no map: linked from the

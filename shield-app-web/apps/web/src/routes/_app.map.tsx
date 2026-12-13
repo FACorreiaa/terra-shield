@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useLiveMap } from "@/app/shell/liveMapContext.ts";
 import { MonitorBody } from "@/app/shell/MonitorBody.tsx";
 import { useIsWide } from "@/app/shell/useBreakpoint.ts";
+import { counted } from "@/domain/replay.ts";
 import { useReplay } from "@/features/replay/replayContext.ts";
 
 /**
@@ -14,7 +15,7 @@ function MonitorSection(): ReactElement {
   const { shown, list } = useLiveMap();
   const title = useReplay().at === undefined ? "Live events" : "Replay";
   const wide = useIsWide();
-  const count = shown === undefined ? "–" : `${list.length}${shown.truncated ? "+" : ""}`;
+  const count = counted(shown) === undefined ? "–" : `${list.length}${shown?.truncated === true ? "+" : ""}`;
   return (
     <section aria-label={title}>
       {wide ? (

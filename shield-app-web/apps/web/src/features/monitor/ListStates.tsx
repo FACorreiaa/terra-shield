@@ -1,10 +1,12 @@
+import type { EventList } from "@shield/api-client";
 import type { ReactElement } from "react";
 
 import { EmptyState } from "@/components/EmptyState.tsx";
 import type { EventQuery } from "@/domain/filters.ts";
 import { isDefault } from "@/domain/filters.ts";
-import { emptyWords } from "@/domain/listNotes.ts";
-import { inReplay, replayTime } from "@/domain/replay.ts";
+import { emptyWords, noRecordWords } from "@/domain/listNotes.ts";
+import { inReplay, recordBegins, replayTime } from "@/domain/replay.ts";
+import { useReplay } from "@/features/replay/replayContext.ts";
 
 const LINK_BUTTON =
   "min-h-11 rounded-sm text-body font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent";
@@ -43,16 +45,42 @@ function NothingLoaded({ message, onRetry }: { message: string; onRetry: () => v
   );
 }
 
+interface NoRecordProps {
+  asOf: string;
+  begins: Date;
+}
+
+/** Replay before Shield's record: no filter or zoom would find events, so the way out is back to live. */
+function NoRecord({ asOf, begins }: NoRecordProps): ReactElement {
+  const { close } = useReplay();
+  const words = noRecordWords(replayTime(new Date(asOf)), replayTime(begins));
+  return (
+    <EmptyState>
+      <p className="text-body text-ink">{words.title}</p>
+      <p className="text-meta text-muted">{words.note}</p>
+      <div className="flex">
+        <button type="button" onClick={close} className={LINK_BUTTON}>
+          Back to live
+        </button>
+      </div>
+    </EmptyState>
+  );
+}
+
 interface EmptyViewProps {
   query: EventQuery;
-  /** The minute replayed; undefined while live. */
-  asOf: string | undefined;
+  /** The answer shown: dated when it is a replayed minute, with when Shield's record begins. */
+  frame: Pick<EventList, "asOf" | "recordedSince">;
   onReset: () => void;
   onZoomOut: () => void;
 }
 
 /** *Empty view:* says what isn't covered instead of implying safety (DECISIONS #7). */
-function EmptyView({ query, asOf, onReset, onZoomOut }: EmptyViewProps): ReactElement {
+function EmptyView({ query, frame: { asOf, recordedSince }, onReset, onZoomOut }: EmptyViewProps): ReactElement {
+  const begins = recordBegins(asOf, recordedSince);
+  if (asOf !== undefined && begins !== undefined) {
+    return <NoRecord asOf={asOf} begins={begins} />;
+  }
   const filtered = !isDefault(asOf === undefined ? query : inReplay(query));
   const words = emptyWords(filtered, asOf === undefined ? undefined : replayTime(new Date(asOf)));
   return (

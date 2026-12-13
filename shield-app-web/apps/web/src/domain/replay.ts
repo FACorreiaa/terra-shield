@@ -2,7 +2,7 @@
  * Replay (ADR 39): the map as it was at a past minute. A range is a fixed grid of frames in UTC, so
  * everyone scrubbing over the same days asks for the same minutes and the server's cache answers.
  */
-import type { paths } from "@shield/api-client";
+import type { EventList, paths } from "@shield/api-client";
 
 import type { EventQuery } from "./filters.ts";
 import { DEFAULT_QUERY, toApiQuery } from "./filters.ts";
@@ -109,6 +109,23 @@ function inReplay(query: EventQuery): EventQuery {
   return { ...query, includeResolved, windowSeconds };
 }
 
+/**
+ * When Shield's record begins, when `asOf` is before it (ADR 39): an empty frame then means nobody was
+ * recording, never that nothing was active. Undefined live, within the record, and once it covers 90 days.
+ */
+function recordBegins(asOf: string | Date | undefined, recordedSince: string | undefined): Date | undefined {
+  if (asOf === undefined || recordedSince === undefined) {
+    return undefined;
+  }
+  const begins = new Date(recordedSince);
+  return new Date(asOf) < begins ? begins : undefined;
+}
+
+/** The answer, where its events can be counted: before Shield's record they are unknown, not zero. */
+function counted(answer: EventList | undefined): EventList | undefined {
+  return recordBegins(answer?.asOf, answer?.recordedSince) === undefined ? answer : undefined;
+}
+
 /** The server's clock, to the minute, from its `Date` header: for a browser whose clock runs ahead. */
 function serverMinute(header: string | null): Date | undefined {
   const at = header === null ? Number.NaN : Date.parse(header);
@@ -141,9 +158,11 @@ function replayStatus(load: ReplayLoad): LiveStatus {
 export type { ReplayPosition, ReplayQuery, ReplayRange };
 export {
   clamped,
+  counted,
   current,
   frameAt,
   inReplay,
+  recordBegins,
   REPLAY_RANGES,
   replayStatus,
   resetInReplay,
