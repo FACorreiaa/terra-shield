@@ -13,6 +13,8 @@ describe(relative, () => {
     [12 * 60, "12 min ago"],
     [3 * 3600, "3 h ago"],
     [2 * 86_400, "2 d ago"],
+    [-23, "now"],
+    [-60, "in 1 min"],
     [-600, "in 10 min"],
   ])("reads %i s as %s", (seconds, expected) => {
     expect(relative(ago(seconds), now)).toBe(expected);
