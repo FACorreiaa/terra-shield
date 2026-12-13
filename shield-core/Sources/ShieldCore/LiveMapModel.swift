@@ -96,6 +96,22 @@ public final class LiveMapModel {
         }
     }
 
+    /// Volcanic ash advisories in view (ADR 38): their own snapshot, like the conflicts', so they
+    /// never join the hazard counts, clusters or list. Nil while the layer is off.
+    public private(set) var ash: MapSnapshot?
+    /// The ash layer's last load failed; the hazards are unaffected.
+    public private(set) var ashFailed = false
+
+    /// The ash layer; off by default. Saved with the filters.
+    public var showsAsh = false {
+        didSet {
+            guard showsAsh != oldValue, !restoring else { return }
+            if !showsAsh { ash = nil; ashFailed = false }
+            save()
+            reload()
+        }
+    }
+
     /// Every military base listed on Wikidata (ADR 29), loaded worldwide once: a static layer, so
     /// a pan never asks again. Nil while off or before the first answer.
     public private(set) var bases: BaseLayer?
@@ -373,6 +389,7 @@ public final class LiveMapModel {
         guard let selectedEventID else { return nil }
         if let shown = snapshot?.events.first(where: { $0.id == selectedEventID }) { return shown }
         if let conflict = conflicts?.events.first(where: { $0.id == selectedEventID }) { return conflict }
+        if let advisory = ash?.events.first(where: { $0.id == selectedEventID }) { return advisory }
         if chosenEvent?.id == selectedEventID { return chosenEvent }
         // Out of the snapshot (panned away, joined a cluster, opened by id, or gone): the detail's
         // copy keeps it on screen.
@@ -444,9 +461,10 @@ public final class LiveMapModel {
         }
     }
 
-    /// An event the map has now, hazard or conflict.
+    /// An event the map has now: hazard, conflict or ash advisory.
     public func event(id: UUID) -> HazardEvent? {
         snapshot?.events.first { $0.id == id } ?? conflicts?.events.first { $0.id == id }
+            ?? ash?.events.first { $0.id == id }
     }
 
     private func openRelated(_ id: UUID) {
@@ -497,6 +515,7 @@ public final class LiveMapModel {
             query = saved.query
             showsDetections = saved.showsDetections
             showsConflicts = saved.showsConflicts
+            showsAsh = saved.showsAsh
             // Not where the provider has none (sample data): its toggle is hidden there, so the
             // legend could never be closed.
             showsBases = saved.showsBases && provider.supportsBases
@@ -512,7 +531,7 @@ public final class LiveMapModel {
 
     private func save() {
         filterStore?.save(SavedFilters(query: query, showsDetections: showsDetections, showsConflicts: showsConflicts,
-                                       showsBases: showsBases, showsHistoric: showsHistoric,
+                                       showsAsh: showsAsh, showsBases: showsBases, showsHistoric: showsHistoric,
                                        historicKinds: historicKinds,
                                        historicWorldHeritageOnly: historicWorldHeritageOnly))
     }
@@ -749,7 +768,7 @@ public final class LiveMapModel {
 
     private func load(generation: Int) async {
         let viewport = viewport, query = query, wantsDetections = showsDetections, provider = provider
-        let wantsConflicts = showsConflicts
+        let wantsConflicts = showsConflicts, wantsAsh = showsAsh
         // Flights run on their own: the server waits on the feed, and hazards must not.
         startFlights(for: viewport, force: false)
         // A layer restored as on loads with the first map load; a failure waits a minute.
@@ -759,8 +778,10 @@ public final class LiveMapModel {
         async let events = Self.capture { try await provider.snapshot(matching: query, in: viewport) }
         async let fires = Self.detections(from: provider, in: viewport, if: wantsDetections)
         async let conflictList = Self.conflicts(from: provider, in: viewport, if: wantsConflicts)
+        async let ashList = Self.ash(from: provider, in: viewport, if: wantsAsh)
         async let sourceList = Self.capture { try await provider.sources() }
-        let (eventResult, fireResult, conflictResult, sourceResult) = await (events, fires, conflictList, sourceList)
+        let (eventResult, fireResult, conflictResult, ashResult, sourceResult)
+            = await (events, fires, conflictList, ashList, sourceList)
         // A newer load started meanwhile: its answer is the one to show.
         guard generation == self.generation, !Task.isCancelled else { return }
 
@@ -781,6 +802,16 @@ public final class LiveMapModel {
             conflictsFailed = false
         case .failure(let error)?:
             if !LoadFailure.isCancellation(error) { conflictsFailed = true }
+        case nil:
+            break
+        }
+        switch ashResult {
+        case .success(let layer)?:
+            // Off again while it loaded: drop it.
+            if showsAsh { ash = layer }
+            ashFailed = false
+        case .failure(let error)?:
+            if !LoadFailure.isCancellation(error) { ashFailed = showsAsh }
         case nil:
             break
         }
@@ -1060,6 +1091,16 @@ public final class LiveMapModel {
     ) async -> Result<MapSnapshot, any Error>? {
         guard wanted else { return nil }
         return await capture { try await provider.snapshot(matching: .conflicts, in: viewport) }
+    }
+
+    /// Asked at zoom 6 or closer whatever the map's zoom, so the server never groups the few
+    /// advisories there are (VIEWS.md W11).
+    private nonisolated static func ash(
+        from provider: any HazardEventProvider, in viewport: MapViewport, if wanted: Bool
+    ) async -> Result<MapSnapshot, any Error>? {
+        guard wanted else { return nil }
+        let ungrouped = MapViewport(box: viewport.box, zoom: max(viewport.zoom, MapViewport.detailZoom))
+        return await capture { try await provider.snapshot(matching: .volcanicAsh, in: ungrouped) }
     }
 
     private nonisolated static func detections(

@@ -30,6 +30,9 @@ public struct EventQuery: Sendable, Hashable {
     /// server keeps each one 90 days after its end date, and the dates are months old.
     public static let conflicts = EventQuery(types: [.conflict], kinds: [.observed], window: nil)
 
+    /// The ash layer (ADR 38): every volcanic ash advisory in force.
+    public static let volcanicAsh = EventQuery(types: [.volcanicAsh], kinds: [.warning], window: nil)
+
     public func matches(_ e: HazardEvent, now: Date = .now) -> Bool {
         guard types.contains(e.type), e.severity >= minimumSeverity, kinds.contains(e.kind) else { return false }
         if !includeResolved, e.status == .resolved { return false }

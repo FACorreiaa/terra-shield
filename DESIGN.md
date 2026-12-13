@@ -257,7 +257,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 | ⌘L | Open official source of selected event |
 | ⌘R | Refresh now |
 | ⌘0 | Fit world |
-| ⌥⌘A · ⌥⌘B · ⌥⌘C · ⌥⌘E · ⌥⌘L | Layers: flights · bases · conflicts · heat detections · historic sites (not ⌥⌘H, the app menu's Hide Others; avoid ⌥⌘D, which shows and hides the Dock everywhere) |
+| ⌥⌘A · ⌥⌘B · ⌥⌘C · ⌥⌘E · ⌥⌘L · ⌥⌘V | Layers: flights · bases · conflicts · heat detections · historic sites · volcanic ash (⌥⌘V is a draft; not ⌥⌘H, the app menu's Hide Others; avoid ⌥⌘D, which shows and hides the Dock everywhere) |
 | ↑ / ↓ | Previous / next event in list |
 | Esc | Clear selection |
 | ⌘, | Settings |

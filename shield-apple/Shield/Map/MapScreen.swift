@@ -729,6 +729,15 @@ struct MapScreen: View {
         #endif
     }
 
+    /// An iPhone in any orientation, and an iPad window too narrow for the split shell.
+    private var groupsLayers: Bool {
+        #if os(macOS)
+        false
+        #else
+        !isSplit || UIDevice.current.userInterfaceIdiom == .phone
+        #endif
+    }
+
     /// What is in front: the selection, then (iPhone, where it shares the sheet) the open country.
     private var front: AskFront? { fronts.first }
 
@@ -851,6 +860,33 @@ struct MapScreen: View {
     }
 
 
+    /// The map's layers, top to bottom: those this provider has, all off until asked for.
+    private var layers: [MapLayer] {
+        @Bindable var model = model
+        var all: [MapLayer] = []
+        // Live flights (ADR 28): off at every launch, never saved.
+        if model.provider.supportsAircraft {
+            all.append(MapLayer(name: "Live flights", symbol: "airplane", isOn: $model.showsFlights, key: "a"))
+        }
+        // The others are saved with the filters: military bases (ADR 29), historic sites (ADR 30),
+        if model.provider.supportsBases {
+            all.append(MapLayer(name: "Military bases", symbol: "star.square", isOn: $model.showsBases, key: "b"))
+        }
+        if model.provider.supportsHistoric {
+            all.append(MapLayer(name: "Historic sites", symbol: "building.columns", isOn: $model.showsHistoric, key: "l"))
+        }
+        // armed conflicts (ADR 27), volcanic ash (ADR 38; a draft key, the web's is `v`),
+        all.append(MapLayer(name: "Armed conflicts", symbol: HazardType.conflict.sfSymbol,
+                            isOn: $model.showsConflicts, key: "c"))
+        all.append(MapLayer(name: "Volcanic ash", symbol: HazardType.volcanicAsh.sfSymbol,
+                            isOn: $model.showsAsh, key: "v"))
+        // and heat (DESIGN.md §5): the words are "heat detections", never "fires". ⌥⌘H is the
+        // system's Hide Others.
+        all.append(MapLayer(name: "Satellite heat detections", symbol: "thermometer.high",
+                            isOn: $model.showsDetections, key: "e", tint: .detection))
+        return all
+    }
+
     /// Ask's observers, apart from `body` so the compiler can type-check both.
     fileprivate func trackingAsk(_ content: some View) -> some View {
         content
@@ -932,11 +968,8 @@ struct MapScreen: View {
                     #endif
                     MapControls(
                         isRefreshing: model.phase == .loading,
-                        showsDetections: $model.showsDetections,
-                        showsConflicts: $model.showsConflicts,
-                        showsFlights: model.provider.supportsAircraft ? $model.showsFlights : nil,
-                        showsBases: model.provider.supportsBases ? $model.showsBases : nil,
-                        showsHistoric: model.provider.supportsHistoric ? $model.showsHistoric : nil,
+                        layers: layers,
+                        groupsLayers: groupsLayers,
                         fitWorld: fitWorld,
                         refresh: { model.reload() }
                     )
@@ -993,6 +1026,13 @@ struct MapScreen: View {
                     }
                     .transition(.opacity)
                 }
+                if model.showsAsh {
+                    HStack {
+                        AshLegend(count: model.ash?.events.count, failed: model.ashFailed)
+                        Spacer()
+                    }
+                    .transition(.opacity)
+                }
                 Spacer()
                 bottom(showsNotices: showsNotices)
                     // Clear of the map's attribution ("Maps · Legal"), which must stay
@@ -1010,6 +1050,7 @@ struct MapScreen: View {
             .animation(ShieldMotion.spring, value: model.selectedEventID)
             .animation(ShieldMotion.standard, value: model.showsDetections)
             .animation(ShieldMotion.standard, value: model.showsConflicts)
+            .animation(ShieldMotion.standard, value: model.showsAsh)
             .animation(ShieldMotion.standard, value: model.showsFlights)
             .animation(ShieldMotion.standard, value: model.showsBases)
             .animation(ShieldMotion.standard, value: model.showsHistoric)
@@ -1177,108 +1218,39 @@ private struct ProgressLine: View {
 
 // MARK: - Controls
 
+/// One of the map's layers, as its switch shows it.
+private struct MapLayer: Identifiable {
+    var name: String
+    var symbol: String
+    var isOn: Binding<Bool>
+    /// With ⌥⌘, where the switch is a button of its own.
+    var key: KeyEquivalent
+    var tint: Color = .accent
+    var id: String { name }
+}
+
 /// Floating controls, top-right, 44 pt targets (DESIGN.md §9).
 private struct MapControls: View {
     var isRefreshing: Bool
-    @Binding var showsDetections: Bool
-    @Binding var showsConflicts: Bool
-    /// Nil when the provider has no flights (sample data).
-    var showsFlights: Binding<Bool>?
-    /// Nil when the provider has no bases (sample data).
-    var showsBases: Binding<Bool>?
-    /// Nil when the provider has no historic sites (sample data).
-    var showsHistoric: Binding<Bool>?
+    var layers: [MapLayer]
+    /// One Layers button (owner, 2026-12-13) on an iPhone and in a narrow iPad window: a switch each
+    /// would run under the sheet at medium. The Mac and a full iPad have the height.
+    var groupsLayers: Bool
     var fitWorld: () -> Void
     var refresh: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            // Live flights (ADR 28): off at every launch, never saved.
-            if let showsFlights {
-                Button { showsFlights.wrappedValue.toggle() } label: {
-                    Image(systemName: "airplane")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsFlights.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsFlights.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Live flights")
-                .accessibilityValue(showsFlights.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsFlights.wrappedValue ? "Hide live flights" : "Show live flights")
-                .keyboardShortcut("a", modifiers: [.command, .option])
+            if groupsLayers {
+                layersMenu
+                    .background { shortcuts }
                 Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            }
-            // Military bases (ADR 29): off by default, saved with the filters.
-            if let showsBases {
-                Button { showsBases.wrappedValue.toggle() } label: {
-                    Image(systemName: "star.square")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsBases.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsBases.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
+            } else {
+                ForEach(layers) { layer in
+                    switchButton(layer)
+                    Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Military bases")
-                .accessibilityValue(showsBases.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsBases.wrappedValue ? "Hide military bases" : "Show military bases")
-                .keyboardShortcut("b", modifiers: [.command, .option])
-                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             }
-            // Historic sites (ADR 30): off by default, saved with the filters.
-            if let showsHistoric {
-                Button { showsHistoric.wrappedValue.toggle() } label: {
-                    Image(systemName: "building.columns")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsHistoric.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsHistoric.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Historic sites")
-                .accessibilityValue(showsHistoric.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsHistoric.wrappedValue ? "Hide historic sites" : "Show historic sites")
-                .keyboardShortcut("l", modifiers: [.command, .option])
-                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            }
-            // Armed conflicts (ADR 27): a layer beside hazards, off by default.
-            Button { showsConflicts.toggle() } label: {
-                Image(systemName: HazardType.conflict.sfSymbol)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(showsConflicts ? Color.accent : Color.ink)
-                    .frame(width: 44, height: 44)
-                    .background(showsConflicts ? Color.accent.opacity(0.14) : .clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Armed conflicts")
-            .accessibilityValue(showsConflicts ? "Shown" : "Hidden")
-            .accessibilityAddTraits(.isToggle)
-            .help(showsConflicts ? "Hide armed conflicts" : "Show armed conflicts")
-            .keyboardShortcut("c", modifiers: [.command, .option])
-            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            // Off by default (DESIGN.md §5). The word is "heat detections", never "fires".
-            Button { showsDetections.toggle() } label: {
-                Image(systemName: "thermometer.high")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(showsDetections ? Color.detection : Color.ink)
-                    .frame(width: 44, height: 44)
-                    .background(showsDetections ? Color.detection.opacity(0.14) : .clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Satellite heat detections")
-            .accessibilityValue(showsDetections ? "Shown" : "Hidden")
-            .accessibilityAddTraits(.isToggle)
-            .help(showsDetections ? "Hide satellite heat detections" : "Show satellite heat detections")
-            .keyboardShortcut("e", modifiers: [.command, .option]) // ⌥⌘H is the system's Hide Others
-            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             button("globe.europe.africa", label: "Show the whole world", action: fitWorld)
                 .keyboardShortcut("0", modifiers: .command)
             Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
@@ -1289,6 +1261,77 @@ private struct MapControls: View {
         .frame(width: 44)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
         .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md).strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
+    }
+
+    /// Stays open while switching, so several layers take one visit.
+    private var layersMenu: some View {
+        let shown = layers.filter(\.isOn.wrappedValue)
+        return Menu {
+            ForEach(layers) { layer in
+                Toggle(layer.name, systemImage: layer.symbol, isOn: layer.isOn)
+            }
+            #if os(iOS)
+            .menuActionDismissBehavior(.disabled)
+            #endif
+        } label: {
+            icon("square.3.layers.3d", isOn: !shown.isEmpty, tint: .accent)
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Layers")
+        .accessibilityValue(shown.isEmpty ? "None shown" : "\(Self.list(shown.map(\.name))) shown")
+    }
+
+    /// A menu's own shortcuts work only while it is open, and a narrow iPad window can have a
+    /// keyboard. Not on an iPhone: the buttons stay in its accessibility tree, if without a size.
+    private var shortcuts: some View {
+        ZStack {
+            if hasKeyboardShortcuts {
+                ForEach(layers) { layer in
+                    Button("") { layer.isOn.wrappedValue.toggle() }
+                        .keyboardShortcut(layer.key, modifiers: [.command, .option])
+                }
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var hasKeyboardShortcuts: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        true
+        #endif
+    }
+
+    /// In English, like the names it joins.
+    private static func list(_ names: [String]) -> String {
+        names.formatted(.list(type: .and).locale(Locale(identifier: "en")))
+    }
+
+    private func switchButton(_ layer: MapLayer) -> some View {
+        let isOn = layer.isOn.wrappedValue
+        let name = layer.name.prefix(1).lowercased() + layer.name.dropFirst()
+        return Button { layer.isOn.wrappedValue.toggle() } label: {
+            icon(layer.symbol, isOn: isOn, tint: layer.tint)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(layer.name)
+        .accessibilityValue(isOn ? "Shown" : "Hidden")
+        .accessibilityAddTraits(.isToggle)
+        .help(isOn ? "Hide \(name)" : "Show \(name)")
+        .keyboardShortcut(layer.key, modifiers: [.command, .option])
+    }
+
+    private func icon(_ symbol: String, isOn: Bool, tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(isOn ? tint : Color.ink)
+            .frame(width: 44, height: 44)
+            .background(isOn ? tint.opacity(0.14) : .clear)
+            .contentShape(Rectangle())
     }
 
     private func button(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -1352,16 +1395,36 @@ private struct ConflictLegend: View {
     var failed: Bool
 
     var body: some View {
+        LayerLegend(symbol: HazardType.conflict.sfSymbol, headline: headline,
+                    note: "Conflict data are monthly research estimates (UCDP), not live reports.", failed: failed)
+    }
+
+    private var headline: String {
+        if failed { return "Armed conflicts didn’t load" }
+        guard let count else { return "Armed conflicts · loading…" }
+        let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
+        return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
+    }
+}
+
+/// A layer's key: its glyph and headline over the line that says what the data are.
+private struct LayerLegend: View {
+    var symbol: String
+    var headline: String
+    var note: String
+    var failed: Bool
+
+    var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s1) {
             HStack(spacing: ShieldSpace.s2) {
-                Image(systemName: HazardType.conflict.sfSymbol)
+                Image(systemName: symbol)
                     .font(.system(size: 11, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(headline)
                     .font(ShieldFont.meta.weight(.semibold))
             }
             .foregroundStyle(failed ? Color.warning : Color.ink)
-            Text("Conflict data are monthly research estimates (UCDP), not live reports.")
+            Text(note)
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1373,12 +1436,16 @@ private struct ConflictLegend: View {
         .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md).strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var headline: String {
-        if failed { return "Armed conflicts didn’t load" }
-        guard let count else { return "Armed conflicts · loading…" }
-        let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
-        return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
+/// The ash layer's key: how many advisories are in view, and always what they are (ADR 38).
+private struct AshLegend: View {
+    var count: Int?
+    var failed: Bool
+
+    var body: some View {
+        LayerLegend(symbol: HazardType.volcanicAsh.sfSymbol,
+                    headline: AshLayer.headline(count: count, failed: failed), note: AshLayer.note, failed: failed)
     }
 }
 

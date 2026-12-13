@@ -146,6 +146,7 @@ final class EventMarkerView: SwiftUIAnnotationView {
         // marker so neighbouring hit areas don't overlap.
         let frameSide = event.severity.pulses && !isStale && !event.isResolved ? side * 2 : side + 10
         let isConflict = event.type == .conflict
+        let isAsh = event.type == .volcanicAsh
         let approximate = event.isApproximateLocation
         let ringSide = approximate ? side * 1.6 + 4 : 0
         render(
@@ -157,18 +158,23 @@ final class EventMarkerView: SwiftUIAnnotationView {
         // Resolved events never join a local cluster: its count and ring would mix them with
         // what is happening. They give way to every active marker, and sit under them.
         // Conflicts cluster apart, so a cluster is all hazards or all conflicts.
-        clusteringIdentifier = localClustering && !event.isResolved
+        // Ash joins no cluster at any zoom (ADR 38): it sits by its own volcano, and would add to
+        // the hazards' count.
+        clusteringIdentifier = localClustering && !event.isResolved && !isAsh
             ? (isConflict ? Self.conflictClusteringID : Self.clusteringID) : nil
-        collisionMode = .circle
+        // Nor does it collide: its key counts every advisory, so none may be hidden, and none may
+        // hide a hazard. It is drawn under them instead.
+        collisionMode = isAsh ? .none : .circle
         // Hazards first (ADR 27): a conflict gives way to any active hazard it collides with.
         // The selected event never gives way: hidden, it would leave the map (and VoiceOver)
         // while its detail is open.
         displayPriority = isSelected ? .required
+            : isAsh ? .required
             : event.isResolved ? MKFeatureDisplayPriority(rawValue: 100)
             : isConflict ? MKFeatureDisplayPriority(rawValue: 150 + Float(event.severity.rank) * 20)
             : event.severity.displayPriority
         zPriority = isSelected ? .max
-            : MKAnnotationViewZPriority(rawValue: Float(event.severity.rank) * 10 + (event.isResolved || isConflict ? 0 : 100))
+            : MKAnnotationViewZPriority(rawValue: Float(event.severity.rank) * 10 + (event.isResolved || isConflict || isAsh ? 0 : 100))
         speak(Self.spoken(event, isStale: isStale) + (isHighlighted ? ", pointed out by Ask" : ""), isSelected: isSelected)
     }
 

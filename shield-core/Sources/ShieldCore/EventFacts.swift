@@ -46,6 +46,7 @@ extension HazardEvent {
     /// One line on why the severity reads as it does, or nil when the badge says it all.
     public var severityNote: String? {
         if type == .conflict { return conflictSeverityNote }
+        if type == .volcanicAsh { return AshLayer.severityNote }
         if isPrescribed { return "A planned, controlled fire, shown as minor whatever its size." }
         if attrs["guidance"]?.boolValue == true {
             // PTWC threat forecasts (#25): advice to governments, never a warning to the public.
@@ -109,6 +110,9 @@ extension HazardEvent {
         }
         if type == .conflict {
             return conflictFigures
+        }
+        if type == .volcanicAsh {
+            return ashFigures
         }
         if let quake = earthquake {
             add("Magnitude", quake.magnitude.map { m in
@@ -188,6 +192,8 @@ extension HazardEvent {
             // A PTWC forecast carries no expiry; its expiresAt is Shield's 12 h net (#25).
             let isNet = type == .tsunami && kind == .forecast
             out.append(DetailTime(label: isNet ? "Shown until" : "Expires", date: expires))
+        } else if type == .volcanicAsh, let next = nextAshAdvisory {
+            out.append(DetailTime(label: "Next advisory due", date: next))
         }
         return out
     }

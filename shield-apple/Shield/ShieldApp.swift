@@ -31,6 +31,8 @@ struct ShieldApp: App {
         if env["SHIELD_DETECTIONS"] == "1" { model.showsDetections = true }
         // … with the armed-conflicts layer on (`SHIELD_CONFLICTS=1`).
         if env["SHIELD_CONFLICTS"] == "1" { model.showsConflicts = true }
+        // … with the volcanic-ash layer on (`SHIELD_ASH=1`).
+        if env["SHIELD_ASH"] == "1" { model.showsAsh = true }
         // … with the military-bases layer on (`SHIELD_BASES=1`).
         if env["SHIELD_BASES"] == "1" { model.showsBases = true }
         // … with the historic-sites layer on (`SHIELD_HISTORIC=1`).
