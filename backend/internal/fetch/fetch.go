@@ -55,6 +55,10 @@ type Options struct {
 	MaxBody   int64         // decoded bytes; default 16 MiB
 	UserAgent string
 	HostGap   time.Duration // minimum gap between requests to one host; default 1s
+	// Header is sent with every request, for a feed's API key. It is
+	// dropped on a redirect to another host: Go forwards custom headers
+	// across hosts (only Authorization and Cookie are stripped).
+	Header http.Header
 }
 
 // Client is safe for concurrent use.
@@ -62,6 +66,7 @@ type Client struct {
 	http      *http.Client
 	maxBody   int64
 	userAgent string
+	header    http.Header
 	hosts     *hostLimiter
 }
 
@@ -83,10 +88,27 @@ func New(o Options) *Client {
 	transport.ResponseHeaderTimeout = o.Timeout
 	return &Client{
 		// The transport negotiates gzip itself; MaxBody applies to decoded bytes.
-		http:      &http.Client{Transport: transport, Timeout: o.Timeout},
+		http:      &http.Client{Transport: transport, Timeout: o.Timeout, CheckRedirect: dropHeaderOffHost(o.Header)},
 		maxBody:   o.MaxBody,
 		userAgent: o.UserAgent,
+		header:    o.Header.Clone(),
 		hosts:     &hostLimiter{gap: o.HostGap, slots: map[string]*hostSlot{}},
+	}
+}
+
+// dropHeaderOffHost removes h's keys from a redirected request that leaves
+// the first request's host. It keeps Go's default limit of 10 redirects.
+func dropHeaderOffHost(h http.Header) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if req.URL.Host != via[0].URL.Host {
+			for k := range h {
+				req.Header.Del(k)
+			}
+		}
+		return nil
 	}
 }
 
@@ -97,6 +119,9 @@ func (c *Client) Get(ctx context.Context, url string, v Validators) (*Response, 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return nil, err
+	}
+	for k, vs := range c.header {
+		req.Header[k] = vs
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	if v.ETag != "" {
@@ -145,6 +170,9 @@ func (c *Client) Head(ctx context.Context, url string) (Validators, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, http.NoBody)
 	if err != nil {
 		return Validators{}, err
+	}
+	for k, vs := range c.header {
+		req.Header[k] = vs
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	release, err := c.hosts.acquire(ctx, req.URL.Host)

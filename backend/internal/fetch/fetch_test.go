@@ -149,3 +149,36 @@ func TestParseRetryAfter(t *testing.T) {
 		}
 	}
 }
+
+// A feed's key goes with every request to its host, through a redirect on
+// the same host, and never to another host.
+func TestHeaderStaysOnItsHost(t *testing.T) {
+	var other atomic.Value
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		other.Store(r.Header.Get("X-Api-Key"))
+		_, _ = w.Write([]byte("elsewhere"))
+	}))
+	defer elsewhere.Close()
+	var keys []string
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("X-Api-Key"))
+		switch r.URL.Path {
+		case "/start":
+			http.Redirect(w, r, "/moved", http.StatusFound)
+		case "/moved":
+			http.Redirect(w, r, elsewhere.URL+"/x", http.StatusFound)
+		}
+	}))
+	defer feed.Close()
+	c := New(Options{HostGap: time.Millisecond, Header: http.Header{"X-Api-Key": {"test-key"}}})
+	r, err := c.Get(t.Context(), feed.URL+"/start", Validators{})
+	if err != nil || string(r.Body) != "elsewhere" {
+		t.Fatalf("%v, %v", r, err)
+	}
+	if strings.Join(keys, ",") != "test-key,test-key" {
+		t.Errorf("feed saw keys %q", keys)
+	}
+	if got, _ := other.Load().(string); got != "" {
+		t.Errorf("another host got the key %q", got)
+	}
+}

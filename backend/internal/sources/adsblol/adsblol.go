@@ -65,6 +65,14 @@ func Info(refresh time.Duration) domain.SourceInfo {
 	}
 }
 
+// KeyHeader is the header that carries an API key; nil without one.
+func KeyHeader(key string) http.Header {
+	if key == "" {
+		return nil
+	}
+	return http.Header{"X-Api-Key": {key}}
+}
+
 // Client queries one circle at a time. Safe for concurrent use.
 type Client struct {
 	base string

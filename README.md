@@ -25,7 +25,7 @@ Shield is a global natural-hazard map: earthquakes, wildfires, floods, storms, v
 cd backend
 make db-up        # PostGIS 18 on :55440 (amd64 image, emulated on Apple Silicon)
 make migrate
-make run          # API on :8080
+make run          # API on :8080, /metrics on :9090
 make worker       # ingestion worker, /metrics on :9090
 make test         # uses TEST_DATABASE_URL against the same container
 ```

@@ -126,3 +126,12 @@ func TestReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyHeader(t *testing.T) {
+	if KeyHeader("") != nil {
+		t.Error("a header without a key")
+	}
+	if h := KeyHeader("test-key"); h.Get("x-api-key") != "test-key" || len(h) != 1 {
+		t.Errorf("header = %v", h)
+	}
+}

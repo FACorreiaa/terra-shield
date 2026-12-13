@@ -75,9 +75,11 @@ func TestNotFoundUsesEnvelope(t *testing.T) {
 	}
 }
 
-func TestMetrics(t *testing.T) {
+// Metrics are served on METRICS_PORT (internal/app), never on the public
+// port the ingress routes to.
+func TestMetricsAreNotPublic(t *testing.T) {
 	rec := get(t, newServer(t), "/metrics")
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
