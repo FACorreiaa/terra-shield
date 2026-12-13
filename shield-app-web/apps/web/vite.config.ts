@@ -6,6 +6,8 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
+import { apiOrigin, hostingHeaders, securityHeaders } from "./hosting/headers.ts";
+
 const apiTarget = process.env["SHIELD_API_URL"] ?? "http://localhost:8080";
 /** A short commit, as `git rev-parse --short` gives it. */
 const SHORT_SHA = 7;
@@ -31,23 +33,27 @@ if (built !== undefined) {
   process.env["VITE_BUILD"] = built;
 }
 
+/** Set only for a deployed build (web-deploy.yml); the app reads it in src/lib/api/base.ts. */
+const api = apiOrigin(process.env["VITE_API_BASE_URL"]);
+
 export default defineConfig({
   // The router plugin must run before React's so generated routes are transformed too.
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss(), hostingHeaders(api)],
   resolve: {
     alias: { "@": fileURLToPath(new URL("src", import.meta.url)) },
   },
-  // Same-origin `/v1` in dev, like production behind Caddy: no CORS, no API URL in the bundle.
   // MapLibre 6 runs its worker as an ES module (src/features/map/maplibreWorker.ts).
   worker: { format: "es" },
   // MapLibre alone is ~1.2 MB raw (~350 KB gzip) and loads only on the map routes; the landing
   // page stays far under its budget. Anything bigger than MapLibre still warns.
   build: { chunkSizeWarningLimit: 1300 },
+  // `/v1` is same-origin in dev and preview: no CORS, no API URL in the bundle.
   server: { proxy: { "/v1": apiTarget } },
-  preview: { proxy: { "/v1": apiTarget } },
+  // With the hosted site's headers, so the e2e suite runs under its Content-Security-Policy.
+  preview: { proxy: { "/v1": apiTarget }, headers: securityHeaders(api) },
   test: {
     name: "web",
     environment: "happy-dom",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["{src,hosting}/**/*.test.{ts,tsx}"],
   },
 });

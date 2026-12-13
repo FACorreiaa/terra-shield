@@ -340,13 +340,9 @@ alerts through a short drop, Replay). Where a slice differs from the plan below,
 ### Launch (web first, ADR 22)
 
 - [x] **Privacy page** (`/privacy`), linked from the footer and Settings, and a 1200×630 PNG share image.
-- [ ] **Cloudflare Worker:** serves `dist`, passes `/v1` to the API with the live stream unbuffered, caches
-      hashed assets long and `index.html` never, and sets security headers (a CSP that allows the
-      OpenFreeMap tiles). Plus a deploy workflow after Aaru's `web-deploy.yml`. Waits on the owner's
-      domain and hosting.
-- [ ] **Absolute `og:image` URL** once the public host is known.
-- [ ] **Smoke test against the live API** at 390 and 1280 px.
-- [ ] **Backend:** per-IP limits must read the visitor's address behind Cloudflare (backend session, S3.9a).
+- [x] **Cloudflare Worker** config, deploy workflow and security headers. The API is called
+      cross-origin on its own hostname; the Worker serves files only and never passes `/v1` on.
+- [ ] Everything else before strangers: [LAUNCH.md](LAUNCH.md).
 
 **After launch:** the web Ask panel (ADR 40, `docs/agent.md`).
 

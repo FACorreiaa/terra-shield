@@ -105,6 +105,21 @@ describe(connect, () => {
     await expect(attempt).rejects.toStrictEqual(new StreamRefusedError(503, 30_000));
     expect(seen.headers[0]?.has("Last-Event-ID")).toBe(false);
   });
+
+  it("sends only headers the API allows cross-origin", async () => {
+    expect.hasAssertions();
+    const seen: Seen = { headers: [] };
+    const answer = new Response(wordByWord(["id: 8\n\n"]));
+    await connect({
+      cursor: "7",
+      signal: new AbortController().signal,
+      onUpdate: () => undefined,
+      fetcher: fetcher(seen, [answer]),
+    });
+    // The backend's `corsConfig` allow-list; any other header fails the browser's preflight.
+    const names = seen.headers.flatMap((headers) => Array.from(headers.keys(), (name) => name.toLowerCase()));
+    expect(names).toStrictEqual(["accept", "last-event-id"]);
+  });
 });
 
 interface Scripted {

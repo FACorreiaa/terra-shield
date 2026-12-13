@@ -46,8 +46,8 @@ function hazardType(value: string): HazardType {
 const SEVERITY_ORDER: readonly Severity[] = ["minor", "moderate", "severe", "extreme"];
 
 /**
- * A client for the Shield API. `baseUrl` is empty in the browser, where the dev server and the
- * production web server both route `/v1` to the API.
+ * A client for the Shield API. `baseUrl` is the API's origin in a deployed build, and empty where
+ * `/v1` is same-origin (dev, preview and tests).
  */
 function createShieldClient(baseUrl = "", fetchImpl?: typeof globalThis.fetch): ShieldClient {
   return createClient<paths>({ baseUrl, ...(fetchImpl ? { fetch: fetchImpl } : {}) });

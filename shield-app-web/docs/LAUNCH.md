@@ -1,69 +1,68 @@
 # Web launch checklist
 
-What must be true before strangers use the web app (ADR 22: the web launches first and gates the
-API go-live, BACKLOG S3.9a). Written 2026-12-12 from the code on `main`. Items marked **owner** are
+What must be true before strangers use the web app (ADR 22: the web launches first). Written
+2026-12-12 from the code on `main`, brought up to date 2026-12-13. Items marked **owner** are
 decisions or accounts only the owner can make; the rest are work for the web or backend session.
 
-Nothing here creates an account, a key, a domain or infrastructure. Those wait for the owner.
+## 1. How the web reaches the API (settled)
 
-## 1. Decide how the web reaches the API (owner, blocks the rest)
+**The API has its own hostname, `https://shield-api.facorreia.com` (owner, 2026-12-12), and the web
+calls it cross-origin.** The API's `ALLOWED_ORIGINS` names the web's addresses.
 
-The web calls the API **same-origin** today: `src/lib/api/client.ts` has no base URL, and
-`vite.config.ts` proxies `/v1` to a local API in dev and preview. The plan hosts the web on a
-Cloudflare Worker (DECISIONS ADR 19 amendment, BACKLOG Phase 2) and the API on maat. Two ways to join
-them:
+- A deployed build gets the API's origin from `VITE_API_BASE_URL` (set in `web-deploy.yml`, read in
+  `src/lib/api/base.ts`). Unset, as in dev, preview and tests, `/v1` is same-origin and the Vite
+  server passes it on.
+- **Only send the API headers its CORS list names** (`corsConfig` in
+  `backend/internal/server/server.go`: `Accept`, `If-None-Match`, `Last-Event-ID`, `Content-Type`),
+  and only read response headers it exposes. Anything else works in dev and fails on the hosted site.
+- The Worker must not pass `/v1` to the API instead. The API limits by client address, so every
+  visitor would share the limits of a few Cloudflare addresses. For the same reason the API's DNS
+  record must never be proxied through Cloudflare. It can't be today: `facorreia.com` is not a
+  Cloudflare zone.
 
-- **A. The API on its own hostname, called cross-origin.** The backend already expects this:
-  `ALLOWED_ORIGINS` is "set by the web client when it ships" (`backend/internal/config/config.go`).
-  The web needs a build-time API base URL (a small change: the client, the live stream's
-  `EventSource` and Ask's stream). The cluster's Traefik keeps each visitor's address, so the
-  per-IP limits keep working.
-- **B. The Worker proxies `/v1` to the API.** No web change, but every request then reaches the API
-  from Cloudflare's addresses. The API limits by client IP (`echo.ExtractIPFromXFFHeader`, behind
-  Traefik), so the request rate (20/s), the 8 live streams per address and Ask's turn limits would
-  all apply to a handful of Cloudflare addresses shared by everyone. B also needs the API to trust
-  `CF-Connecting-IP` from Cloudflare's ranges only, and the Worker to carry the long-lived live
-  stream.
-
-**Recommendation: A.** It is what the backend was built for, and it keeps the limits honest.
-
-The same trap applies to the API's own DNS record: proxied through Cloudflare (orange cloud), every
-visitor again arrives from Cloudflare's addresses. Either DNS only, or the API trusts
-`CF-Connecting-IP` from Cloudflare's published ranges and nothing else.
+Checked 2026-12-13 with the built site on `wrangler dev` and a local API with CORS on: the landing
+page, map, event, country, sources, saved regions, replay, heat, flights, Ask and the live stream all
+work, and the policy blocks nothing.
 
 ## 2. Owner decisions and accounts
 
-- [ ] **Web hostname and API hostname** (owner; BACKLOG S3.9a).
-- [ ] **Cloudflare**: the Worker project, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub
-      secrets, following Aaru's `web-deploy.yml` (beta on green `main`, production on manual
-      dispatch).
-- [ ] **Privacy page facts confirmed** (`/privacy`, VIEWS "Privacy"). It says: no accounts, no
-      tracking, no ads, no cookies; the server sees the view and filters asked for, plus the network
-      address, used only against overload and not stored; OpenFreeMap and Cloudflare see requests;
-      notifications come only from the open tab. Each of those must still be true of the hosting
-      chosen in 1. Check especially Cloudflare logging and anything that stores addresses.
+- [ ] **The privacy page says the network address isn't stored. On the cluster it is.** Must be fixed
+      before strangers come. Traefik's access log keeps every request's client address and full path
+      (for Shield, the map area and filters), and Alloy sends it to Grafana Cloud. Either the cluster
+      stops keeping them for Shield (recommended: it keeps the promise as written; infra repo), or
+      `/privacy` says what is kept and for how long.
+- [ ] **"The site and our server are delivered through Cloudflare"** (`/privacy`) is half true: the
+      site will be, the API is not.
+- [ ] **The web's address.** A Worker can use a custom domain only from a Cloudflare zone, and
+      `facorreia.com` isn't one. `wrangler.jsonc` starts on `workers.dev`. Moving to a domain later
+      resets visitors' saved regions, filters and alerts, which live in the browser per address.
+- [ ] **Cloudflare secrets** on the GitHub repo: `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit,
+      Account Settings: Read) and `CLOUDFLARE_ACCOUNT_ID`. Until both exist the deploy skips. Once
+      they do, the next green `main` puts up the beta.
 - [ ] **Counting strangers.** The 10-strangers gate needs a count, but the privacy page promises no
-      tracking. Pick one and say it on the privacy page in the same change: server-side request
-      counts with nothing stored per person, Cloudflare's aggregate analytics, or people counted by
-      hand from outreach.
-- [ ] **Ask on or off at launch.** It shows only while the server has a model on (a key is set).
-      Production keys, spend caps and naming the model on `/privacy` go together (ADR 40).
-- [ ] **Flights feed key** (BACKLOG: "At web launch", the free adsb.lol key) or launch with flights
-      off.
+      tracking. Pick one and say it on the privacy page in the same change: people counted by hand
+      from outreach (recommended), server-side request counts with nothing stored per person, or
+      Cloudflare's aggregate analytics.
+- [x] **Ask at launch:** on, Anthropic only, at most $2 a day (owner, 2026-12-12). `/privacy` names
+      the model by itself, from what the server has on.
+- [ ] **Flights feed key** (BACKLOG: the free adsb.lol key, `AIRCRAFT_FEED_KEY`), or launch on the
+      keyless quota of 500 requests a day for everyone together.
 
-## 3. Web work that needs a hostname (do once 1 and 2 are settled)
+## 3. Hosting
 
-- [ ] **API base URL** at build time, if 1 is A: the client, the live stream and Ask's stream; dev
-      and preview keep the same-origin proxy.
-- [ ] **`og:image` absolute** (`index.html`; it is root-relative until the public host exists, VIEWS
-      W8).
-- [ ] **`web-deploy.yml`** and the Worker config, after Aaru's, with the beta and production channels.
-- [ ] **Security headers** from the Worker: a Content-Security-Policy that allows only the API host,
-      `tiles.openfreemap.org` (tiles and fonts) and the page itself; `Referrer-Policy`,
-      `X-Content-Type-Options`, `Permissions-Policy` (geolocation off: the app never asks for a
-      location).
-- [ ] **`robots.txt`** (owner: indexed from day one, or only after the first strangers) and a
-      sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`, `/privacy`).
+- [x] **API address at build time**, for the typed client, the live stream and Ask's stream.
+- [x] **Worker config** (`apps/web/wrangler.jsonc`): static files only, `aegis-terra` and
+      `aegis-terra-beta`.
+- [x] **`web-deploy.yml`:** the beta when "CI web" passes on `main`, production by hand from `main`.
+      A `workflow_run` workflow runs only from `main`, so its first real run is after the merge.
+- [x] **Security headers** (`apps/web/hosting/headers.ts`, written to `dist/_headers`): a
+      Content-Security-Policy that allows the site itself, the API and the tile host;
+      `Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`.
+      `vp preview` sends the same ones, so the e2e suite runs under the policy.
+- [ ] **`og:image` absolute** (`index.html`), once the web's address is known.
+- [ ] **`robots.txt`** (owner: indexed from day one, or only after the first strangers; the beta
+      never) and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`, `/privacy`).
+- [ ] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open.
 
 ## 4. Web work that can be done now
 
@@ -78,10 +77,15 @@ visitor again arrives from Cloudflare's addresses. Either DNS only, or the API t
 
 ## 5. Backend and infra (backend session; BACKLOG S3.9a)
 
-Listed so nothing is forgotten; the backend session owns all of it, in `platform/infra`.
+Listed so nothing is forgotten; the backend session owns all of it, in `backend/` and
+`platform/infra`.
 
-- [ ] `ALLOWED_ORIGINS` set to the web hostname (with 1 A).
-- [ ] The API image, PostGIS with backups, sealed secrets, network policy, ingress and TLS.
-- [ ] The `shield` alert group from `docs/alerts.md` added to the platform rules.
+- [ ] **The API live** on its hostname (infra #760, merged 2026-12-13; its description has the steps).
+- [ ] **`ALLOWED_ORIGINS`** set to both web addresses, the beta's and production's
+      (`apps/shield/api/values-production.yaml`; empty today, so browsers refuse the API).
+- [ ] **`Date` added to the CORS `ExposeHeaders`.** Replay reads it to correct a visitor's wrong
+      clock (#139). Hidden, the correction silently never happens on
+      the hosted site. Written in #143; the deployed API image must include it.
+- [ ] The `shield` alerts provisioned.
 - [ ] The client address kept end to end (section 1), checked with a request from outside: the
-      address the API logs is the visitor's, not a proxy's.
+      address the API limits by is the visitor's, not a proxy's.

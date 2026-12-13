@@ -3,6 +3,7 @@ import type { components } from "@shield/api-client";
 import type { StreamEvent } from "@/domain/askTurn.ts";
 import { parseEvent } from "@/domain/askTurn.ts";
 import { sseReader } from "@/domain/sse.ts";
+import { apiUrl } from "@/lib/api/base.ts";
 import { api } from "@/lib/api/client.ts";
 
 type AgentInfo = components["schemas"]["AgentInfo"];
@@ -51,7 +52,7 @@ interface TurnRequest {
  */
 async function post(body: AgentMessage, signal: AbortSignal): Promise<Response | TurnEnd> {
   try {
-    return await fetch("/v1/agent/messages", {
+    return await fetch(apiUrl("/v1/agent/messages"), {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify(body),

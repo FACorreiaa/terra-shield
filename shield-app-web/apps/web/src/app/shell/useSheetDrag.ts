@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useRef } from "react";
 
+import { dropOwedClick } from "./clickGuard.ts";
 import type { Heights } from "./sheetDetents.ts";
 import { rubberBand, snapTarget } from "./sheetPhysics.ts";
 import type { SheetMotion } from "./useSheetMotion.ts";
@@ -119,6 +120,10 @@ function useSheetDrag(
       }
       gesture.current = undefined;
       const cancelled = event.type === "pointercancel";
+      // A cancelled press owes no click.
+      if (!cancelled) {
+        dropOwedClick(globalThis.window);
+      }
       if (current.dragging) {
         const velocity = cancelled ? 0 : releaseVelocity(current.samples);
         settle(landing(motion.position.current, velocity, heights), velocity);

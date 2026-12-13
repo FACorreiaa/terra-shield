@@ -223,7 +223,8 @@ test.describe("phone filters", () => {
     await expect(page.getByRole("button", { name: /High severity/u })).toBeVisible();
 
     answers.fail = true;
-    await page.getByRole("button", { name: "Zoom in" }).tap();
+    // By keyboard: the sheet at half height covers this button, so a tap lands only while it still rises.
+    await page.getByRole("button", { name: "Zoom in" }).press("Enter");
     await expect(page.getByRole("alert")).toContainText("Something went wrong loading events.");
     await expect(page.getByRole("button", { name: new RegExp(TITLE, "u") })).toBeVisible();
   });
