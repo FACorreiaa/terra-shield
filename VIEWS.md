@@ -60,7 +60,7 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `SourceRow` | `source` | Name, coverage, licence, attribution, health dot | `GET /v1/sources` |
 | `DisclaimerBanner` | `style: inline \| footer` | Fixed disclaimer copy (DESIGN §2) | none |
 | `NewEventToast` | `event` | One-line top toast for severe+ arrivals in view | stream |
-| `MapControls` | `layers: [MapLayer], groupsLayers, fitWorld, refresh` | Floating material buttons: a switch per layer on Mac and iPad, one Layers menu on iPhone | local |
+| `MapControls` | `isRefreshing, layers: [MapLayer], groupsLayers, fitWorld, refresh` | Floating material buttons: a switch per layer on Mac and iPad, one Layers menu on iPhone | local |
 | `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
 | `AskPanel` | `ask: AskController, country, openEvent, close, editingChanged, sent` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
@@ -791,8 +791,12 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        or hide one; it is drawn under them. The cloud shows while its advisory is selected.
        An eighth control put Refresh under the sheet at medium, so on an iPhone every layer's
        switch now sits in one **Layers** menu, by name (owner, 2026-12-13): it stays open while
-       switching, is tinted `accent` while any layer is on, and VoiceOver hears which. Mac and
-       iPad keep a switch each, with their shortcuts.
+       switching, is tinted `accent` while any layer is on, and VoiceOver hears which. A narrow
+       iPad window gets the menu too; the Mac and a full iPad keep a switch each. The iPad's
+       shortcuts work in both.
+       **Limit:** an advisory with no identifiable ash sits on its volcano's own point. Its diamond
+       shows around the volcano's marker, but a tap there opens the volcano; the list opens the
+       advisory.
      - **Key:** "Volcanic ash · 2 advisories in this view" ("1 advisory", "none in this view",
        "loading…", "Volcanic ash didn’t load"), always over "Aviation advisories from the
        Washington VAAC (the Americas): ash in the air, not a hazard on the ground."

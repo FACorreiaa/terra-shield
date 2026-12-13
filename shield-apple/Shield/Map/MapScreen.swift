@@ -729,6 +729,15 @@ struct MapScreen: View {
         #endif
     }
 
+    /// An iPhone in any orientation, and an iPad window too narrow for the split shell.
+    private var groupsLayers: Bool {
+        #if os(macOS)
+        false
+        #else
+        !isSplit || UIDevice.current.userInterfaceIdiom == .phone
+        #endif
+    }
+
     /// What is in front: the selection, then (iPhone, where it shares the sheet) the open country.
     private var front: AskFront? { fronts.first }
 
@@ -960,7 +969,7 @@ struct MapScreen: View {
                     MapControls(
                         isRefreshing: model.phase == .loading,
                         layers: layers,
-                        groupsLayers: !isSplit,
+                        groupsLayers: groupsLayers,
                         fitWorld: fitWorld,
                         refresh: { model.reload() }
                     )
@@ -1224,8 +1233,8 @@ private struct MapLayer: Identifiable {
 private struct MapControls: View {
     var isRefreshing: Bool
     var layers: [MapLayer]
-    /// iPhone: one Layers button (owner, 2026-12-13). A switch each would run under the sheet at
-    /// medium; the Mac and iPad have the height.
+    /// One Layers button (owner, 2026-12-13) on an iPhone and in a narrow iPad window: a switch each
+    /// would run under the sheet at medium. The Mac and a full iPad have the height.
     var groupsLayers: Bool
     var fitWorld: () -> Void
     var refresh: () -> Void
@@ -1234,6 +1243,7 @@ private struct MapControls: View {
         VStack(spacing: 0) {
             if groupsLayers {
                 layersMenu
+                    .background { shortcuts }
                 Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             } else {
                 ForEach(layers) { layer in
@@ -1269,7 +1279,36 @@ private struct MapControls: View {
         .menuOrder(.fixed)
         .buttonStyle(.plain)
         .accessibilityLabel("Layers")
-        .accessibilityValue(shown.isEmpty ? "None shown" : "\(shown.map(\.name).formatted(.list(type: .and))) shown")
+        .accessibilityValue(shown.isEmpty ? "None shown" : "\(Self.list(shown.map(\.name))) shown")
+    }
+
+    /// A menu's own shortcuts work only while it is open, and a narrow iPad window can have a
+    /// keyboard. Not on an iPhone: the buttons stay in its accessibility tree, if without a size.
+    private var shortcuts: some View {
+        ZStack {
+            if hasKeyboardShortcuts {
+                ForEach(layers) { layer in
+                    Button("") { layer.isOn.wrappedValue.toggle() }
+                        .keyboardShortcut(layer.key, modifiers: [.command, .option])
+                }
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var hasKeyboardShortcuts: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        true
+        #endif
+    }
+
+    /// In English, like the names it joins.
+    private static func list(_ names: [String]) -> String {
+        names.formatted(.list(type: .and).locale(Locale(identifier: "en")))
     }
 
     private func switchButton(_ layer: MapLayer) -> some View {

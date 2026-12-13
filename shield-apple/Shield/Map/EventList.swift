@@ -51,7 +51,7 @@ struct EventList: View {
         // Most severe, then newest; resolved events last.
         let events = snapshot.events.sortedForDisplay()
         let clustered = snapshot.totalCount - snapshot.events.count
-        return rows(events, conflicts: model.conflicts, ash: model.ash)
+        return rows(events, noHazards: snapshot.totalCount == 0, conflicts: model.conflicts, ash: model.ash)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if clustered > 0 || snapshot.truncated {
                     footnote(clustered: clustered, listed: events.count, truncated: snapshot.truncated)
@@ -60,7 +60,8 @@ struct EventList: View {
     }
 
     @ViewBuilder
-    private func rows(_ events: [HazardEvent], conflicts: MapSnapshot?, ash: MapSnapshot?) -> some View {
+    private func rows(_ events: [HazardEvent], noHazards: Bool, conflicts: MapSnapshot?,
+                      ash: MapSnapshot?) -> some View {
         #if os(macOS)
         // A selection list, so ↑ / ↓ move through the events (DESIGN.md §10 shortcuts).
         List(selection: $model.selectedEventID) {
@@ -72,7 +73,8 @@ struct EventList: View {
         #else
         List {
             ForEach(events) { listRow($0) }
-            if events.isEmpty, conflicts != nil || ash != nil {
+            // Not when they are only grouped on the map: the footnote counts those.
+            if noHazards, conflicts != nil || ash != nil {
                 Text("No hazards in this view from covered sources.")
                     .font(ShieldFont.body)
                     .foregroundStyle(Color.muted)

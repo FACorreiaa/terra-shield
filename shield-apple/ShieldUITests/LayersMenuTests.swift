@@ -34,8 +34,10 @@ final class LayersMenuTests: XCTestCase {
 
         // A tap away from the menu closes it.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(conflicts.waitForNonExistence(timeout: 5), "the menu stayed open")
+        // Its headline, not the menu's "Volcanic ash": "· 3 advisories…" or "didn’t load".
         let key = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Volcanic ash'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'Volcanic ash ·' OR label BEGINSWITH 'Volcanic ash didn'")).firstMatch
         XCTAssertTrue(key.waitForExistence(timeout: 5), "the ash layer's key")
         XCTAssertEqual(layers.value as? String, "Armed conflicts and Volcanic ash shown")
         add(screenshot("layers-on"))

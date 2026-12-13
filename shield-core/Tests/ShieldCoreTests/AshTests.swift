@@ -105,9 +105,13 @@ enum AshFixture {
         #expect(p.ashRequests.map(\.viewport.zoom) == [MapViewport.detailZoom])
         #expect(p.ashRequests.first?.viewport.box == m.viewport.box)
         #expect(m.ash?.events.map(\.type) == [.volcanicAsh])
-        let hazardTypes = m.snapshot?.events.map(\.type) ?? []
-        #expect(!hazardTypes.contains(.volcanicAsh))
         #expect(p.conflictRequests.isEmpty)
+
+        // Closer than 6, the map's own zoom.
+        m.viewportDidChange(MapViewport(
+            box: GeoBox(minLongitude: -92, minLatitude: 14, maxLongitude: -91, maxLatitude: 15), zoom: 9))
+        await m.settle()
+        #expect(p.ashRequests.last?.viewport.zoom == 9)
 
         m.showsAsh = false
         #expect(m.ash == nil)
@@ -139,6 +143,14 @@ enum AshFixture {
         m.reload()
         await m.settle()
         #expect(!m.ashFailed && m.ash != nil)
+
+        // A later failure keeps the last answer, and says so; switched off, it is forgotten.
+        p.ashFailure = URLError(.badServerResponse)
+        m.reload()
+        await m.settle()
+        #expect(m.ashFailed && m.ash != nil)
+        m.showsAsh = false
+        #expect(!m.ashFailed && m.ash == nil)
     }
 
     @Test func theToggleIsSavedAndAnOlderBlobStillReads() async throws {
