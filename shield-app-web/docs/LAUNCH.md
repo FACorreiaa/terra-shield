@@ -69,8 +69,9 @@ visitor again arrives from Cloudflare's addresses. Either DNS only, or the API t
 
 - [x] **An error page** in place of the router's default, which shows the raw error and an
       exclamation mark (`src/components/RouteError.tsx`, this change).
-- [ ] **Re-measure the landing page's weight** against its budget (153 KB gzipped at W8; no MapLibre
-      on `/`).
+- [x] **Re-measure the landing page's weight** against its budget (initial JS ≤ 200 KB gzipped, PLAN
+      W8): 156.9 KB gzipped across 21 files on 2026-12-13 (main at 9bf93be), up from 153 KB at W8;
+      no MapLibre on `/`. Re-measure before launch.
 - [ ] **A last accessibility pass** at 390 px and 1280 px across every section (axe runs in the e2e
       suite; this is the by-eye pass).
 - [ ] **Browser check** on iOS Safari and Android Chrome at least, since most use is on phones.
