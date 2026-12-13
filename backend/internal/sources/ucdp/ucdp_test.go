@@ -238,3 +238,16 @@ func TestInfo(t *testing.T) {
 		t.Fatalf("%+v", info)
 	}
 }
+
+// An outage must be retried for hours, not minutes, and the retries must
+// end before the next poll starts a new job.
+func TestPollRetriesFillTheInterval(t *testing.T) {
+	var waited time.Duration
+	for attempt := 1; attempt < New(nil, nil).PollAttempts(); attempt++ {
+		n := time.Duration(attempt)
+		waited += n * n * n * n * time.Second // River's default backoff
+	}
+	if waited < PollInterval/2 || waited > PollInterval {
+		t.Errorf("retries span %s of a %s interval", waited, PollInterval)
+	}
+}

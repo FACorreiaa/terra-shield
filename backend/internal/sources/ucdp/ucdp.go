@@ -49,6 +49,11 @@ const (
 	// PollInterval: a new month appears once a month, on a day UCDP does
 	// not fix; four polls a day find it within hours.
 	PollInterval = 6 * time.Hour
+	// pollAttempts: UCDP's server was down for hours on the first
+	// production poll (2026-12-13), and the default three attempts gave up
+	// within two minutes, leaving the layer empty until the next poll. Ten
+	// attempts are about 4 h 15 min of River backoff, inside PollInterval.
+	pollAttempts = 10
 	// Window is how long after its end date an event stays on the map.
 	Window = 90 * 24 * time.Hour
 	// batch keeps each commit under a stream client's queue (#29).
@@ -96,7 +101,15 @@ func (*Source) Info() domain.SourceInfo {
 // events in batches.
 func (*Source) PollTimeout() time.Duration { return 5 * time.Minute }
 
-var _ ingest.SlowSource = (*Source)(nil)
+// PollAttempts implements ingest.PatientSource. A retry reads the files
+// again (three or four, small), and costs one refused or timed-out request
+// while UCDP is down.
+func (*Source) PollAttempts() int { return pollAttempts }
+
+var (
+	_ ingest.SlowSource    = (*Source)(nil)
+	_ ingest.PatientSource = (*Source)(nil)
+)
 
 // FileName is the monthly release holding events of month m.
 func FileName(year int, m time.Month) string {

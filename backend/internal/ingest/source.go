@@ -73,9 +73,10 @@ func (e *NotReady) Error() string { return e.Reason }
 
 // PatientSource is a Source whose poll fails transiently often enough to
 // need more River attempts than the default, such as one made of dozens of
-// queries against a shared public service. Its poll must resume where a
-// failed attempt stopped, so attempts stay cheap. A job that runs out of
-// attempts is discarded and not retried until the next period.
+// queries against a shared public service, or one polled so rarely that an
+// outage would leave its layer empty for hours. Attempts must stay cheap: a
+// poll of many requests resumes where a failed attempt stopped. A job that
+// runs out of attempts is discarded and not retried until the next period.
 type PatientSource interface {
 	PollAttempts() int
 }
