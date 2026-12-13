@@ -934,6 +934,7 @@ struct MapScreen: View {
                         isRefreshing: model.phase == .loading,
                         showsDetections: $model.showsDetections,
                         showsConflicts: $model.showsConflicts,
+                        showsAsh: $model.showsAsh,
                         showsFlights: model.provider.supportsAircraft ? $model.showsFlights : nil,
                         showsBases: model.provider.supportsBases ? $model.showsBases : nil,
                         showsHistoric: model.provider.supportsHistoric ? $model.showsHistoric : nil,
@@ -993,6 +994,13 @@ struct MapScreen: View {
                     }
                     .transition(.opacity)
                 }
+                if model.showsAsh {
+                    HStack {
+                        AshLegend(count: model.ash?.events.count, failed: model.ashFailed)
+                        Spacer()
+                    }
+                    .transition(.opacity)
+                }
                 Spacer()
                 bottom(showsNotices: showsNotices)
                     // Clear of the map's attribution ("Maps · Legal"), which must stay
@@ -1010,6 +1018,7 @@ struct MapScreen: View {
             .animation(ShieldMotion.spring, value: model.selectedEventID)
             .animation(ShieldMotion.standard, value: model.showsDetections)
             .animation(ShieldMotion.standard, value: model.showsConflicts)
+            .animation(ShieldMotion.standard, value: model.showsAsh)
             .animation(ShieldMotion.standard, value: model.showsFlights)
             .animation(ShieldMotion.standard, value: model.showsBases)
             .animation(ShieldMotion.standard, value: model.showsHistoric)
@@ -1182,6 +1191,7 @@ private struct MapControls: View {
     var isRefreshing: Bool
     @Binding var showsDetections: Bool
     @Binding var showsConflicts: Bool
+    @Binding var showsAsh: Bool
     /// Nil when the provider has no flights (sample data).
     var showsFlights: Binding<Bool>?
     /// Nil when the provider has no bases (sample data).
@@ -1262,6 +1272,22 @@ private struct MapControls: View {
             .accessibilityAddTraits(.isToggle)
             .help(showsConflicts ? "Hide armed conflicts" : "Show armed conflicts")
             .keyboardShortcut("c", modifiers: [.command, .option])
+            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
+            // Volcanic ash (ADR 38): aviation advisories, a layer beside hazards, off by default.
+            Button { showsAsh.toggle() } label: {
+                Image(systemName: HazardType.volcanicAsh.sfSymbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(showsAsh ? Color.accent : Color.ink)
+                    .frame(width: 44, height: 44)
+                    .background(showsAsh ? Color.accent.opacity(0.14) : .clear)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Volcanic ash")
+            .accessibilityValue(showsAsh ? "Shown" : "Hidden")
+            .accessibilityAddTraits(.isToggle)
+            .help(showsAsh ? "Hide volcanic ash" : "Show volcanic ash")
+            .keyboardShortcut("v", modifiers: [.command, .option]) // draft key (the web's is `v`)
             Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             // Off by default (DESIGN.md §5). The word is "heat detections", never "fires".
             Button { showsDetections.toggle() } label: {
@@ -1352,16 +1378,36 @@ private struct ConflictLegend: View {
     var failed: Bool
 
     var body: some View {
+        LayerLegend(symbol: HazardType.conflict.sfSymbol, headline: headline,
+                    note: "Conflict data are monthly research estimates (UCDP), not live reports.", failed: failed)
+    }
+
+    private var headline: String {
+        if failed { return "Armed conflicts didn’t load" }
+        guard let count else { return "Armed conflicts · loading…" }
+        let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
+        return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
+    }
+}
+
+/// A layer's key: its glyph and headline over the line that says what the data are.
+private struct LayerLegend: View {
+    var symbol: String
+    var headline: String
+    var note: String
+    var failed: Bool
+
+    var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s1) {
             HStack(spacing: ShieldSpace.s2) {
-                Image(systemName: HazardType.conflict.sfSymbol)
+                Image(systemName: symbol)
                     .font(.system(size: 11, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(headline)
                     .font(ShieldFont.meta.weight(.semibold))
             }
             .foregroundStyle(failed ? Color.warning : Color.ink)
-            Text("Conflict data are monthly research estimates (UCDP), not live reports.")
+            Text(note)
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1373,12 +1419,16 @@ private struct ConflictLegend: View {
         .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md).strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var headline: String {
-        if failed { return "Armed conflicts didn’t load" }
-        guard let count else { return "Armed conflicts · loading…" }
-        let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
-        return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
+/// The ash layer's key: how many advisories are in view, and always what they are (ADR 38).
+private struct AshLegend: View {
+    var count: Int?
+    var failed: Bool
+
+    var body: some View {
+        LayerLegend(symbol: HazardType.volcanicAsh.sfSymbol,
+                    headline: AshLayer.headline(count: count, failed: failed), note: AshLayer.note, failed: failed)
     }
 }
 

@@ -13,7 +13,7 @@ struct EventList: View {
 
     var body: some View {
         if let snapshot = model.snapshot {
-            if snapshot.totalCount == 0 && (model.conflicts?.events.isEmpty ?? true) {
+            if snapshot.totalCount == 0, model.conflicts?.events.isEmpty ?? true, model.ash?.events.isEmpty ?? true {
                 message {
                     // The list, not the map, so the Sentinel may stand here (DESIGN.md §11).
                     EmptyState {
@@ -51,7 +51,7 @@ struct EventList: View {
         // Most severe, then newest; resolved events last.
         let events = snapshot.events.sortedForDisplay()
         let clustered = snapshot.totalCount - snapshot.events.count
-        return rows(events, conflicts: model.conflicts)
+        return rows(events, conflicts: model.conflicts, ash: model.ash)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if clustered > 0 || snapshot.truncated {
                     footnote(clustered: clustered, listed: events.count, truncated: snapshot.truncated)
@@ -60,18 +60,19 @@ struct EventList: View {
     }
 
     @ViewBuilder
-    private func rows(_ events: [HazardEvent], conflicts: MapSnapshot?) -> some View {
+    private func rows(_ events: [HazardEvent], conflicts: MapSnapshot?, ash: MapSnapshot?) -> some View {
         #if os(macOS)
         // A selection list, so ↑ / ↓ move through the events (DESIGN.md §10 shortcuts).
         List(selection: $model.selectedEventID) {
             ForEach(events) { row($0) }
             if let conflicts { conflictSection(conflicts) }
+            if let ash, !ash.events.isEmpty { ashSection(ash) }
         }
         .listStyle(.sidebar)
         #else
         List {
             ForEach(events) { listRow($0) }
-            if events.isEmpty, conflicts != nil {
+            if events.isEmpty, conflicts != nil || ash != nil {
                 Text("No hazards in this view from covered sources.")
                     .font(ShieldFont.body)
                     .foregroundStyle(Color.muted)
@@ -80,6 +81,7 @@ struct EventList: View {
                                               bottom: ShieldSpace.s3, trailing: ShieldSpace.s5))
             }
             if let conflicts { conflictSection(conflicts) }
+            if let ash, !ash.events.isEmpty { ashSection(ash) }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -101,7 +103,21 @@ struct EventList: View {
     private func conflictSection(_ conflicts: MapSnapshot) -> some View {
         let events = conflicts.events.sortedForDisplay()
         let clustered = conflicts.totalCount - conflicts.events.count
-        return Section {
+        return layerSection(
+            events, title: "Armed conflicts · past 90 days",
+            note: clustered > 0
+                ? "Monthly research estimates (UCDP). \(clustered) more grouped on the map; zoom in to list them."
+                : "Monthly research estimates (UCDP), not live reports.")
+    }
+
+    /// Volcanic ash (ADR 38): its own section after the conflicts', never mixed into the hazards.
+    private func ashSection(_ ash: MapSnapshot) -> some View {
+        layerSection(ash.events.sortedForDisplay(), title: AshLayer.section, note: AshLayer.sectionNote)
+    }
+
+    /// A layer's events under a title and the line that says what they are.
+    private func layerSection(_ events: [HazardEvent], title: String, note: String) -> some View {
+        Section {
             #if os(macOS)
             ForEach(events) { row($0) }
             #else
@@ -109,14 +125,12 @@ struct EventList: View {
             #endif
         } header: {
             VStack(alignment: .leading, spacing: ShieldSpace.s1) {
-                Text("Armed conflicts · past 90 days")
+                Text(title)
                     .font(ShieldFont.micro)
                     .tracking(ShieldTracking.micro)
                     .textCase(.uppercase)
                     .foregroundStyle(Color.muted)
-                Text(clustered > 0
-                     ? "Monthly research estimates (UCDP). \(clustered) more grouped on the map; zoom in to list them."
-                     : "Monthly research estimates (UCDP), not live reports.")
+                Text(note)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
                     .fixedSize(horizontal: false, vertical: true)

@@ -783,8 +783,13 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      Never in the hazards' strip, list, clusters, toasts or alerts; not streamed, so it asks again
      every 10 minutes, as the source is read; `r` asks at once. Off by default and saved with the
      filters (`showsAsh`); a switch "Volcanic ash" (cloud-fog) after "Armed conflicts" in the
-     controls, and `v` (Apple has no ash layer yet; its key is the owner's). Hidden in replay, like
+     controls, and `v` (the Apple app's is ⌥⌘V, a draft). Hidden in replay, like
      the other layers. New words, for the owner's verdict:
+     - **Apple (2026-12-13):** the same layer with the same words (`Ash.swift`), switch, key, list
+       section and detail. It reloads with the map, every minute. A marker joins no cluster and
+       never collides: it sits by its own volcano, so it would otherwise add to the hazards' count
+       or hide one; it is drawn under them. The cloud shows while its advisory is selected. Open:
+       on an iPhone the eighth control puts Refresh partly under the sheet at medium.
      - **Key:** "Volcanic ash · 2 advisories in this view" ("1 advisory", "none in this view",
        "loading…", "Volcanic ash didn’t load"), always over "Aviation advisories from the
        Washington VAAC (the Americas): ash in the air, not a hazard on the ground."

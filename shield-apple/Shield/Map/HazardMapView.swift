@@ -78,6 +78,7 @@ struct HazardMapView {
             staleSources: Set(model.sources.values.filter { $0.isStale() }.map(\.id))
         )
         coordinator.apply(conflicts: model.conflicts)
+        coordinator.apply(ash: model.ash)
         coordinator.apply(flights: model.flights, selectedHex: model.selectedAircraftHex)
         coordinator.apply(bases: model.bases, selectedID: model.selectedBaseID)
         coordinator.apply(historic: model.historic, chips: model.historicChips, selected: model.selectedHistoricSite)
@@ -133,9 +134,11 @@ struct HazardMapView {
         private var hazards = AnnotationSet(isConflict: false)
         /// The conflicts layer (ADR 27): its own events and clusters, never mixed with hazards.
         private var conflictSet = AnnotationSet(isConflict: true)
-        /// An event's live annotation, in either layer.
+        /// The ash layer (ADR 38): its advisories, never clustered.
+        private var ashSet = AnnotationSet(isConflict: false)
+        /// An event's live annotation, in any layer.
         private func annotation(for id: UUID) -> EventAnnotation? {
-            hazards.events[id] ?? conflictSet.events[id]
+            hazards.events[id] ?? conflictSet.events[id] ?? ashSet.events[id]
         }
         private var selectedID: UUID?
         /// Events Ask rings (`events.highlight`).
@@ -206,6 +209,7 @@ struct HazardMapView {
             if reclustering {
                 hazards.renewEvents().apply(to: map)
                 conflictSet.renewEvents().apply(to: map)
+                // Ash joins no cluster at any zoom, so its markers stay.
             } else if !renewing.isEmpty {
                 renew(renewing, on: map)
             }
@@ -242,12 +246,21 @@ struct HazardMapView {
         private func renew(_ ids: Set<UUID>, on map: MKMapView) {
             hazards.renewEvents(only: ids).apply(to: map)
             conflictSet.renewEvents(only: ids).apply(to: map)
+            ashSet.renewEvents(only: ids).apply(to: map)
         }
 
         /// The conflicts layer's snapshot; nil (layer off) removes every conflict annotation.
         func apply(conflicts: MapSnapshot?) {
             guard let map else { return }
             conflictSet.diff(conflicts ?? MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: .now))
+                .apply(to: map)
+            syncSelection(on: map)
+        }
+
+        /// The ash layer's snapshot; nil (layer off) removes every advisory.
+        func apply(ash: MapSnapshot?) {
+            guard let map else { return }
+            ashSet.diff(ash ?? MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: .now))
                 .apply(to: map)
             syncSelection(on: map)
         }
@@ -429,7 +442,7 @@ struct HazardMapView {
         }
 
         private func restyleVisibleMarkers(on map: MKMapView) {
-            for annotation in [hazards.events.values, conflictSet.events.values].joined() {
+            for annotation in [hazards.events.values, conflictSet.events.values, ashSet.events.values].joined() {
                 guard let view = map.view(for: annotation) as? EventMarkerView else { continue }
                 configure(view, for: annotation)
             }

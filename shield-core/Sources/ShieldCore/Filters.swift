@@ -111,6 +111,7 @@ public struct SavedFilters: Sendable, Equatable {
     public var query: EventQuery
     public var showsDetections: Bool
     public var showsConflicts: Bool
+    public var showsAsh: Bool
     public var showsBases: Bool
     public var showsHistoric: Bool
     /// Never empty: the API reads no kinds as every kind.
@@ -119,12 +120,13 @@ public struct SavedFilters: Sendable, Equatable {
     public var historicWorldHeritageOnly: Bool
 
     public init(query: EventQuery = EventQuery(), showsDetections: Bool = false, showsConflicts: Bool = false,
-                showsBases: Bool = false, showsHistoric: Bool = false,
+                showsAsh: Bool = false, showsBases: Bool = false, showsHistoric: Bool = false,
                 historicKinds: Set<HistoricKind> = Set(HistoricKind.allCases),
                 historicWorldHeritageOnly: Bool = false) {
         self.query = query
         self.showsDetections = showsDetections
         self.showsConflicts = showsConflicts
+        self.showsAsh = showsAsh
         self.showsBases = showsBases
         self.showsHistoric = showsHistoric
         self.historicKinds = historicKinds
@@ -159,6 +161,8 @@ public struct FilterStore: Sendable {
         var includeResolved: Bool?
         /// Added with the conflicts layer (ADR 27); optional for the same reason.
         var showsConflicts: Bool?
+        /// Added with the ash layer (ADR 38, 2026-12-13); optional for the same reason.
+        var showsAsh: Bool?
         /// Added with the bases layer (ADR 29); optional for the same reason.
         var showsBases: Bool?
         /// Added with the historic layer (ADR 30); optional for the same reason.
@@ -191,7 +195,8 @@ public struct FilterStore: Sendable {
             .subtracting((blob.excludedHistoricKinds ?? []).compactMap(HistoricKind.init(rawValue:)))
         if historicKinds.isEmpty { historicKinds = Set(HistoricKind.allCases) }
         return SavedFilters(query: query, showsDetections: blob.showsDetections,
-                            showsConflicts: blob.showsConflicts ?? false, showsBases: blob.showsBases ?? false,
+                            showsConflicts: blob.showsConflicts ?? false, showsAsh: blob.showsAsh ?? false,
+                            showsBases: blob.showsBases ?? false,
                             showsHistoric: blob.showsHistoric ?? false, historicKinds: historicKinds,
                             historicWorldHeritageOnly: blob.historicWorldHeritageOnly ?? false)
     }
@@ -206,6 +211,7 @@ public struct FilterStore: Sendable {
             showsDetections: filters.showsDetections,
             includeResolved: q.includeResolved,
             showsConflicts: filters.showsConflicts,
+            showsAsh: filters.showsAsh,
             showsBases: filters.showsBases,
             showsHistoric: filters.showsHistoric,
             excludedHistoricKinds: HistoricKind.allCases.filter { !filters.historicKinds.contains($0) }.map(\.rawValue),

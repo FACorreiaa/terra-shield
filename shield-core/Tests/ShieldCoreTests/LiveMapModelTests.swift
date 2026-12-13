@@ -69,6 +69,10 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
         return aircraftAnswers[box] ?? aircraftAnswer
     }
 
+    var ashFailure: (any Error)?
+    private var _ashRequests: [(query: EventQuery, viewport: MapViewport)] = []
+    var ashRequests: [(query: EventQuery, viewport: MapViewport)] { lock.withLock { _ashRequests } }
+
     var requests: [MapViewport] { lock.withLock { _requests } }
     var fireRequests: Int { lock.withLock { _fireRequests } }
 
@@ -88,6 +92,13 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
             lock.withLock { _conflictRequests.append(query) }
             if let conflictFailure { throw conflictFailure }
             return MapSnapshot(events: [ConflictFixture.yemen()], clusters: [], truncated: false,
+                               generatedAt: .init(timeIntervalSince1970: 0))
+        }
+        // The ash layer's, likewise, with the viewport it asks for.
+        if query.types == [.volcanicAsh] {
+            lock.withLock { _ashRequests.append((query, viewport)) }
+            if let ashFailure { throw ashFailure }
+            return MapSnapshot(events: [AshFixture.santaMaria()], clusters: [], truncated: false,
                                generatedAt: .init(timeIntervalSince1970: 0))
         }
         lock.withLock { _requests.append(viewport) }
