@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 
 import { detectionLegend } from "@/domain/detections.ts";
+import { useNeverLoaded } from "@/features/sources/useSources.ts";
 import { cn } from "@/lib/utils.ts";
 
 import type { Detections } from "./useDetections.ts";
@@ -19,7 +20,8 @@ interface DetectionLegendProps {
  */
 function DetectionLegend({ detections, now }: DetectionLegendProps): ReactElement {
   const { layer, failed, loading } = detections;
-  const text = detectionLegend(layer, { failed, loading, now });
+  const noData = useNeverLoaded("firms");
+  const text = detectionLegend(layer, { failed, loading, now, noData });
   return (
     <div
       data-detection-legend

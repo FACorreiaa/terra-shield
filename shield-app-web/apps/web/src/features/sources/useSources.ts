@@ -2,6 +2,7 @@ import type { Source } from "@shield/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 
+import { neverLoaded } from "@/domain/sources.ts";
 import { api } from "@/lib/api/client.ts";
 
 /** Health changes on the server's own poll cadence; once a minute keeps staleness true (DESIGN.md §10.7). */
@@ -29,4 +30,9 @@ function useSources(): UseQueryResult<Source[]> {
   });
 }
 
-export { useSources };
+/** Whether our server has never read this source, so its layer's emptiness means nothing. */
+function useNeverLoaded(id: string): boolean {
+  return neverLoaded(useSources().data, id);
+}
+
+export { useNeverLoaded, useSources };

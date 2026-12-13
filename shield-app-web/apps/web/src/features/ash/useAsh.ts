@@ -8,6 +8,7 @@ import type { View } from "@/domain/viewport.ts";
 import { requestEvents } from "@/features/events/useEvents.ts";
 import { toggleShowsAsh } from "@/features/filters/filterPrefs.ts";
 import { sameSession, useLastGood, useSession } from "@/features/map/layerSession.ts";
+import { useNeverLoaded } from "@/features/sources/useSources.ts";
 
 /** The volcanic-ash layer (ADR 38) as the map, its legend and the list need it. */
 interface Ash {
@@ -42,9 +43,11 @@ const NO_EVENTS: readonly HazardEvent[] = [];
  */
 function useAsh(view: View, shown: boolean): Ash {
   const session = useSession(shown);
+  const noData = useNeverLoaded("vaac-washington");
   const zoom = Math.max(view.zoom, UNGROUPED_ZOOM);
   const query = useQuery({
-    queryKey: ["ash", session, zoom, view.bbox],
+    // As the conflicts': the source's first load asks again at once.
+    queryKey: ["ash", session, zoom, view.bbox, noData],
     queryFn: ({ signal }) =>
       requestEvents(
         { ...toApiQuery(ASH_QUERY), zoom, ...(view.bbox === undefined ? {} : { bbox: view.bbox }) },

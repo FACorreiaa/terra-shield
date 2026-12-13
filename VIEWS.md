@@ -495,7 +495,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      armed-conflict events, highest severity severe"). Under the notices a key reads "Armed
      conflicts, past 90 days · 12 in this view" (listed plus clustered), "· zoom in for all",
      "Armed conflicts · loading…" or "Armed conflicts didn’t load", always over "Conflict data are
-     monthly research estimates (UCDP), not live reports.". The list shows them in their own section
+     monthly research estimates (UCDP), not live reports.". While our server has never read a layer's
+     source (no `lastSuccessAt`), an empty answer reads "· no data yet", never "none in this view",
+     for conflicts, ash and heat alike (2026-12-13: UCDP was down and Ukraine read "none"). The list shows them in their own section
      after the hazards ("Armed conflicts · past 90 days", with how many the map grouped); a row
      carries its dates ("24 Sep · monthly estimate (UCDP)") instead of kind, source and freshness.
      With no hazards in view the list says "No hazards in this view from covered sources." above

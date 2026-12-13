@@ -2,6 +2,7 @@ import { CloudFog } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { ASH_NOTE, ashHeadline } from "@/domain/ash.ts";
+import { useNeverLoaded } from "@/features/sources/useSources.ts";
 import { cn } from "@/lib/utils.ts";
 
 import type { Ash } from "./useAsh.ts";
@@ -14,7 +15,8 @@ const PART = " · ";
  */
 function AshLegend({ ash }: { ash: Ash }): ReactElement {
   const { list, failed } = ash;
-  const headline = ashHeadline({ count: list?.events.length, failed });
+  const noData = useNeverLoaded("vaac-washington");
+  const headline = ashHeadline({ count: list?.events.length, failed, noData });
   return (
     <div
       data-ash-legend

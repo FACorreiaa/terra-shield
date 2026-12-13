@@ -8,6 +8,7 @@ import type { View } from "@/domain/viewport.ts";
 import { requestEvents } from "@/features/events/useEvents.ts";
 import { toggleShowsConflicts } from "@/features/filters/filterPrefs.ts";
 import { sameSession, useLastGood, useSession } from "@/features/map/layerSession.ts";
+import { useNeverLoaded } from "@/features/sources/useSources.ts";
 
 /** The armed-conflicts layer (ADR 27) as the map, its legend and the list need it. */
 interface Conflicts {
@@ -43,8 +44,10 @@ const NO_CLUSTERS: readonly EventCluster[] = [];
  */
 function useConflicts(view: View, shown: boolean): Conflicts {
   const session = useSession(shown);
+  const noData = useNeverLoaded("ucdp");
   const query = useQuery({
-    queryKey: ["conflicts", session, view.zoom, view.bbox],
+    // `noData` is in the key so UCDP's first load asks again at once, not 6 h after an empty answer.
+    queryKey: ["conflicts", session, view.zoom, view.bbox, noData],
     queryFn: ({ signal }) =>
       requestEvents(
         {

@@ -25,10 +25,12 @@ interface ConflictLegendState {
   /** The answer shown; undefined before the first one since the layer was turned on. */
   list: Pick<EventList, "events" | "clusters" | "truncated"> | undefined;
   failed: boolean;
+  /** Our server has never had UCDP's data: an empty answer says nothing about the place. */
+  noData?: boolean;
 }
 
 /** "Armed conflicts, past 90 days · 12 in this view", or how it is loading or failed. */
-function conflictHeadline({ list, failed }: ConflictLegendState): string {
+function conflictHeadline({ list, failed, noData = false }: ConflictLegendState): string {
   if (failed) {
     return "Armed conflicts didn’t load";
   }
@@ -36,6 +38,9 @@ function conflictHeadline({ list, failed }: ConflictLegendState): string {
     return "Armed conflicts · loading…";
   }
   const count = conflictCount(list);
+  if (count === 0 && noData) {
+    return "Armed conflicts · no data yet";
+  }
   const shown = count === 0 ? "none in this view" : `${count} in this view`;
   return `Armed conflicts, past 90 days · ${shown}${list.truncated ? " · zoom in for all" : ""}`;
 }

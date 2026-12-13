@@ -121,6 +121,29 @@ test.describe("armed conflicts", () => {
     ).toBeVisible();
   });
 
+  test("say there are no data yet while UCDP has never loaded, and load once it has", async ({ page }) => {
+    await page.clock.install();
+    const ucdp = { id: "ucdp", name: "UCDP", url: "https://ucdp.uu.se/", license: "CC BY 4.0", attribution: "UCDP" };
+    const row = { ...ucdp, pollIntervalSeconds: 21_600, enabled: true, stale: true };
+    let loaded = false;
+    await page.route("**/v1/sources", (route) =>
+      route.fulfill({ json: { sources: [loaded ? { ...row, lastSuccessAt: new Date().toISOString() } : row] } }),
+    );
+    await page.route("**/v1/events?**", (route) => {
+      const conflicts = new URL(route.request().url()).searchParams.get("type") === "conflict";
+      return route.fulfill({ json: conflicts && loaded ? list([CONFLICT]) : list([]) });
+    });
+    await page.goto("/map");
+    await toggle(page).click();
+    await expect(legend(page)).toContainText("Armed conflicts · no data yet");
+    await expect(legend(page)).not.toContainText("none in this view");
+
+    // The source list is read every minute; the conflicts' own answer would keep for 6 h.
+    loaded = true;
+    await page.clock.fastForward(61_000);
+    await expect(legend(page)).toContainText("Armed conflicts, past 90 days · 1 in this view");
+  });
+
   test("are listed after the hazards, with their dates, and open like any event", async ({ page }) => {
     await serve(page, [QUAKE]);
     await page.goto("/map");

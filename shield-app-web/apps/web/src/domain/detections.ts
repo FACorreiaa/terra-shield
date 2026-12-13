@@ -157,13 +157,15 @@ interface LegendState {
   failed: boolean;
   loading: boolean;
   now: Date;
+  /** Our server has never had FIRMS's data: an empty answer says nothing about the place. */
+  noData?: boolean;
 }
 
 /**
  * What the heat layer is and how old it is (`DetectionLegend`, MapScreen.swift): "Detected 3 h ago",
  * never "Updated", since FIRMS lags the satellite pass by about 3 h (DESIGN.md §5).
  */
-function detectionLegend(layer: DetectionLayer, { failed, loading, now }: LegendState): string {
+function detectionLegend(layer: DetectionLayer, { failed, loading, now, noData = false }: LegendState): string {
   if (failed) {
     return "Heat detections didn’t load";
   }
@@ -174,7 +176,7 @@ function detectionLegend(layer: DetectionLayer, { failed, loading, now }: Legend
   } else if (loading) {
     parts.push("Loading…");
   } else {
-    parts.push("None in this view");
+    parts.push(noData ? "No data yet" : "None in this view");
   }
   if (layer.kind === "points" && layer.truncated) {
     parts.push("Zoom in for all");
