@@ -1,9 +1,11 @@
+import { apiUrl } from "@/lib/api/base.ts";
+
 import type { LiveUpdate } from "./liveChange.ts";
 import { liveChange } from "./liveChange.ts";
 import type { SSEOutput } from "./sse.ts";
 import { SSEStreamDecoder } from "./sse.ts";
 
-const STREAM_URL = "/v1/stream";
+const STREAM_URL = apiUrl("/v1/stream");
 const MS_PER_SECOND = 1000;
 /** Two missed heartbeats (every 20 s), plus slack: a silent connection is a dead one (a half-open socket after sleep). */
 const SILENCE_MS = 45_000;
@@ -140,7 +142,9 @@ async function connect({ cursor, signal, onUpdate, fetcher = fetch }: Connection
   signal.addEventListener("abort", stopOwn, { once: true });
   const silence = watchdog(own);
   try {
-    const headers: Record<string, string> = { Accept: "text/event-stream", "Cache-Control": "no-cache" };
+    // Only headers the API's CORS allow-list names (backend `corsConfig`): any other one, such as
+    // `Cache-Control`, fails the preflight on the hosted web. `cache: "no-store"` says the same.
+    const headers: Record<string, string> = { Accept: "text/event-stream" };
     const response = await fetcher(STREAM_URL, {
       headers: cursor === undefined ? headers : { ...headers, "Last-Event-ID": cursor },
       signal: own.signal,

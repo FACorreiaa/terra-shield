@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The hosted web: the built files and nothing else, so there is no Worker script. Deployed by
+  // .github/workflows/web-deploy.yml: the beta on green `main`, production by hand.
+  //
+  // The API is called cross-origin on its own hostname (docs/LAUNCH.md): its ALLOWED_ORIGINS must
+  // name both origins below. Security headers come from `dist/_headers`, written by the build
+  // (hosting/headers.ts).
+  "name": "aegis-terra",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Every path the files don't match is the app's own route: /map, /e/{id}.
+    "not_found_handling": "single-page-application",
+  },
+  // Served on workers.dev until the owner picks a domain; then `routes` with `custom_domain`, as Aaru.
+  "workers_dev": true,
+  // A preview address is a third origin, which the API would refuse.
+  "preview_urls": false,
+  "env": {
+    "beta": {
+      "name": "aegis-terra-beta",
+    },
+  },
+}
