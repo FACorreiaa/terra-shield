@@ -851,6 +851,33 @@ struct MapScreen: View {
     }
 
 
+    /// The map's layers, top to bottom: those this provider has, all off until asked for.
+    private var layers: [MapLayer] {
+        @Bindable var model = model
+        var all: [MapLayer] = []
+        // Live flights (ADR 28): off at every launch, never saved.
+        if model.provider.supportsAircraft {
+            all.append(MapLayer(name: "Live flights", symbol: "airplane", isOn: $model.showsFlights, key: "a"))
+        }
+        // The others are saved with the filters: military bases (ADR 29), historic sites (ADR 30),
+        if model.provider.supportsBases {
+            all.append(MapLayer(name: "Military bases", symbol: "star.square", isOn: $model.showsBases, key: "b"))
+        }
+        if model.provider.supportsHistoric {
+            all.append(MapLayer(name: "Historic sites", symbol: "building.columns", isOn: $model.showsHistoric, key: "l"))
+        }
+        // armed conflicts (ADR 27), volcanic ash (ADR 38; a draft key, the web's is `v`),
+        all.append(MapLayer(name: "Armed conflicts", symbol: HazardType.conflict.sfSymbol,
+                            isOn: $model.showsConflicts, key: "c"))
+        all.append(MapLayer(name: "Volcanic ash", symbol: HazardType.volcanicAsh.sfSymbol,
+                            isOn: $model.showsAsh, key: "v"))
+        // and heat (DESIGN.md §5): the words are "heat detections", never "fires". ⌥⌘H is the
+        // system's Hide Others.
+        all.append(MapLayer(name: "Satellite heat detections", symbol: "thermometer.high",
+                            isOn: $model.showsDetections, key: "e", tint: .detection))
+        return all
+    }
+
     /// Ask's observers, apart from `body` so the compiler can type-check both.
     fileprivate func trackingAsk(_ content: some View) -> some View {
         content
@@ -932,12 +959,8 @@ struct MapScreen: View {
                     #endif
                     MapControls(
                         isRefreshing: model.phase == .loading,
-                        showsDetections: $model.showsDetections,
-                        showsConflicts: $model.showsConflicts,
-                        showsAsh: $model.showsAsh,
-                        showsFlights: model.provider.supportsAircraft ? $model.showsFlights : nil,
-                        showsBases: model.provider.supportsBases ? $model.showsBases : nil,
-                        showsHistoric: model.provider.supportsHistoric ? $model.showsHistoric : nil,
+                        layers: layers,
+                        groupsLayers: !isSplit,
                         fitWorld: fitWorld,
                         refresh: { model.reload() }
                     )
@@ -1186,125 +1209,38 @@ private struct ProgressLine: View {
 
 // MARK: - Controls
 
+/// One of the map's layers, as its switch shows it.
+private struct MapLayer: Identifiable {
+    var name: String
+    var symbol: String
+    var isOn: Binding<Bool>
+    /// With ⌥⌘, where the switch is a button of its own.
+    var key: KeyEquivalent
+    var tint: Color = .accent
+    var id: String { name }
+}
+
 /// Floating controls, top-right, 44 pt targets (DESIGN.md §9).
 private struct MapControls: View {
     var isRefreshing: Bool
-    @Binding var showsDetections: Bool
-    @Binding var showsConflicts: Bool
-    @Binding var showsAsh: Bool
-    /// Nil when the provider has no flights (sample data).
-    var showsFlights: Binding<Bool>?
-    /// Nil when the provider has no bases (sample data).
-    var showsBases: Binding<Bool>?
-    /// Nil when the provider has no historic sites (sample data).
-    var showsHistoric: Binding<Bool>?
+    var layers: [MapLayer]
+    /// iPhone: one Layers button (owner, 2026-12-13). A switch each would run under the sheet at
+    /// medium; the Mac and iPad have the height.
+    var groupsLayers: Bool
     var fitWorld: () -> Void
     var refresh: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            // Live flights (ADR 28): off at every launch, never saved.
-            if let showsFlights {
-                Button { showsFlights.wrappedValue.toggle() } label: {
-                    Image(systemName: "airplane")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsFlights.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsFlights.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Live flights")
-                .accessibilityValue(showsFlights.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsFlights.wrappedValue ? "Hide live flights" : "Show live flights")
-                .keyboardShortcut("a", modifiers: [.command, .option])
+            if groupsLayers {
+                layersMenu
                 Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            }
-            // Military bases (ADR 29): off by default, saved with the filters.
-            if let showsBases {
-                Button { showsBases.wrappedValue.toggle() } label: {
-                    Image(systemName: "star.square")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsBases.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsBases.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
+            } else {
+                ForEach(layers) { layer in
+                    switchButton(layer)
+                    Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Military bases")
-                .accessibilityValue(showsBases.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsBases.wrappedValue ? "Hide military bases" : "Show military bases")
-                .keyboardShortcut("b", modifiers: [.command, .option])
-                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             }
-            // Historic sites (ADR 30): off by default, saved with the filters.
-            if let showsHistoric {
-                Button { showsHistoric.wrappedValue.toggle() } label: {
-                    Image(systemName: "building.columns")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showsHistoric.wrappedValue ? Color.accent : Color.ink)
-                        .frame(width: 44, height: 44)
-                        .background(showsHistoric.wrappedValue ? Color.accent.opacity(0.14) : .clear)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Historic sites")
-                .accessibilityValue(showsHistoric.wrappedValue ? "Shown" : "Hidden")
-                .accessibilityAddTraits(.isToggle)
-                .help(showsHistoric.wrappedValue ? "Hide historic sites" : "Show historic sites")
-                .keyboardShortcut("l", modifiers: [.command, .option])
-                Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            }
-            // Armed conflicts (ADR 27): a layer beside hazards, off by default.
-            Button { showsConflicts.toggle() } label: {
-                Image(systemName: HazardType.conflict.sfSymbol)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(showsConflicts ? Color.accent : Color.ink)
-                    .frame(width: 44, height: 44)
-                    .background(showsConflicts ? Color.accent.opacity(0.14) : .clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Armed conflicts")
-            .accessibilityValue(showsConflicts ? "Shown" : "Hidden")
-            .accessibilityAddTraits(.isToggle)
-            .help(showsConflicts ? "Hide armed conflicts" : "Show armed conflicts")
-            .keyboardShortcut("c", modifiers: [.command, .option])
-            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            // Volcanic ash (ADR 38): aviation advisories, a layer beside hazards, off by default.
-            Button { showsAsh.toggle() } label: {
-                Image(systemName: HazardType.volcanicAsh.sfSymbol)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(showsAsh ? Color.accent : Color.ink)
-                    .frame(width: 44, height: 44)
-                    .background(showsAsh ? Color.accent.opacity(0.14) : .clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Volcanic ash")
-            .accessibilityValue(showsAsh ? "Shown" : "Hidden")
-            .accessibilityAddTraits(.isToggle)
-            .help(showsAsh ? "Hide volcanic ash" : "Show volcanic ash")
-            .keyboardShortcut("v", modifiers: [.command, .option]) // draft key (the web's is `v`)
-            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
-            // Off by default (DESIGN.md §5). The word is "heat detections", never "fires".
-            Button { showsDetections.toggle() } label: {
-                Image(systemName: "thermometer.high")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(showsDetections ? Color.detection : Color.ink)
-                    .frame(width: 44, height: 44)
-                    .background(showsDetections ? Color.detection.opacity(0.14) : .clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Satellite heat detections")
-            .accessibilityValue(showsDetections ? "Shown" : "Hidden")
-            .accessibilityAddTraits(.isToggle)
-            .help(showsDetections ? "Hide satellite heat detections" : "Show satellite heat detections")
-            .keyboardShortcut("e", modifiers: [.command, .option]) // ⌥⌘H is the system's Hide Others
-            Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             button("globe.europe.africa", label: "Show the whole world", action: fitWorld)
                 .keyboardShortcut("0", modifiers: .command)
             Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
@@ -1315,6 +1251,48 @@ private struct MapControls: View {
         .frame(width: 44)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
         .overlay(RoundedRectangle(cornerRadius: ShieldRadius.md).strokeBorder(Color.ink.opacity(ShieldAlpha.hairline)))
+    }
+
+    /// Stays open while switching, so several layers take one visit.
+    private var layersMenu: some View {
+        let shown = layers.filter(\.isOn.wrappedValue)
+        return Menu {
+            ForEach(layers) { layer in
+                Toggle(layer.name, systemImage: layer.symbol, isOn: layer.isOn)
+            }
+            #if os(iOS)
+            .menuActionDismissBehavior(.disabled)
+            #endif
+        } label: {
+            icon("square.3.layers.3d", isOn: !shown.isEmpty, tint: .accent)
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Layers")
+        .accessibilityValue(shown.isEmpty ? "None shown" : "\(shown.map(\.name).formatted(.list(type: .and))) shown")
+    }
+
+    private func switchButton(_ layer: MapLayer) -> some View {
+        let isOn = layer.isOn.wrappedValue
+        let name = layer.name.prefix(1).lowercased() + layer.name.dropFirst()
+        return Button { layer.isOn.wrappedValue.toggle() } label: {
+            icon(layer.symbol, isOn: isOn, tint: layer.tint)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(layer.name)
+        .accessibilityValue(isOn ? "Shown" : "Hidden")
+        .accessibilityAddTraits(.isToggle)
+        .help(isOn ? "Hide \(name)" : "Show \(name)")
+        .keyboardShortcut(layer.key, modifiers: [.command, .option])
+    }
+
+    private func icon(_ symbol: String, isOn: Bool, tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(isOn ? tint : Color.ink)
+            .frame(width: 44, height: 44)
+            .background(isOn ? tint.opacity(0.14) : .clear)
+            .contentShape(Rectangle())
     }
 
     private func button(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {

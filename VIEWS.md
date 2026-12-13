@@ -60,7 +60,7 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `SourceRow` | `source` | Name, coverage, licence, attribution, health dot | `GET /v1/sources` |
 | `DisclaimerBanner` | `style: inline \| footer` | Fixed disclaimer copy (DESIGN §2) | none |
 | `NewEventToast` | `event` | One-line top toast for severe+ arrivals in view | stream |
-| `MapControls` | `layers, onLocate, onFitWorld` | Floating material buttons | local |
+| `MapControls` | `layers: [MapLayer], groupsLayers, fitWorld, refresh` | Floating material buttons: a switch per layer on Mac and iPad, one Layers menu on iPhone | local |
 | `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
 | `AskPanel` | `ask: AskController, country, openEvent, close, editingChanged, sent` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
@@ -788,8 +788,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Apple (2026-12-13):** the same layer with the same words (`Ash.swift`), switch, key, list
        section and detail. It reloads with the map, every minute. A marker joins no cluster and
        never collides: it sits by its own volcano, so it would otherwise add to the hazards' count
-       or hide one; it is drawn under them. The cloud shows while its advisory is selected. Open:
-       on an iPhone the eighth control puts Refresh partly under the sheet at medium.
+       or hide one; it is drawn under them. The cloud shows while its advisory is selected.
+       An eighth control put Refresh under the sheet at medium, so on an iPhone every layer's
+       switch now sits in one **Layers** menu, by name (owner, 2026-12-13): it stays open while
+       switching, is tinted `accent` while any layer is on, and VoiceOver hears which. Mac and
+       iPad keep a switch each, with their shortcuts.
      - **Key:** "Volcanic ash · 2 advisories in this view" ("1 advisory", "none in this view",
        "loading…", "Volcanic ash didn’t load"), always over "Aviation advisories from the
        Washington VAAC (the Americas): ash in the air, not a hazard on the ground."
