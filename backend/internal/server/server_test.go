@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,8 +172,11 @@ func TestCORS(t *testing.T) {
 	req.Header.Set("Origin", "https://shield.example")
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
-	if expose := w.Header().Get("Access-Control-Expose-Headers"); !strings.Contains(expose, "ETag") || !strings.Contains(expose, "Retry-After") {
-		t.Fatalf("expose %q", expose)
+	expose := strings.Split(w.Header().Get("Access-Control-Expose-Headers"), ",")
+	for _, name := range []string{"Date", "ETag", "Retry-After", "X-Request-Id"} {
+		if !slices.ContainsFunc(expose, func(h string) bool { return strings.EqualFold(strings.TrimSpace(h), name) }) {
+			t.Errorf("%s is not exposed: %q", name, expose)
+		}
 	}
 
 	other := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/ping", nil)

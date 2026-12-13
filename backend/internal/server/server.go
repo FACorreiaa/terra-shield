@@ -123,7 +123,8 @@ func corsConfig(origins []string) echomw.CORSConfig {
 		AllowMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPost, http.MethodDelete},
 		AllowHeaders: []string{"Accept", "If-None-Match", "Last-Event-ID", "Content-Type"},
 		// Not CORS-safelisted, so a script cannot read them unless exposed.
-		ExposeHeaders: []string{"ETag", "Retry-After", echo.HeaderXRequestID},
+		// Date: the web's Replay corrects a visitor's wrong clock with it.
+		ExposeHeaders: []string{"Date", "ETag", "Retry-After", echo.HeaderXRequestID},
 		MaxAge:        int((10 * time.Minute).Seconds()),
 	}
 }
