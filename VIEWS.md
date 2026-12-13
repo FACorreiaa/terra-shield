@@ -595,8 +595,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        time above it.
      - **Footer attributions** are the sources section's (the landing page draws no map, so it has
        no basemap credit to give).
-     - **`og:image` is root-relative** until the public host exists; Open Graph wants an absolute
-       URL.
+     - **`og:image` is on the production address** (`https://aegis.facorreia.com`), since Open Graph
+       wants an absolute URL.
    - **W9 part 1: Settings** (`/settings`, key `,` for the Mac's ⌘,). The apps have no Settings
      screen yet, so its words are new; listed here for the owner's verdict.
      - **Where:** the gear in the phone's capsule (DESIGN.md §10 shells) opens it in the sheet at
