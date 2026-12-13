@@ -78,6 +78,7 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
     var replayDelays: [Date: Duration] = [:]
     /// The server's clock: a later minute is refused.
     var replayServerNow: Date?
+    var replayAnswersAsOf: Date?
     var liveGeneratedAt = Date(timeIntervalSince1970: 0)
     var replayEvents = [ReplayFixture.then()]
     var offersReplay = true
@@ -91,7 +92,7 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
         if let replayFailure { throw replayFailure }
         if let replayServerNow, at > replayServerNow { throw ReplayRefusal.future }
         return ReplayFrame(snapshot: MapSnapshot(events: replayEvents, clusters: [], truncated: false, generatedAt: at),
-                           asOf: at)
+                           asOf: replayAnswersAsOf ?? at)
     }
 
     var requests: [MapViewport] { lock.withLock { _requests } }

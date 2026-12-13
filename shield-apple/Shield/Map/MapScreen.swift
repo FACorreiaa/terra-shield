@@ -903,6 +903,17 @@ struct MapScreen: View {
             .onChange(of: model.replayFrame?.asOf) { _, asOf in
                 if asOf != nil { AccessibilityNotification.Announcement(model.replayStatus).post() }
             }
+            .onChange(of: model.phase) { _, phase in
+                if model.isReplaying, case .failed(let failure) = phase {
+                    AccessibilityNotification.Announcement(failure.message).post()
+                }
+            }
+            // A country's page and Ask speak for themselves.
+            .onChange(of: model.isReplaying) { _, replaying in
+                if !replaying, !showsTodayBesideTheMap, ask?.isOpen != true {
+                    AccessibilityNotification.Announcement("Live map").post()
+                }
+            }
             #if DEBUG
             // Automation: `SHIELD_REPLAY=<range>:<steps back>` (`day`, `week`, `quarter`) replays.
             .task {

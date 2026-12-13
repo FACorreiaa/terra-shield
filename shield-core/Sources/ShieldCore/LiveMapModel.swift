@@ -45,7 +45,7 @@ public final class LiveMapModel {
     /// heartbeat every 20 s. A half-open socket (sleep, network change) goes quiet, so silence
     /// past `liveSilence` ends it, without waiting for the connection to fail.
     public var isLive: Bool {
-        guard streamReady, let lastStreamActivity else { return false }
+        guard streamReady, !liveIsBehind, let lastStreamActivity else { return false }
         return now().timeIntervalSince(lastStreamActivity) < Self.liveSilence.seconds
     }
 
@@ -442,7 +442,9 @@ public final class LiveMapModel {
 
     /// Selects `event` even if the map doesn't show it.
     public func select(_ event: HazardEvent) {
-        chosenEvent = event
+        // A frame's copy has the severity of then: kept, it would pass for today's back on the live map.
+        let isOfThen = isReplaying && replayFrame?.snapshot.events.contains(event) == true
+        chosenEvent = isOfThen ? nil : event
         selectedEventID = event.id
     }
 
@@ -592,7 +594,7 @@ public final class LiveMapModel {
         while !Task.isCancelled {
             try? await Task.sleep(for: interval)
             if Task.isCancelled { return }
-            if isReplaying { keepReplayCurrent() } else { reload() }
+            if isReplaying { await keepReplayCurrent() } else { reload() }
         }
     }
 
@@ -820,6 +822,7 @@ public final class LiveMapModel {
         switch eventResult {
         case .success(let snapshot):
             liveSnapshot = snapshot
+            liveIsBehind = false
             lastSuccess = now()
             serverClock = (snapshot.generatedAt, now())
             livePhase = .loaded
@@ -863,22 +866,30 @@ public final class LiveMapModel {
 
     /// Where the time bar stands; nil while the map is live, or paused beside a page that says how
     /// things are now.
-    public var replay: ReplayPosition? { replayIsPaused ? nil : heldReplay }
-    public var isReplaying: Bool { replay != nil }
-    /// In memory only: the app always opens live.
+    public var replay: ReplayPosition? { isReplaying ? heldReplay : nil }
+    /// Stored, not read from the position: the map and the lists ask it, and a step of the bar must
+    /// not draw them all again.
+    public private(set) var isReplaying = false
+    /// Kept while paused. In memory only: the app always opens live.
     private var heldReplay: ReplayPosition?
-    private var replayIsPaused = false
+
+    /// The stream's changes went by while the map replayed, so the live events are as old as their
+    /// last load until the next one, however fresh the stream is.
+    private var liveIsBehind = false
 
     /// The frame on the map: through a load or a failure the last one, with its own time. Nil until
     /// the first one of this replay arrives.
     public private(set) var replayFrame: ReplayFrame?
     private var framePhase: Phase = .loading
+    /// The minute `replayFrame` answered. Its `asOf` is the server's own minute when this device's
+    /// clock is a few seconds ahead.
+    private var frameAskedFor: Date?
 
     /// The bar has moved on from the frame on the map.
     public var replayIsCatchingUp: Bool {
         guard let replay else { return false }
         if case .failed = framePhase { return false }
-        return replay.at != replayFrame?.asOf
+        return replayFrame == nil || replay.at != frameAskedFor
     }
 
     /// "Replay · 1 Dec, 14:00 UTC".
@@ -900,38 +911,36 @@ public final class LiveMapModel {
 
     /// The server's time in the last live answer, and this device's when it came.
     @ObservationIgnored private var serverClock: (server: Date, device: Date)?
-    /// Server time less device time, once the server has refused a minute that hasn't come.
+    /// Server time less device time, as far as it is known. An answer can be older than it looks (a
+    /// cached one), never newer: so a live answer only moves this forward, for a device that runs
+    /// slow, and only the server refusing a minute that hasn't come moves it back.
     @ObservationIgnored private var clockOffset: TimeInterval = 0
 
-    /// The present the bar measures from: the server's, when this device's clock runs ahead.
+    /// The present the bar measures from: the server's, when this device's clock is known to be wrong.
     public var replayNow: Date { now().addingTimeInterval(clockOffset) }
 
     /// Shows the past: the last 7 days at the newest frame, or where a paused replay stood.
     public func startReplay() {
         guard !isReplaying, provider.supportsReplay else { return }
+        if let measuredOffset { clockOffset = max(clockOffset, measuredOffset) }
         heldReplay = heldReplay?.current(now: replayNow) ?? .start(now: replayNow)
-        replayIsPaused = false
         enterReplay()
     }
 
     /// Back to live.
     public func endReplay() {
-        let was = isReplaying
         heldReplay = nil
-        replayIsPaused = false
-        if was { leaveReplay() }
+        if isReplaying { leaveReplay() }
     }
 
     /// While a page that says how things are now (a country's) is open, the map beside it is live.
     public func pauseReplay() {
-        guard isReplaying else { return }
-        replayIsPaused = true
-        leaveReplay()
+        if isReplaying { leaveReplay() }
     }
 
     /// Picks a paused replay up at the same time.
     public func resumeReplay() {
-        if replayIsPaused { startReplay() }
+        if heldReplay != nil { startReplay() }
     }
 
     /// Moves the bar at once, and the map once the bar has rested: a scrub doesn't load every frame
@@ -972,6 +981,8 @@ public final class LiveMapModel {
 
     private func enterReplay() {
         heldLayers = HeldLayers(self)
+        isReplaying = true
+        liveIsBehind = true
         showLayers(flights: false, detections: false, conflicts: false, ash: false)
         toast = nil
         arrivals = []
@@ -982,6 +993,7 @@ public final class LiveMapModel {
     }
 
     private func leaveReplay() {
+        isReplaying = false
         replayFrame = nil
         if let held = heldLayers {
             heldLayers = nil
@@ -1001,12 +1013,15 @@ public final class LiveMapModel {
     }
 
     /// Each minute in replay: the bar's end follows the present. A past minute doesn't change, so it
-    /// is loaded again only while it is still settling, or after a failure.
-    private func keepReplayCurrent() {
+    /// is loaded again only while it is still settling, or after a failure. An event's page is
+    /// today's, so how fresh its source is keeps up too.
+    func keepReplayCurrent() async {
         guard let replay else { return }
         heldReplay = replay.current(now: replayNow)
         let settling = replayNow.timeIntervalSince(replay.at) < 120
         if settling || framePhase != .loaded || heldReplay?.at != replay.at { reload() }
+        let provider = provider
+        if case .success(let list) = await Self.capture({ try await provider.sources() }) { setSources(list) }
     }
 
     private func loadFrame(at: Date, generation: Int) async {
@@ -1020,20 +1035,31 @@ public final class LiveMapModel {
         switch result {
         case .success(let frame):
             replayFrame = frame
+            frameAskedFor = at
             framePhase = .loaded
         case .failure(let error):
             if LoadFailure.isCancellation(error) { return }
-            if error as? ReplayRefusal == .future, followServerClock() { return }
+            if error as? ReplayRefusal == .future {
+                // No live answer yet to tell the time by: ask for one.
+                if serverClock == nil,
+                   case .success(let live) = await Self.capture({ try await provider.snapshot(matching: query, in: viewport) }) {
+                    guard generation == self.generation, !Task.isCancelled, isReplaying else { return }
+                    serverClock = (live.generatedAt, now())
+                }
+                if followServerClock() { return }
+            }
             framePhase = .failed(LoadFailure(error))
         }
+    }
+
+    private var measuredOffset: TimeInterval? {
+        serverClock.map { $0.server.timeIntervalSince($0.device) }
     }
 
     /// The device's clock runs ahead: measures from the server's instead and asks again. False when
     /// that changes nothing, so a refusal can't loop.
     private func followServerClock() -> Bool {
-        guard let serverClock, let replay else { return false }
-        let offset = serverClock.server.timeIntervalSince(serverClock.device)
-        guard offset < clockOffset - 30 else { return false }
+        guard let offset = measuredOffset, let replay, offset < clockOffset - 30 else { return false }
         clockOffset = offset
         heldReplay = replay.current(now: replayNow)
         guard heldReplay?.at != replay.at else { return false }

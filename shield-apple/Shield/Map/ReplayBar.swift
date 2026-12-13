@@ -55,8 +55,8 @@ struct ReplayBar: View {
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, ShieldSpace.s3)
             .padding(.bottom, ShieldSpace.s3)
         }
@@ -64,25 +64,47 @@ struct ReplayBar: View {
         .padding(.top, ShieldSpace.s1)
     }
 
+    /// One row; on a narrow screen or in large type "Back to live" goes under it, so the time is
+    /// never cut.
     private func compact(_ replay: ReplayPosition, time: String, ago: String) -> some View {
-        HStack(spacing: 0) {
-            stepButton(replay, by: -1)
-            VStack(spacing: 0) {
-                Text(time)
-                    .font(ShieldFont.meta.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                Text(ago)
-                    .font(ShieldFont.meta)
-                    .foregroundStyle(Color.muted)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                compactTime(replay, time: time, ago: ago)
+                liveButton
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            stepButton(replay, by: 1)
-            liveButton
+            // 390 pt: a few points short of the row above.
+            HStack(spacing: 0) {
+                compactTime(replay, time: time, ago: ago)
+                liveButton(ShieldFont.meta)
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { compactTime(replay, time: time, ago: ago) }
+                liveButton
+            }
         }
         .padding(ShieldSpace.s1)
+    }
+
+    @ViewBuilder
+    private func compactTime(_ replay: ReplayPosition, time: String, ago: String) -> some View {
+        stepButton(replay, by: -1)
+        VStack(spacing: 0) {
+            ZStack {
+                // The room any time needs, so a step never changes the bar's shape.
+                Text("30 Nov, 00:00 UTC").hidden()
+                Text(time).foregroundStyle(Color.ink)
+            }
+            .font(ShieldFont.meta.weight(.semibold))
+            .monospacedDigit()
+            Text(ago)
+                .font(ShieldFont.meta)
+                .foregroundStyle(Color.muted)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        stepButton(replay, by: 1)
     }
 
     private func rangeButton(_ range: ReplayRange, isSelected: Bool) -> some View {
@@ -103,10 +125,12 @@ struct ReplayBar: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var liveButton: some View {
+    private var liveButton: some View { liveButton(ShieldFont.body) }
+
+    private func liveButton(_ font: Font) -> some View {
         Button(action: backToLive) {
             Text("Back to live")
-                .font(ShieldFont.body.weight(.semibold))
+                .font(font.weight(.semibold))
                 .foregroundStyle(Color.accent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

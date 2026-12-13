@@ -776,10 +776,16 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        - **Ask ends replay** (owner): its answers are about now. A country's page and the Countries
          section pause it, as the web's other sections do, and closing them picks it up again.
        - **The server's clock** comes from the last live answer's `generatedAt`, since the generated
-         client doesn't hand over the `Date` header.
+         client doesn't hand over the `Date` header. A device that runs slow is put right too, so "3 h
+         ago" is true on it.
+       - **Back on the live map** its age is that of its last load, not the stream's, until the next
+         load: the changes that came during replay were not applied.
+       - **On a narrow screen or in large type** the one-row bar puts "Back to live" under the time,
+         which is never cut.
        - **A page that can't load today's copy** shows the frame's and says so, in new words for the
          owner's verdict: "This page shows the event as it was then. Today’s didn’t load."
-       - **VoiceOver** hears the new time once the map has changed, not on every step of the slider.
+       - **VoiceOver** hears the new time once the map has changed, not on every step of the slider; a
+         time that didn't load; and "Live map" on the way back.
        - **Limit:** a minute from before the server began recording reads "No active events in this
          view…", which says more than Shield knows. Fixed once the app reads `recordedSince`.
    - **Privacy** (`/privacy`), a page of the site like the landing page, with no map: linked from the

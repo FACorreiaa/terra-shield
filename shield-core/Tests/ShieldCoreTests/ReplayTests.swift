@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import ShieldCore
 
@@ -349,6 +350,110 @@ enum ReplayFixture {
         await m.settle()
         #expect(m.phase == .failed(.unreachable("Something went wrong loading this time.")))
         #expect(p.replayRequests.count == 3)
+    }
+
+    @Test func aSlowClockMeasuresFromTheServers() async {
+        let p = ScriptedProvider()
+        let server = utc("2026-12-03T16:40:00Z") // the device says 14:37
+        p.liveGeneratedAt = server
+        let m = await model(p)
+        m.startReplay()
+        #expect(m.replayNow == server && m.replay?.at == utc("2026-12-03T16:00:00Z"))
+        // An older answer (a cached one) says nothing about the clock.
+        m.endReplay()
+        p.liveGeneratedAt = utc("2026-12-03T13:00:00Z")
+        m.reload()
+        await m.settle()
+        m.startReplay()
+        #expect(m.replayNow == server)
+    }
+
+    @Test func aFastClockWithNoLiveAnswerYetAsksForTheTime() async {
+        let p = ScriptedProvider()
+        p.failure = URLError(.badServerResponse)
+        let server = utc("2026-12-03T12:10:00Z")
+        p.liveGeneratedAt = server
+        p.replayServerNow = server
+        let m = await model(p)
+        m.startReplay()
+        await m.settle()
+        // Still no answer to tell the time by: it says so.
+        #expect(m.phase == .failed(.unreachable("Something went wrong loading this time.")))
+        p.failure = nil
+        await m.keepReplayCurrent()
+        await m.settle()
+        await m.settle()
+        #expect(m.replayStatus == "Replay · 3 Dec, 12:00 UTC" && m.replayNow == server)
+    }
+
+    /// A device a few seconds fast asks for a minute that hasn't come, and gets the server's own.
+    @Test func theServersOwnMinuteIsAnAnswer() async {
+        let p = ScriptedProvider()
+        p.replayAnswersAsOf = utc("2026-12-03T13:59:00Z")
+        let m = await model(p)
+        m.startReplay()
+        #expect(m.replayIsCatchingUp)
+        await m.settle()
+        #expect(!m.replayIsCatchingUp && m.replayStatus == "Replay · 3 Dec, 13:59 UTC")
+    }
+
+    /// The map and the lists read these; a step alone must not draw them again.
+    @Test func aStepOfTheBarLeavesTheMapAloneUntilItsFrame() async {
+        let m = await model(ScriptedProvider())
+        m.startReplay()
+        await m.settle()
+        nonisolated(unsafe) var fired = 0
+        withObservationTracking {
+            _ = (m.isReplaying, m.snapshot, m.phase, m.shownQuery, m.staleSources)
+        } onChange: { fired += 1 }
+        m.moveReplay(to: 100)
+        #expect(fired == 0)
+        await m.settle()
+        #expect(fired == 1)
+    }
+
+    /// The stream stayed up, but what it said went by: the map is as old as its last load.
+    @Test func backWithAFailedReloadItDoesNotClaimToBeCurrent() async {
+        let p = ScriptedProvider()
+        let m = await model(p)
+        m.apply(.ready)
+        await m.settle()
+        #expect(m.isLive)
+        m.startReplay()
+        await m.settle()
+        p.failure = URLError(.badServerResponse)
+        m.endReplay()
+        await m.settle()
+        #expect(!m.isLive && m.lastUpdate == m.lastSuccess)
+        p.failure = nil
+        m.reload()
+        await m.settle()
+        #expect(m.isLive)
+    }
+
+    @Test func aFramesCopyNeverPassesForTodays() async {
+        let p = ScriptedProvider()
+        p.areaFailure = URLError(.timedOut)
+        let m = await model(p, zoom: 0) // the live map lists nothing
+        m.startReplay()
+        await m.settle()
+        m.select(ReplayFixture.then())
+        await m.settleArea()
+        m.endReplay()
+        await m.settle()
+        #expect(m.selectedEvent == nil)
+    }
+
+    @Test func sourcesKeepUpWhileReplaying() async {
+        let p = ScriptedProvider()
+        p.sourcesFailure = URLError(.timedOut)
+        let m = await model(p)
+        m.startReplay()
+        await m.settle()
+        #expect(m.sources.isEmpty)
+        p.sourcesFailure = nil
+        await m.keepReplayCurrent()
+        #expect(!m.sources.isEmpty)
     }
 
     @Test func nothingFadesForASourceThatIsQuietToday() async {
