@@ -25,6 +25,21 @@ function noteServerTime(server: Date, local: number): void {
   }
 }
 
+/**
+ * A frame's answer, taken fresh from the server: once its `Date` agrees with this browser's clock
+ * again (the clock was corrected), the skew heard before is forgotten and replay is on this clock.
+ * Never sets a skew: a cached answer carries an old `Date`, which would only look like a clock ahead.
+ */
+function noteServerAgrees(server: Date | undefined, local: number): void {
+  if (server === undefined || clock.skew === 0 || Math.abs(server.getTime() - local) >= TOLERANCE_MS) {
+    return;
+  }
+  clock.skew = 0;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -53,4 +68,4 @@ function resetServerClock(): void {
   clock.skew = 0;
 }
 
-export { noteServerTime, resetServerClock, serverNow, useServerNow };
+export { noteServerAgrees, noteServerTime, resetServerClock, serverNow, useServerNow };
