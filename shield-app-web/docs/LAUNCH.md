@@ -84,7 +84,8 @@ Listed so nothing is forgotten; the backend session owns all of it, in `backend/
 - [ ] **`ALLOWED_ORIGINS`** set to both web addresses, the beta's and production's
       (`apps/shield/api/values-production.yaml`; empty today, so browsers refuse the API).
 - [ ] **`Date` added to the CORS `ExposeHeaders`.** Replay reads it to correct a visitor's wrong
-      clock (#139). Hidden, the correction silently never happens on the hosted site.
+      clock (#139). Hidden, the correction silently never happens on
+      the hosted site. Written in #143; the deployed API image must include it.
 - [ ] The `shield` alerts provisioned.
 - [ ] The client address kept end to end (section 1), checked with a request from outside: the
       address the API limits by is the visitor's, not a proxy's.

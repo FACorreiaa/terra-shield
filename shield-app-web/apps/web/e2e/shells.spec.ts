@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures.ts";
-import { openHalf } from "./sheet.ts";
+import { openHalf, settled } from "./sheet.ts";
 
 const MINUTE_MS = 60_000;
 
@@ -119,6 +119,17 @@ test.describe("phone shell", () => {
     await expect(page.getByRole("button", { name: /^Resize sheet/u })).toHaveAccessibleName(
       "Resize sheet, now full height",
     );
+  });
+
+  test("a tap on the handle only resizes the sheet", async ({ page }) => {
+    await open(page);
+    const handle = page.getByRole("button", { name: /^Resize sheet/u });
+    await handle.tap();
+    await expect(handle).toHaveAccessibleName("Resize sheet, now half height");
+    await settled(handle);
+    // The click comes after the sheet starts to rise: it must not reach the header's Ask.
+    await expect(page).toHaveURL(/\/map/u);
+    await expect(page.getByRole("heading", { name: "Live events" })).toBeVisible();
   });
 
   test("throws the sheet to full height with a drag", async ({ page }) => {
