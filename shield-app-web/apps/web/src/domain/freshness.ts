@@ -8,6 +8,11 @@ const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86_400;
 /** Below this, a timestamp reads "now". */
 const NOW_SECONDS = 10;
+/**
+ * A time less than this far ahead also reads "now". The page's clock ticks every 30 s (useNow), so
+ * an answer that arrives between ticks is newer than `now`: "Updated in 23 s".
+ */
+const AHEAD_SECONDS = 60;
 /** Stale after this many missed poll intervals. */
 const STALE_AFTER_POLLS = 3;
 /** Clock fields are two digits: "08:05". */
@@ -36,7 +41,7 @@ function span(seconds: number): string {
 /** "now", "45 s ago", "12 min ago", "3 h ago", "2 d ago"; future dates read "in 12 min". */
 function relative(date: Date, now: Date = new Date()): string {
   const delta = (now.getTime() - date.getTime()) / MS_PER_SECOND;
-  if (Math.abs(delta) < NOW_SECONDS) {
+  if (delta > -AHEAD_SECONDS && delta < NOW_SECONDS) {
     return "now";
   }
   return delta < 0 ? `in ${span(-delta)}` : `${span(delta)} ago`;
