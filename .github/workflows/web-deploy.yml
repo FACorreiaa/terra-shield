@@ -1,9 +1,13 @@
-# Deploy the web app to Cloudflare (docs/LAUNCH.md; DECISIONS ADR 19 and 22), after Aaru's web-deploy.yml.
-#   "CI web" green on main                           -> the beta (aegis-terra-beta)
-#   manual run on main with deploy_production ticked -> production (aegis-terra)
+# Deploy the web app to Cloudflare Pages (docs/LAUNCH.md; DECISIONS ADR 19 and 22).
+#   "CI web" green on main                           -> the beta (https://aegis-terra-beta.pages.dev)
+#   manual run on main with deploy_production ticked -> production (https://aegis.facorreia.com)
 # Both call the production API; there is one backend. Its ALLOWED_ORIGINS must name both addresses.
 #
-# Needs the repo secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, Account Settings: Read) and
+# Pages, not a Worker: a Worker takes a custom domain only from a Cloudflare zone, and facorreia.com's
+# DNS is at Namecheap. Pages takes a subdomain with one CNAME there. The files and nothing else are
+# uploaded; with no 404.html, Pages answers every other path with the app, and it reads dist/_headers.
+#
+# Needs the repo secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit, Account Settings: Read) and
 # CLOUDFLARE_ACCOUNT_ID. Until they exist the job skips with a notice and deploys nothing.
 name: Web deploy
 
@@ -88,10 +92,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
-          # An empty --env is the top-level Worker, which is production.
           TARGET: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'beta' }}
         run: |
           set -euo pipefail
-          if [ "$TARGET" = production ]; then environment=""; else environment="$TARGET"; fi
+          if [ "$TARGET" = production ]; then project=aegis-terra; else project=aegis-terra-beta; fi
+          projects="$(vp exec wrangler pages project list --json)"
+          if ! grep -qF "\"$project\"" <<<"$projects"; then
+            vp exec wrangler pages project create "$project" --production-branch=main
+          fi
+          # --branch=main makes it the project's live deployment; any other name is a preview address,
+          # which the API would refuse.
           echo "Deploying $TARGET at $SHA"
-          vp exec wrangler deploy --env="$environment"
+          vp exec wrangler pages deploy dist --project-name="$project" --branch=main --commit-hash="$SHA"

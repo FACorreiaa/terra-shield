@@ -15,7 +15,7 @@ calls it cross-origin.** The API's `ALLOWED_ORIGINS` names the web's addresses.
 - **Only send the API headers its CORS list names** (`corsConfig` in
   `backend/internal/server/server.go`: `Accept`, `If-None-Match`, `Last-Event-ID`, `Content-Type`),
   and only read response headers it exposes. Anything else works in dev and fails on the hosted site.
-- The Worker must not pass `/v1` to the API instead. The API limits by client address, so every
+- The site's host must not pass `/v1` to the API instead. The API limits by client address, so every
   visitor would share the limits of a few Cloudflare addresses. For the same reason the API's DNS
   record must never be proxied through Cloudflare. It can't be today: `facorreia.com` is not a
   Cloudflare zone.
@@ -33,12 +33,17 @@ work, and the policy blocks nothing.
       `/privacy` says what is kept and for how long.
 - [ ] **"The site and our server are delivered through Cloudflare"** (`/privacy`) is half true: the
       site will be, the API is not.
-- [ ] **The web's address.** A Worker can use a custom domain only from a Cloudflare zone, and
-      `facorreia.com` isn't one. `wrangler.jsonc` starts on `workers.dev`. Moving to a domain later
-      resets visitors' saved regions, filters and alerts, which live in the browser per address.
-- [ ] **Cloudflare secrets** on the GitHub repo: `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit,
-      Account Settings: Read) and `CLOUDFLARE_ACCOUNT_ID`. Until both exist the deploy skips. Once
-      they do, the next green `main` puts up the beta.
+- [x] **The web's address:** `https://aegis.facorreia.com` (owner, 2026-12-13), the beta at
+      `https://aegis-terra-beta.pages.dev`. The domain's DNS stays at Namecheap, so the site is on
+      Cloudflare Pages: a Worker takes a custom domain only from a Cloudflare zone. Changing the
+      address later would reset visitors' saved regions, filters and alerts, which live in the
+      browser per address.
+- [ ] **Connect the address,** in this order, once production has been deployed: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
+      would answer with a 522 error.
+- [ ] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
+      Settings: Read). Editing the token's permissions keeps its value, so the secret stays as it is.
+- [ ] **Delete the first beta,** the Worker `aegis-terra-beta` on `workers.dev`: its address carries
+      the account's name, and nothing updates it any more.
 - [ ] **Counting strangers.** The 10-strangers gate needs a count, but the privacy page promises no
       tracking. Pick one and say it on the privacy page in the same change: people counted by hand
       from outreach (recommended), server-side request counts with nothing stored per person, or
@@ -51,15 +56,15 @@ work, and the policy blocks nothing.
 ## 3. Hosting
 
 - [x] **API address at build time**, for the typed client, the live stream and Ask's stream.
-- [x] **Worker config** (`apps/web/wrangler.jsonc`): static files only, `aegis-terra` and
-      `aegis-terra-beta`.
+- [x] **Two Cloudflare Pages projects,** `aegis-terra` and `aegis-terra-beta`, static files only. The
+      workflow creates each on its first deploy.
 - [x] **`web-deploy.yml`:** the beta when "CI web" passes on `main`, production by hand from `main`.
       A `workflow_run` workflow runs only from `main`, so its first real run is after the merge.
 - [x] **Security headers** (`apps/web/hosting/headers.ts`, written to `dist/_headers`): a
       Content-Security-Policy that allows the site itself, the API and the tile host;
       `Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`.
       `vp preview` sends the same ones, so the e2e suite runs under the policy.
-- [ ] **`og:image` absolute** (`index.html`), once the web's address is known.
+- [x] **`og:image` absolute** (`index.html`), on the production address.
 - [ ] **`robots.txt`** (owner: indexed from day one, or only after the first strangers; the beta
       never) and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`, `/privacy`).
 - [ ] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open.
