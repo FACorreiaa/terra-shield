@@ -46,7 +46,7 @@ public protocol APIProtocol: Sendable {
     func listEvents(_ input: Operations.ListEvents.Input) async throws -> Operations.ListEvents.Output
     /// The map as Shield showed it at a past minute (timeline replay).
     ///
-    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. While Shield's record is younger than 90 days, `recordedSince` is its first minute; an earlier `at` answers 200 with no events. Replay never feeds the stream or alerts.
     ///
     ///
     /// - Remark: HTTP `GET /v1/replay`.
@@ -195,7 +195,7 @@ extension APIProtocol {
     }
     /// The map as Shield showed it at a past minute (timeline replay).
     ///
-    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. While Shield's record is younger than 90 days, `recordedSince` is its first minute; an earlier `at` answers 200 with no events. Replay never feeds the stream or alerts.
     ///
     ///
     /// - Remark: HTTP `GET /v1/replay`.
@@ -1632,6 +1632,11 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EventList/asOf`.
             public var asOf: Foundation.Date?
+            /// Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventList/recordedSince`.
+            public var recordedSince: Foundation.Date?
             /// Creates a new `EventList`.
             ///
             /// - Parameters:
@@ -1640,18 +1645,21 @@ public enum Components {
             ///   - truncated: More events matched than limit.
             ///   - generatedAt:
             ///   - asOf: Only on replay: the minute the list shows (`at` rounded down).
+            ///   - recordedSince: Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
             public init(
                 events: [Components.Schemas.Event],
                 clusters: [Components.Schemas.Cluster],
                 truncated: Swift.Bool,
                 generatedAt: Foundation.Date,
-                asOf: Foundation.Date? = nil
+                asOf: Foundation.Date? = nil,
+                recordedSince: Foundation.Date? = nil
             ) {
                 self.events = events
                 self.clusters = clusters
                 self.truncated = truncated
                 self.generatedAt = generatedAt
                 self.asOf = asOf
+                self.recordedSince = recordedSince
             }
             public enum CodingKeys: String, CodingKey {
                 case events
@@ -1659,6 +1667,7 @@ public enum Components {
                 case truncated
                 case generatedAt
                 case asOf
+                case recordedSince
             }
         }
         /// A GeoJSON geometry (RFC 7946), WGS 84, longitude first.
@@ -1750,6 +1759,11 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EventFeatureCollection/asOf`.
             public var asOf: Foundation.Date?
+            /// Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventFeatureCollection/recordedSince`.
+            public var recordedSince: Foundation.Date?
             /// Creates a new `EventFeatureCollection`.
             ///
             /// - Parameters:
@@ -1757,22 +1771,26 @@ public enum Components {
             ///   - features:
             ///   - truncated:
             ///   - asOf: Only on replay: the minute the collection shows (`at` rounded down).
+            ///   - recordedSince: Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
             public init(
                 _type: Components.Schemas.EventFeatureCollection._TypePayload,
                 features: [Components.Schemas.EventFeature],
                 truncated: Swift.Bool? = nil,
-                asOf: Foundation.Date? = nil
+                asOf: Foundation.Date? = nil,
+                recordedSince: Foundation.Date? = nil
             ) {
                 self._type = _type
                 self.features = features
                 self.truncated = truncated
                 self.asOf = asOf
+                self.recordedSince = recordedSince
             }
             public enum CodingKeys: String, CodingKey {
                 case _type = "type"
                 case features
                 case truncated
                 case asOf
+                case recordedSince
             }
         }
         /// - Remark: Generated from `#/components/schemas/Revision`.
@@ -4622,7 +4640,7 @@ public enum Operations {
     }
     /// The map as Shield showed it at a past minute (timeline replay).
     ///
-    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. Replay never feeds the stream or alerts.
+    /// ADR 39. The events Shield had seen active by `at` and that were active then, in the shape of `/v1/events` (same filters, clustering, GeoJSON negotiation, order and `truncated`), with `asOf` and each event's `geometryCurrent`. Status, severity, source severity, title, end and last update are as they were at `at`, rebuilt from the event's revisions; its shape and the other fields are as stored now. Events deleted since (a MeteoAlarm cancellation, an EMSC quake USGS took over) never appear, and an ending a feed sweep found late (ADR 36) shows active until the sweep. As on `/v1/events`, conflicts and volcanic ash appear only when `type` or `category` names them. While Shield's record is younger than 90 days, `recordedSince` is its first minute; an earlier `at` answers 200 with no events. Replay never feeds the stream or alerts.
     ///
     ///
     /// - Remark: HTTP `GET /v1/replay`.

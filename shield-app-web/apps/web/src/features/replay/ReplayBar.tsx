@@ -2,12 +2,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ChangeEvent, ReactElement, RefObject } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { relative } from "@/domain/freshness.ts";
 import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
-import { clamped, frameAt, REPLAY_RANGES, replayTime } from "@/domain/replay.ts";
+import { clamped, REPLAY_RANGES } from "@/domain/replay.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { useReplay } from "./replayContext.ts";
+import type { TimelineProps } from "./timelineWords.ts";
+import { wordsAt } from "./timelineWords.ts";
 
 /** The bar's height in px (its own `h-[140px]`), for the shells' insets. */
 const REPLAY_BAR_HEIGHT = 140;
@@ -150,33 +151,38 @@ function Scrubber({
   );
 }
 
-/** The time as the bar names it: "1 Dec, 14:00 UTC" and "3 h ago". */
-function useWords(bar: ReplayPosition, position: number, now: Date): { time: string; ago: string } {
-  const at = frameAt({ ...bar, position });
-  return { time: replayTime(at), ago: relative(at, now) };
-}
-
 /** The slider and the time it stands at. */
-function Timeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+function Timeline(props: TimelineProps): ReactElement {
+  const { bar } = props;
   const { show } = useReplay();
   const [position, move] = useScrub(bar, show);
-  const { time, ago } = useWords(bar, position, now);
+  const { time, ago, begins } = wordsAt(props, position);
   return (
     <>
-      <Scrubber bar={bar} position={position} onMove={move} words={`${time}, ${ago}`} />
+      <Scrubber
+        bar={bar}
+        position={position}
+        onMove={move}
+        words={begins === undefined ? `${time}, ${ago}` : `${time}, ${ago}, no record of this time`}
+      />
       <p className="flex flex-1 flex-col items-center justify-center px-2 text-center text-meta leading-tight">
         <span className="font-mono text-ink">{`${time} · ${ago}`}</span>
-        <span className="text-muted">Areas are shown as they are now.</span>
+        {begins === undefined ? (
+          <span className="text-muted">Areas are shown as they are now.</span>
+        ) : (
+          <span className="text-warning">{`No record before ${begins}.`}</span>
+        )}
       </p>
     </>
   );
 }
 
 /** One row, for a phone whose sheet is up: a step either way, the time, and the way back to live. */
-function CompactTimeline({ bar, now }: { bar: ReplayPosition; now: Date }): ReactElement {
+function CompactTimeline(props: TimelineProps): ReactElement {
+  const { bar } = props;
   const { show, close } = useReplay();
   const [position, move] = useScrub(bar, show);
-  const { time, ago } = useWords(bar, position, now);
+  const { time, ago, begins } = wordsAt(props, position);
   const { range } = bar;
   const earlier = useCallback(() => {
     move(clamped(range, position - 1));
@@ -200,7 +206,11 @@ function CompactTimeline({ bar, now }: { bar: ReplayPosition; now: Date }): Reac
         <span aria-live="polite" className="truncate font-mono text-ink">
           {time}
         </span>
-        <span className="text-muted">{ago}</span>
+        {begins === undefined ? (
+          <span className="text-muted">{ago}</span>
+        ) : (
+          <span className="text-warning">No record</span>
+        )}
       </p>
       <button
         type="button"
@@ -222,13 +232,11 @@ function CompactTimeline({ bar, now }: { bar: ReplayPosition; now: Date }): Reac
   );
 }
 
-interface OpenBarProps {
-  bar: ReplayPosition;
-  now: Date;
+interface OpenBarProps extends TimelineProps {
   compact: boolean;
 }
 
-function OpenBar({ bar, now, compact }: OpenBarProps): ReactElement {
+function OpenBar({ bar, now, recordedSince, compact }: OpenBarProps): ReactElement {
   const section = useFocusBack();
   return (
     <section
@@ -240,25 +248,33 @@ function OpenBar({ bar, now, compact }: OpenBarProps): ReactElement {
       )}
     >
       {compact ? (
-        <CompactTimeline key={bar.range.id} bar={bar} now={now} />
+        <CompactTimeline key={bar.range.id} bar={bar} now={now} recordedSince={recordedSince} />
       ) : (
         <>
           <BarTop bar={bar} />
           {/* A new range starts the slider over: a thumb still in flight was a position in the old one. */}
-          <Timeline key={bar.range.id} bar={bar} now={now} />
+          <Timeline key={bar.range.id} bar={bar} now={now} recordedSince={recordedSince} />
         </>
       )}
     </section>
   );
 }
 
+interface ReplayBarProps {
+  /** From the frame on the map: one time for the whole service, so it holds wherever the thumb is. */
+  recordedSince: string | undefined;
+  compact?: boolean;
+}
+
 /**
  * The time bar (ADR 39), while replaying: the range, the time, and the way back to live. `compact`
  * keeps one row of it, for a phone whose sheet is up and leaves little map.
  */
-function ReplayBar({ compact = false }: { compact?: boolean }): ReactElement | undefined {
+function ReplayBar({ recordedSince, compact = false }: ReplayBarProps): ReactElement | undefined {
   const { bar, now } = useReplay();
-  return bar === undefined ? undefined : <OpenBar bar={bar} now={now} compact={compact} />;
+  return bar === undefined ? undefined : (
+    <OpenBar bar={bar} now={now} recordedSince={recordedSince} compact={compact} />
+  );
 }
 
 export { REPLAY_BAR_COMPACT_HEIGHT, REPLAY_BAR_HEIGHT, ReplayBar };

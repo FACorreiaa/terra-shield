@@ -158,6 +158,8 @@ paths:
         over) never appear, and an ending a feed sweep found late (ADR 36)
         shows active until the sweep. As on `/v1/events`, conflicts and
         volcanic ash appear only when `type` or `category` names them.
+        While Shield's record is younger than 90 days, `recordedSince` is its
+        first minute; an earlier `at` answers 200 with no events.
         Replay never feeds the stream or alerts.
       parameters:
         - { name: at, in: query, required: true, description: "RFC 3339; rounded down to the minute. At most 90 days back (400, code replay_too_old) and not ahead of the server's clock by more than a minute (400, code replay_future); up to a minute ahead reads as now. A past minute is cached 5 minutes; one within 2 minutes of now, still filling, 15 seconds like the live list.", schema: { type: string, format: date-time } }
@@ -965,6 +967,15 @@ components:
         truncated: { type: boolean, description: "More events matched than limit." }
         generatedAt: { type: string, format: date-time }
         asOf: { type: string, format: date-time, description: "Only on replay: the minute the list shows (`at` rounded down)." }
+        recordedSince:
+          type: string
+          format: date-time
+          description: >
+            Only on replay, and only while Shield's record is shorter than the
+            90 days replay reaches: the first minute it can show. An `asOf`
+            before it has no record: say so, never that nothing was active.
+            It is one time for the whole service; a source that loaded later
+            has its own gap.
     Geometry:
       type: object
       description: A GeoJSON geometry (RFC 7946), WGS 84, longitude first.
@@ -990,6 +1001,15 @@ components:
           items: { $ref: "#/components/schemas/EventFeature" }
         truncated: { type: boolean }
         asOf: { type: string, format: date-time, description: "Only on replay: the minute the collection shows (`at` rounded down)." }
+        recordedSince:
+          type: string
+          format: date-time
+          description: >
+            Only on replay, and only while Shield's record is shorter than the
+            90 days replay reaches: the first minute it can show. An `asOf`
+            before it has no record: say so, never that nothing was active.
+            It is one time for the whole service; a source that loaded later
+            has its own gap.
     Revision:
       type: object
       required: [at, changes]

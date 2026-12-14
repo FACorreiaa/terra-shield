@@ -48,6 +48,9 @@ func TestEventReplay(t *testing.T) {
 	legacy := quake("legacy", 11, 45, 4, t0)
 	clash := quake("clash", 12, 45, 0, t0)
 	clash.Type = domain.TypeConflict
+	if first, err := repo.FirstSeen(ctx); err != nil || !first.IsZero() {
+		t.Fatalf("first seen with no events: %v %v", first, err)
+	}
 	upsert(a, legacy, clash)
 	firstSeen("a", &t0)
 	firstSeen("legacy", nil)
@@ -56,6 +59,9 @@ func TestEventReplay(t *testing.T) {
 	b := quake("b", 13, 45, 4, t2)
 	upsert(b)
 	firstSeen("b", &t2)
+	if first, err := repo.FirstSeen(ctx); err != nil || !first.Equal(t0) {
+		t.Fatalf("first seen %v %v, want %v", first, err, t0)
+	}
 
 	a.Severity, a.SourceSeverity, a.UpdatedAt = "severe", "M6", t2
 	upsert(a)

@@ -66,6 +66,44 @@ func TestReplay(t *testing.T) {
 	}
 }
 
+// Before the record begins an empty replay means "no record", so the answer
+// says when that is, until the record covers the whole window.
+func TestReplayRecordedSince(t *testing.T) {
+	at := func(s string) time.Time {
+		v, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, c := range []struct {
+		name  string
+		first time.Time
+		want  string // "" = left out
+	}{
+		{"rounded up: the minute it fell in could not show it", at("2026-11-13T10:49:06Z"), "2026-11-13T10:50:00Z"},
+		{"on the minute", at("2026-11-13T10:49:00Z"), "2026-11-13T10:49:00Z"},
+		{"covers the window exactly", now.Add(-ReplayWindow), ""},
+		{"just short of the window", now.Add(-ReplayWindow + time.Minute), "2026-08-18T12:01:00Z"},
+		{"older than the window", now.Add(-200 * 24 * time.Hour), ""},
+		{"nothing seen yet: after every minute asked for", time.Time{}, "2026-11-16T12:01:00Z"},
+	} {
+		l := &fakeLister{first: c.first}
+		for _, accept := range []string{mimeJSON, mimeGeoJSON} {
+			w := get(t, l, "/v1/replay?at=2026-11-10T08:30:00Z", http.Header{"Accept": {accept}})
+			var body struct {
+				RecordedSince string `json:"recordedSince"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK || body.RecordedSince != c.want {
+				t.Errorf("%s (%s): %d %v %q, want %q", c.name, accept, w.Code, err, body.RecordedSince, c.want)
+			}
+		}
+		if w := get(t, l, "/v1/events", nil); strings.Contains(w.Body.String(), "recordedSince") {
+			t.Errorf("%s: live list %s", c.name, w.Body)
+		}
+	}
+}
+
 func TestParseReplayQuery(t *testing.T) {
 	for _, c := range []struct {
 		at, code string
