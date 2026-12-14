@@ -37,6 +37,15 @@ function isStale(source: Source, now: Date = new Date()): boolean {
   return lastSuccess === undefined || isOld(lastSuccess, source.pollIntervalSeconds, now);
 }
 
+/**
+ * The source has never been read, so an empty layer means no data, not nothing there. Unknown while
+ * the list hasn't loaded, or doesn't name the source.
+ */
+function neverLoaded(sources: readonly Source[] | undefined, id: string): boolean {
+  const source = sources?.find((candidate) => candidate.id === id);
+  return source !== undefined && source.lastSuccessAt === undefined;
+}
+
 /** An error counts only when it is newer than the last success. */
 function lastCheckFailed(source: Source): boolean {
   const lastError = date(source.lastErrorAt);
@@ -125,4 +134,4 @@ function overallHealth(sources: readonly Source[] | undefined, now: Date = new D
 }
 
 export type { SourceHealth };
-export { health, interval, isStale, lastCheckFailed, listed, overallHealth, statusLine };
+export { health, interval, isStale, lastCheckFailed, listed, neverLoaded, overallHealth, statusLine };

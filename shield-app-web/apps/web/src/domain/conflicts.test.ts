@@ -41,6 +41,14 @@ describe(conflictHeadline, () => {
     );
   });
 
+  it("claims nothing about the place while UCDP has never been read", () => {
+    const empty = { events: [], clusters: [], truncated: false };
+    expect(conflictHeadline({ list: empty, failed: false, noData: true })).toBe("Armed conflicts · no data yet");
+    expect(conflictHeadline({ list: { ...empty, events: TWO }, failed: false, noData: true })).toBe(
+      "Armed conflicts, past 90 days · 2 in this view",
+    );
+  });
+
   it("says loading before the first answer, and when it didn't load", () => {
     expect(conflictHeadline({ list: undefined, failed: false })).toBe("Armed conflicts · loading…");
     expect(conflictHeadline({ list: { events: TWO, clusters: [], truncated: false }, failed: true })).toBe(

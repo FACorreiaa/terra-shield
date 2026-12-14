@@ -2,6 +2,7 @@ import { Crosshair } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { CONFLICT_NOTE, conflictHeadline } from "@/domain/conflicts.ts";
+import { useNeverLoaded } from "@/features/sources/useSources.ts";
 import { cn } from "@/lib/utils.ts";
 
 import type { Conflicts } from "./useConflicts.ts";
@@ -15,7 +16,8 @@ const PART = " · ";
  */
 function ConflictLegend({ conflicts }: { conflicts: Conflicts }): ReactElement {
   const { list, failed } = conflicts;
-  const headline = conflictHeadline({ list, failed });
+  const noData = useNeverLoaded("ucdp");
+  const headline = conflictHeadline({ list, failed, noData });
   return (
     <div
       data-conflict-legend

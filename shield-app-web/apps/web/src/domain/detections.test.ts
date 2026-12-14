@@ -138,6 +138,9 @@ describe(detectionLegend, () => {
   it("says loading, then none, for an empty layer", () => {
     expect(detectionLegend(EMPTY_DETECTIONS, { ...idle, loading: true })).toBe("Satellite heat detections · Loading…");
     expect(detectionLegend(EMPTY_DETECTIONS, idle)).toBe("Satellite heat detections · None in this view");
+    expect(detectionLegend(EMPTY_DETECTIONS, { ...idle, noData: true })).toBe(
+      "Satellite heat detections · No data yet",
+    );
   });
 
   it("says when the layer didn't load, over what it last showed", () => {

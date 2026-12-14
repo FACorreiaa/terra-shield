@@ -15,10 +15,12 @@ interface AshLegendState {
   /** Advisories in the answer shown; undefined before the first one since the layer was turned on. */
   count: number | undefined;
   failed: boolean;
+  /** Our server has never had the VAAC's data: an empty answer says nothing about the place. */
+  noData?: boolean;
 }
 
 /** "Volcanic ash · 2 advisories in this view", or how it is loading or failed. */
-function ashHeadline({ count, failed }: AshLegendState): string {
+function ashHeadline({ count, failed, noData = false }: AshLegendState): string {
   if (failed) {
     return "Volcanic ash didn’t load";
   }
@@ -26,7 +28,7 @@ function ashHeadline({ count, failed }: AshLegendState): string {
     return "Volcanic ash · loading…";
   }
   if (count === 0) {
-    return "Volcanic ash · none in this view";
+    return noData ? "Volcanic ash · no data yet" : "Volcanic ash · none in this view";
   }
   return `Volcanic ash · ${count} ${count === 1 ? "advisory" : "advisories"} in this view`;
 }

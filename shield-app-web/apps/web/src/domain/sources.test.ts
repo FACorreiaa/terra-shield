@@ -1,7 +1,7 @@
 import type { Source } from "@shield/api-client";
 import { describe, expect, it } from "vite-plus/test";
 
-import { health, interval, listed, overallHealth, statusLine } from "./sources.ts";
+import { health, interval, listed, neverLoaded, overallHealth, statusLine } from "./sources.ts";
 
 // 2026-11-19 17:40 UTC, as in shield-core SourcesTests.
 const now = new Date(1_795_110_000_000);
@@ -85,6 +85,20 @@ describe(interval, () => {
 
   it("names the source's own rhythm first", () => {
     expect(interval(source({ poll: 21_600, cadence: "monthly release" }))).toBe("Monthly release · checked every 6 h");
+  });
+});
+
+describe(neverLoaded, () => {
+  it("is so only for a named source without a success, failing or not", () => {
+    const failing = source({ error: 60 });
+    expect(neverLoaded([failing], failing.id)).toBe(true);
+    const loaded = source({ success: 86_400, error: 60, stale: true });
+    expect(neverLoaded([loaded], loaded.id)).toBe(false);
+  });
+
+  it("claims nothing before the list loads, or when it doesn't name the source", () => {
+    expect(neverLoaded(undefined, "ucdp")).toBe(false);
+    expect(neverLoaded([], "ucdp")).toBe(false);
   });
 });
 

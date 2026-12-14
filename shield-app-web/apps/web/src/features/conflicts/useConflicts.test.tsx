@@ -49,6 +49,8 @@ function setup(
   initialProps: Props,
 ): ReturnType<typeof renderHook<ReturnType<typeof useConflicts>, Props>> & { client: QueryClient } {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Already loaded, as the app's is, so the only requests counted are the conflicts'.
+  client.setQueryData(["sources"], []);
   function wrapper({ children }: { children: ReactNode }): ReactElement {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
