@@ -175,25 +175,25 @@ extension Aircraft {
 extension Aircraft {
     /// Lines above the figures: an emergency first, the military flag, and how old this
     /// position is.
-    public func notes(now: Date = .now) -> [String] {
+    public func notes(now: Date = .now, style: TimeStyle = .utc) -> [String] {
         var out: [String] = []
         if let emergency, !emergency.isEmpty { out.append("Emergency: \(emergency)") }
         if military { out.append("Military (as the feed flags it)") }
-        out.append("Position received \(AircraftLayer.age(positionAt, now: now))")
+        out.append("Position received \(AircraftLayer.age(positionAt, now: now, style: style))")
         return out
     }
 }
 
 extension AircraftLayer {
     /// "Positions from 3 min ago · 08:23 UTC": the oldest data in view, never "live".
-    public func ageLine(now: Date = .now) -> String {
+    public func ageLine(now: Date = .now, style: TimeStyle = .utc) -> String {
         guard let dataAt else { return "No recent positions here" }
-        return "Positions from \(Self.age(dataAt, now: now))"
+        return "Positions from \(Self.age(dataAt, now: now, style: style))"
     }
 
     /// `Freshness.label`, except under ten seconds: "from now" reads as the future, so "just now".
-    static func age(_ date: Date, now: Date) -> String {
+    static func age(_ date: Date, now: Date, style: TimeStyle = .utc) -> String {
         let relative = Freshness.relative(date, now: now)
-        return "\(relative == "now" ? "just now" : relative) · \(Freshness.utcClock(date))"
+        return "\(relative == "now" ? "just now" : relative) · \(Freshness.clock(date, style: style))"
     }
 }

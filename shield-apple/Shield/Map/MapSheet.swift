@@ -16,6 +16,9 @@ struct MapSheet: View {
     /// while this one is up.
     @Binding var showsFilters: Bool
     @Binding var showsSources: Bool
+    /// Settings, from the header's gear; presented from here, as only the sheet can present over
+    /// itself.
+    @Binding var showsSettings: Bool
     /// The sheet sits on its peek detent.
     var isPeek: Bool
     var zoomOut: () -> Void
@@ -106,6 +109,12 @@ struct MapSheet: View {
         .animation(ShieldMotion.standard, value: country?.iso2)
         .animation(ShieldMotion.standard, value: search.isActive)
         .sheet(isPresented: $showsSources) { sourcesSheet }
+        .sheet(isPresented: $showsSettings) {
+            NavigationStack { SettingsView(done: { showsSettings = false }) }
+                .presentationDetents([.large])
+                .presentationBackground(Color.panel)
+                .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $showsFilters) {
             NavigationStack {
                 FilterSheet(model: model, done: { showsFilters = false })
@@ -116,21 +125,28 @@ struct MapSheet: View {
         }
     }
 
+    /// A muted 44 pt glyph in the header row.
+    private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(ShieldFont.body.weight(.semibold))
+                .foregroundStyle(Color.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s3) {
             HStack(spacing: ShieldSpace.s2) {
                 MapSearchField(search: search, focused: $searchFocused)
-                // DESIGN.md §10 shells: Sources opens from the sheet's header.
+                // DESIGN.md §10 shells: Sources opens from the sheet's header, and Settings
+                // beside it (the status capsule has no room for it on the narrowest phones).
                 if !search.isActive {
-                    Button { showsSources = true } label: {
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(ShieldFont.body.weight(.semibold))
-                            .foregroundStyle(Color.muted)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Sources")
+                    headerButton("antenna.radiowaves.left.and.right", label: "Sources") { showsSources = true }
+                    headerButton("gearshape", label: "Settings") { showsSettings = true }
                 }
             }
             // Compact at peek, where the map needs the room; the big numbers above it. Gone

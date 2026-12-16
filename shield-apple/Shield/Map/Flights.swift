@@ -99,6 +99,7 @@ struct AircraftMarker: View {
 /// The layer's state over the map: how many, how old, whether complete, and the ODbL attribution
 /// whenever the layer is on (ADR 28). Re-reads the clock every 10 s, so the age is never frozen.
 struct FlightsLegend: View {
+    @Environment(\.timeStyle) private var timeStyle
     let model: LiveMapModel
 
     var body: some View {
@@ -142,7 +143,7 @@ struct FlightsLegend: View {
     private func lines(now: Date) -> [String] {
         if model.flightsNeedZoom { return ["Shown for an area up to about 5° across."] }
         guard let flights = model.flights else { return [] }
-        var out = [flights.ageLine(now: now)]
+        var out = [flights.ageLine(now: now, style: timeStyle)]
         if !flights.complete { out.append("Incomplete: part of this view has no recent data.") }
         if model.flightsFailed { out.append("The last refresh failed; these positions are older.") }
         return out
@@ -159,6 +160,7 @@ struct FlightsLegend: View {
 /// The selected aircraft in the sheet (iPhone) or inspector (Mac, iPad): a position report,
 /// never a flight page — no route, no history (ADR 28).
 struct AircraftDetailView: View {
+    @Environment(\.timeStyle) private var timeStyle
     let aircraft: Aircraft
     let layer: AircraftLayer?
     var close: () -> Void
@@ -186,7 +188,7 @@ struct AircraftDetailView: View {
                     .accessibilityLabel("Close")
                 }
                 VStack(alignment: .leading, spacing: ShieldSpace.s1) {
-                    ForEach(aircraft.notes(now: context.date), id: \.self) { note in
+                    ForEach(aircraft.notes(now: context.date, style: timeStyle), id: \.self) { note in
                         Text(note)
                             .font(ShieldFont.meta.weight(note.hasPrefix("Emergency") ? .semibold : .regular))
                             .foregroundStyle(note.hasPrefix("Emergency") ? Color.warning : Color.muted)

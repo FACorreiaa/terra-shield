@@ -28,6 +28,8 @@ struct MapScreen: View {
     @State private var search = MapSearch()
     @State private var showsFilters = false
     @State private var showsSources = false
+    @State private var showsSettings = false
+    @Environment(\.timeStyle) private var timeStyle
     /// Where a chosen place moves the map.
     @State private var focus: MapFocus?
     /// The country whose overview is open (S3.4).
@@ -102,6 +104,13 @@ struct MapScreen: View {
                 if active, search.countries.isEmpty { Task { await loadCountries() } }
             }
             #if DEBUG
+            // Automation: `SHIELD_SHOW_SETTINGS=1` opens Settings.
+            .task {
+                if ProcessInfo.processInfo.environment["SHIELD_SHOW_SETTINGS"] == "1" {
+                    try? await Task.sleep(for: .seconds(1))
+                    showsSettings = true
+                }
+            }
             // Automation: `SHIELD_SHOW_SOURCES=1` opens the Sources screen.
             .task {
                 if ProcessInfo.processInfo.environment["SHIELD_SHOW_SOURCES"] == "1" {
@@ -294,6 +303,10 @@ struct MapScreen: View {
                 Spacer(minLength: 0)
                 Rectangle().fill(Color.ink.opacity(ShieldAlpha.hairline)).frame(height: 1)
                 SourcesSidebarRow(health: Source.overallHealth(model.sourceList)) { go(.sources) }
+                #if os(iOS)
+                // The Mac's is ⌘, and the app menu.
+                SettingsSidebarRow { showsSettings = true }
+                #endif
             }
             // The column takes the height it is given. Without this AppKit derives the window's
             // minimum from the sidebar measured at almost no width, where the vertically fixed
@@ -332,6 +345,12 @@ struct MapScreen: View {
                     }
                 }
                 .sheet(isPresented: $showsSources) { sourcesSheet }
+                #if os(iOS)
+                .sheet(isPresented: $showsSettings) {
+                    NavigationStack { SettingsView(done: { showsSettings = false }) }
+                        .presentationBackground(Color.panel)
+                }
+                #endif
                 .sheet(isPresented: $showsFilters) {
                     NavigationStack {
                         FilterSheet(model: model, done: { showsFilters = false })
@@ -640,6 +659,7 @@ struct MapScreen: View {
     private var mapSheet: some View {
         MapSheet(model: model, search: search, country: country, showsFilters: $showsFilters,
                  showsSources: $showsSources,
+                 showsSettings: $showsSettings,
                  isPeek: detent == .height(peekHeight),
                  zoomOut: fitWorld,
                  selectEvent: { event in
@@ -994,7 +1014,7 @@ struct MapScreen: View {
             }
             // The map changed under a step or a scrub: VoiceOver hears which minute it shows.
             .onChange(of: model.replayFrame?.asOf) { _, asOf in
-                if asOf != nil { AccessibilityNotification.Announcement(model.replayStatus).post() }
+                if asOf != nil { AccessibilityNotification.Announcement(model.replayStatus(style: timeStyle)).post() }
             }
             .onChange(of: model.phase) { _, phase in
                 if model.isReplaying, case .failed(let failure) = phase {
@@ -1289,6 +1309,7 @@ private struct StatusCapsule: View {
     /// iPhone: Ask's entry, at the capsule's end (DESIGN.md §10.9); nil hides it.
     var ask: (() -> Void)?
     var askIsOpen = false
+    @Environment(\.timeStyle) private var timeStyle
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -1336,12 +1357,12 @@ private struct StatusCapsule: View {
     private var isLive: Bool { model.isLive && !model.isReplaying }
 
     private func status(now: Date) -> String {
-        if model.isReplaying { return model.replayStatus }
+        if model.isReplaying { return model.replayStatus(style: timeStyle) }
         switch model.phase {
         case .loading where model.lastSuccess == nil:
             return "Loading events…"
         case .failed(.offline):
-            return model.lastSuccess.map { "Offline · showing data from \(Freshness.utcClock($0))" } ?? "Offline"
+            return model.lastSuccess.map { "Offline · showing data from \(Freshness.clock($0, style: timeStyle))" } ?? "Offline"
         default:
             // While live, a heartbeat confirms the data too (S3.6); the dot says it's live.
             guard let last = model.lastUpdate else { return "No data yet" }

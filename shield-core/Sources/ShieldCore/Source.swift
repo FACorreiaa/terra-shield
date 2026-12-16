@@ -87,18 +87,18 @@ extension Source {
 
     /// "Checked 2 min ago · 17:38 UTC", "Last check failed 3 min ago · last good check 1 h ago",
     /// "Stale · last good check 19 h ago · 22:40 UTC".
-    public func statusLine(now: Date = .now) -> String {
+    public func statusLine(now: Date = .now, style: TimeStyle = .utc) -> String {
         if onDemand == true, !lastCheckFailed {
             guard let lastSuccessAt else { return "Not fetched yet" }
-            return "Fetched \(Freshness.stamp(lastSuccessAt, now: now))"
+            return "Fetched \(Freshness.stamp(lastSuccessAt, now: now, style: style))"
         }
         if lastCheckFailed, let lastErrorAt {
             let good = lastSuccessAt.map { "last good check \(Freshness.relative($0, now: now))" } ?? "no good check yet"
             return "Last check failed \(Freshness.relative(lastErrorAt, now: now)) · \(good)"
         }
         guard let lastSuccessAt else { return "No good check yet" }
-        if isStale(now: now) { return "Stale · last good check \(Freshness.stamp(lastSuccessAt, now: now))" }
-        return "Checked \(Freshness.stamp(lastSuccessAt, now: now))"
+        if isStale(now: now) { return "Stale · last good check \(Freshness.stamp(lastSuccessAt, now: now, style: style))" }
+        return "Checked \(Freshness.stamp(lastSuccessAt, now: now, style: style))"
     }
 
     /// Our poll, not the data's age: "Checked every 6 h", or with the source's own rhythm,

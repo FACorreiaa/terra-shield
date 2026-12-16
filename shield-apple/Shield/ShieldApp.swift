@@ -64,6 +64,9 @@ struct ShieldApp: App {
                              map: map)
     }
 
+    /// Whose clock times are shown in (Settings; local unless UTC was chosen).
+    @AppStorage(ClockZone.key) private var clockZone = ClockZone.local
+
     /// Finished or skipped the first-run cards (DESIGN.md §10.8).
     @AppStorage(Onboarding.completedKey) private var onboardingCompleted = false
     /// Read once at launch: whether this run starts on the cards, and on which.
@@ -98,11 +101,22 @@ struct ShieldApp: App {
             }
             .preferredColorScheme(.dark)
             .tint(.accent)
+            .environment(\.timeStyle, clockZone.style)
         }
         #if os(macOS)
         .defaultSize(width: 1200, height: 800)
         #endif
         .commands { SidebarCommands() }
+
+        #if os(macOS)
+        // ⌘, (DESIGN.md §10 shortcuts).
+        Settings {
+            NavigationStack { SettingsView() }
+                .frame(width: 420, height: 200)
+                .preferredColorScheme(.dark)
+                .tint(.accent)
+        }
+        #endif
 
         #if os(macOS) && DEBUG
         Window("Component Gallery", id: "gallery") {

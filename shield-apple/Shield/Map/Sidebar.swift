@@ -79,6 +79,24 @@ struct SourcesSidebarRow: View {
     }
 }
 
+/// iPad: Settings, under Sources (the Mac's is ⌘,).
+struct SettingsSidebarRow: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Settings", systemImage: "gearshape")
+                .font(ShieldFont.body.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, ShieldSpace.s4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.ink)
+    }
+}
+
 extension SidebarSection {
     var symbol: String {
         switch self {

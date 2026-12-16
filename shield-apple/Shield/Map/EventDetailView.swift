@@ -9,6 +9,7 @@ import SwiftUI
 /// `event` is the one on the map (or the detail's own copy when the map no longer holds it);
 /// `state` adds the source record and revisions as they load.
 struct EventDetailView: View {
+    @Environment(\.timeStyle) private var timeStyle
     let event: HazardEvent
     let state: LiveMapModel.DetailState?
     /// From `/v1/sources`, else the detail's own `sourceInfo`.
@@ -213,7 +214,7 @@ struct EventDetailView: View {
                         GridRow {
                             Text(time.label)
                                 .foregroundStyle(Color.muted)
-                            Text(time.dateOnly ? HazardEvent.utcDay(time.date) : Freshness.stamp(time.date, now: context.date))
+                            Text(time.dateOnly ? HazardEvent.utcDay(time.date) : Freshness.stamp(time.date, now: context.date, style: timeStyle))
                                 .foregroundStyle(Color.ink)
                                 .monospacedDigit()
                         }
@@ -371,6 +372,7 @@ private struct KeyFigures: View {
 /// report gives. The map draws the same points as a line, which VoiceOver can't read; this is it
 /// in words.
 private struct ForecastTrack: View {
+    @Environment(\.timeStyle) private var timeStyle
     let forecast: CycloneForecast
 
     var body: some View {
@@ -380,7 +382,7 @@ private struct ForecastTrack: View {
                 .tracking(ShieldTracking.micro)
                 .foregroundStyle(Color.faint)
                 .accessibilityAddTraits(.isHeader)
-            if let caption = forecast.caption {
+            if let caption = forecast.caption(style: timeStyle) {
                 Text(caption)
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
@@ -403,11 +405,11 @@ private struct ForecastTrack: View {
         }
     }
 
-    /// "22 Aug, 12:00 UTC", or "Forecast hour 12" when the source sent no time: hours count from
+    /// "22 Aug, 12:00 UTC" (or on the device's clock), or "Forecast hour 12" when the source sent no time: hours count from
     /// the forecast's own start, some hours ago, so "in 12 h" would be wrong.
     private func when(_ point: CycloneForecast.Point) -> String {
         guard let at = point.at else { return "Forecast hour \(point.hoursAhead)" }
-        return "\(HazardEvent.utcDay(at)), \(Freshness.utcClock(at))"
+        return Freshness.dayAndClock(at, style: timeStyle)
     }
 }
 
@@ -502,6 +504,7 @@ private struct RelatedReports: View {
 
 /// What changed, newest first, each in words with its time (DESIGN.md §10.3 item 7).
 private struct RevisionTimeline: View {
+    @Environment(\.timeStyle) private var timeStyle
     let state: LiveMapModel.DetailState?
 
     var body: some View {
@@ -554,7 +557,7 @@ private struct RevisionTimeline: View {
                     .font(ShieldFont.body)
                     .foregroundStyle(Color.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(Freshness.stamp(revision.at, now: now))
+                Text(Freshness.stamp(revision.at, now: now, style: timeStyle))
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
             }

@@ -4,6 +4,7 @@ import SwiftUI
 /// One source on the Sources screen (DESIGN.md §10.7): name, what it covers, licence and
 /// attribution, how often we check it, and its health as a dot plus words.
 struct SourceRow: View {
+    @Environment(\.timeStyle) private var timeStyle
     let source: Source
     var now: Date = .now
 
@@ -22,7 +23,7 @@ struct SourceRow: View {
                     .foregroundStyle(Color.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(source.statusLine(now: now))
+            Text(source.statusLine(now: now, style: timeStyle))
                 .font(ShieldFont.meta)
                 .foregroundStyle(statusColor)
                 .fixedSize(horizontal: false, vertical: true)
