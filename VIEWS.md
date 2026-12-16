@@ -795,7 +795,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
          time that didn't load; and "Live map" on the way back.
        - **Limit:** a minute from before the server began recording reads "No active events in this
          view…", which says more than Shield knows. Fixed once the app reads `recordedSince`.
-   - **Privacy** (`/privacy`), a page of the site like the landing page, with no map: linked from the
+   - **Privacy** (`/privacy`; 2026-12-16: "The site is delivered through Cloudflare", no longer "the
+     site and our server": the API isn't behind Cloudflare), a page of the site like the landing page, with no map: linked from the
      footer and from Settings' "On this device". New words, for the owner's verdict: "Aegis Terra has no
      accounts, no tracking and no ads. What you save stays in this browser.", then what is kept in
      this browser (and that it sets no cookies), what the server sees (the view and filters asked
