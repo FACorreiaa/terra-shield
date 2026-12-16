@@ -24,6 +24,9 @@ type Deps struct {
 	Config config.Base
 	Logger *slog.Logger
 	Health *Health
+	// Visits, when set, runs on every /v1 request after the rate limit:
+	// the visitor count (ADR 42).
+	Visits echo.MiddlewareFunc
 }
 
 // Routes are the mount points: the root and /v1.
@@ -88,6 +91,9 @@ func New(d *Deps, features []Feature) (*Server, error) {
 	// must never be throttled.
 	if d.Config.RateLimitRPS > 0 {
 		routes.V1.Use(rateLimit(d.Config.RateLimitRPS))
+	}
+	if d.Visits != nil {
+		routes.V1.Use(d.Visits)
 	}
 	if d.Config.RequestTimeout > 0 {
 		routes.V1.Use(echomw.ContextTimeoutWithConfig(echomw.ContextTimeoutConfig{

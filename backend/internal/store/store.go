@@ -25,6 +25,8 @@ type Repositories struct {
 	NWSZones *NWSZoneRepository
 	// Agent is Ask's conversations and spend (ADR 40).
 	Agent *AgentRepository
+	// Visitors is the daily visitor count (ADR 42).
+	Visitors *VisitorRepository
 }
 
 // New builds all repositories on pool.
@@ -41,6 +43,7 @@ func New(pool *pgxpool.Pool) *Repositories {
 		WarningAreas: NewWarningAreaRepository(pool),
 		NWSZones:     NewNWSZoneRepository(pool),
 		Agent:        NewAgentRepository(pool),
+		Visitors:     NewVisitorRepository(pool),
 	}
 }
 

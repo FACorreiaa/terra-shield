@@ -18,6 +18,7 @@ import (
 	"shield/internal/features/ops"
 	"shield/internal/features/sources"
 	"shield/internal/features/stream"
+	"shield/internal/features/visitors"
 	"shield/internal/server"
 )
 
@@ -45,6 +46,10 @@ type Deps struct {
 	// when its request ends, for most protocol versions.
 	RequestTimeout time.Duration
 	Logger         *slog.Logger
+	// Visitors is the visitor count, served to facorreia.com/apps with
+	// MetricsSecret (ADR 42).
+	Visitors      visitors.Visits
+	MetricsSecret string
 }
 
 // All returns every feature.
@@ -62,5 +67,6 @@ func All(d Deps) []server.Feature {
 		historic.New(d.Historic),
 		agent.New(d.Agent, d.AgentLimits, d.Logger),
 		mcp.New(d.Tools, d.Version, d.RequestTimeout),
+		visitors.New(d.Visitors, d.MetricsSecret),
 	}
 }
