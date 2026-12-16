@@ -393,23 +393,43 @@ var onlySource = map[domain.EventType]string{
 }
 
 // notCovered tells the model which of the searched types have no source
-// switched on, or is empty.
+// switched on, or whose only source has never loaded; empty when neither.
 func (x *data) notCovered(ctx context.Context, types []domain.EventType) string {
 	list, byID := x.sources(ctx)
 	if len(list) == 0 {
 		return ""
 	}
-	var off []string
+	var off, unloaded []string
 	for _, t := range types {
-		if id, ok := onlySource[t]; ok && !byID[id].Enabled {
+		id, ok := onlySource[t]
+		switch {
+		case !ok:
+		case !byID[id].Enabled:
 			off = append(off, string(t))
+		case byID[id].LastSuccessAt == nil:
+			unloaded = append(unloaded, string(t))
 		}
 	}
-	if len(off) == 0 {
+	var msgs []string
+	if len(off) > 0 {
+		msgs = append(msgs, "Shield has no source switched on for "+strings.Join(off, ", ")+
+			". It cannot tell whether there is any: say that, and never answer no.")
+	}
+	if len(unloaded) > 0 {
+		msgs = append(msgs, "Shield's source for "+strings.Join(unloaded, ", ")+
+			" has not loaded yet. It cannot tell whether there is any: say that, and never answer no.")
+	}
+	return strings.Join(msgs, " ")
+}
+
+// notLoaded is a layer tool's warning when its source has never loaded:
+// an empty answer then says nothing about the place.
+func (x *data) notLoaded(ctx context.Context, id, layer string) string {
+	_, byID := x.sources(ctx)
+	if s, ok := byID[id]; !ok || s.LastSuccessAt != nil {
 		return ""
 	}
-	return "Shield has no source switched on for " + strings.Join(off, ", ") +
-		". It cannot tell whether there is any: say that, and never answer no."
+	return "Shield's " + layer + " have not loaded yet, so this answer may be empty or incomplete: say that, and never that there are none."
 }
 
 // search_events' orders besides the store's own.
@@ -865,6 +885,7 @@ func (x *data) heatDetections() Tool {
 					out = append(out, detection{p.Lon, p.Lat, p.AcquiredAt, p.FRP, p.Confidence, p.ISO2})
 				}
 			}
+			notLoaded := x.notLoaded(ctx, "firms", "satellite heat detections")
 			return fit(out, func(items []detection, cut bool) any {
 				return struct {
 					Count      int            `json:"count"`
@@ -872,8 +893,9 @@ func (x *data) heatDetections() Tool {
 					AtLeast    bool           `json:"atLeast,omitempty"`
 					Detections []detection    `json:"detections"`
 					Truncated  bool           `json:"truncated,omitempty"`
+					NotLoaded  string         `json:"notLoaded,omitempty"`
 					Credits    []credit       `json:"credits,omitempty"`
-				}{len(pts), byCountry, more, items, cut || len(items) < len(pts), x.credits(ctx, "firms")}
+				}{len(pts), byCountry, more, items, cut || len(items) < len(pts), notLoaded, x.credits(ctx, "firms")}
 			}), nil
 		},
 	}
@@ -1102,7 +1124,7 @@ func (x *data) militaryBases() Tool {
 			if len(rows) > maxPlaces {
 				total = len(rows) // at least this many in the box; the circle is smaller
 			}
-			return placesResult(out, total, "Wikidata (CC0)"), nil
+			return placesResult(out, total, "Wikidata (CC0)", x.notLoaded(ctx, "wikidata-bases", "military bases")), nil
 		},
 	}
 }
@@ -1163,19 +1185,20 @@ func (x *data) historicSites() Tool {
 			if more {
 				n++ // "at least"
 			}
-			return placesResult(out, n, "Wikidata (CC0)"), nil
+			return placesResult(out, n, "Wikidata (CC0)", x.notLoaded(ctx, "wikidata-historic", "historic sites")), nil
 		},
 	}
 }
 
-func placesResult(items []place, total int, attribution string) any {
+func placesResult(items []place, total int, attribution, notLoaded string) any {
 	return fit(items, func(items []place, cut bool) any {
 		return struct {
 			Places      []place `json:"places"`
 			More        bool    `json:"more"`
 			Truncated   bool    `json:"truncated,omitempty"`
+			NotLoaded   string  `json:"notLoaded,omitempty"`
 			Attribution string  `json:"attribution"`
-		}{items, total > len(items), cut, attribution}
+		}{items, total > len(items), cut, notLoaded, attribution}
 	})
 }
 
