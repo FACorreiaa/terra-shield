@@ -1,0 +1,213 @@
+# Aegis Terra (Shield) release lanes (BACKLOG S3.9). One multiplatform target, shipped to
+# iPhone/iPad and to the Mac: every lane runs once per entry of PLATFORMS.
+# Pattern: apps/aaru/aaru-ios/fastlane/Fastfile.
+#
+#   beta         Beta config ("Aegis Terra Beta", bundle id + .beta) -> TestFlight, internal testers
+#   release      Release config ("Aegis Terra") -> App Store, phased, submitted for review
+#   hotfix       Release config -> App Store, not phased
+#   seed_signing creates (or reissues) Shield's App Store profiles in the match repo it shares
+#                with Khepri, Aaru and ScanItNow (ADR 24). Run once before the first beta and
+#                after any entitlement change. The repo already holds the distribution and the
+#                Mac installer certificates, so nothing is minted.
+#
+# Beta and Release both talk to the live API (Config/Beta.xcconfig, Config/Release.xcconfig).
+# The widget extension is Debug-only (docs/widgets.md): archives sign and ship the app alone.
+#
+# Credentials come from the environment only, never from a file here:
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 .p8)  App Store Connect API key
+#   MATCH_PASSWORD, MATCH_GIT_BASIC_AUTHORIZATION       the match repo (see Matchfile)
+#   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL,
+#   REVIEW_PHONE                                        App Review's contact (optional)
+
+default_platform(:ios)
+
+PROJECT = "Shield.xcodeproj"
+SCHEME = "Shield"
+TEAM_ID = "84X9WYBF36"
+BUNDLE_ID = "com.fernandocorreia.shield"
+BETA_BUNDLE_ID = "com.fernandocorreia.shield.beta"
+PLATFORMS = %w[ios macos].freeze
+
+# deliver's name for a platform.
+def store_platform(platform)
+  platform == "macos" ? "osx" : "ios"
+end
+
+# The Mac App Store takes a signed .pkg, so a Mac build needs the installer certificate too.
+def installer_cert_types(platform)
+  platform == "macos" ? ["mac_installer_distribution"] : nil
+end
+
+# Who App Review can reach. The app has no accounts, so there is no demo sign-in. Nil while any
+# contact field is unset: the lane still runs and the contact is filled in App Store Connect.
+def review_information
+  keys = %w[REVIEW_FIRST_NAME REVIEW_LAST_NAME REVIEW_EMAIL REVIEW_PHONE]
+  return nil if keys.any? { |key| ENV[key].to_s.empty? }
+
+  notes = File.join(__dir__, "metadata/review_information/notes.txt")
+  {
+    first_name: ENV["REVIEW_FIRST_NAME"],
+    last_name: ENV["REVIEW_LAST_NAME"],
+    email_address: ENV["REVIEW_EMAIL"],
+    phone_number: ENV["REVIEW_PHONE"],
+    notes: File.exist?(notes) ? File.read(notes) : nil
+  }.compact
+end
+
+platform :ios do
+  desc "Build the Beta configuration for iOS and macOS and upload both to TestFlight (internal)"
+  lane :beta do
+    api_key = asc_api_key
+    setup_ci if is_ci
+    bump_build_number(api_key: api_key, bundle_id: BETA_BUNDLE_ID)
+    PLATFORMS.each do |platform|
+      ship(platform: platform, config: "Beta", bundle_id: BETA_BUNDLE_ID, api_key: api_key)
+    end
+  end
+
+  desc "Release to the App Store (phased). Usage: fastlane release [version:1.0]"
+  lane :release do |options|
+    store_release(options.merge(phased: true))
+  end
+
+  desc "Hotfix release: no phased rollout. Usage: fastlane hotfix [version:1.0.1]"
+  lane :hotfix do |options|
+    store_release(options.merge(phased: false))
+  end
+
+  desc "Create or reissue Shield's App Store profiles and push them to the match repo"
+  lane :seed_signing do
+    api_key = asc_api_key
+    setup_ci if is_ci
+    PLATFORMS.each do |platform|
+      # force: a capability turned on since the last run is only in a newly issued profile.
+      # Both certificates already sit in the repo, so match reuses them; the team is at its
+      # limit of distribution certificates, and must not get another (ADR 24).
+      match(
+        type: "appstore",
+        platform: platform,
+        additional_cert_types: installer_cert_types(platform),
+        readonly: false,
+        force: true,
+        api_key: api_key
+      )
+    end
+  end
+
+  # ---- helpers ----
+
+  private_lane :store_release do |options|
+    api_key = asc_api_key
+    setup_ci if is_ci
+    increment_version_number(version_number: options[:version], xcodeproj: PROJECT) if options[:version]
+    bump_build_number(api_key: api_key, bundle_id: BUNDLE_ID)
+
+    PLATFORMS.each do |platform|
+      ship(platform: platform, config: "Release", bundle_id: BUNDLE_ID, api_key: api_key, testflight: false)
+      upload_to_app_store(
+        api_key: api_key,
+        app_identifier: BUNDLE_ID,
+        platform: store_platform(platform),
+        pkg: platform == "macos" ? lane_context[SharedValues::PKG_OUTPUT_PATH] : nil,
+        submit_for_review: true,
+        automatic_release: true,
+        phased_release: options[:phased],
+        precheck_include_in_app_purchases: false,
+        force: true,
+        # Store copy and screenshots are S4.1; until they are here they live in App Store Connect.
+        skip_metadata: !File.directory?(File.join(__dir__, "metadata")),
+        skip_screenshots: !File.directory?(File.join(__dir__, "screenshots")),
+        app_review_information: review_information,
+        # The app uses only the system's own encryption (HTTPS), as its Info.plist says
+        # (ITSAppUsesNonExemptEncryption = NO), and shows no ads.
+        submission_information: {
+          export_compliance_uses_encryption: false,
+          add_id_info_uses_idfa: false
+        }
+      )
+    end
+  end
+
+  # Signs, archives, and (for TestFlight) uploads one platform's build.
+  private_lane :ship do |options|
+    platform = options[:platform]
+    config = options[:config]
+    bundle_id = options[:bundle_id]
+    api_key = options[:api_key]
+    macos = platform == "macos"
+
+    # Always read-only here, locally too: a match run that may write creates a certificate
+    # whenever it sees a problem, and the team is at its limit. Profiles come from seed_signing.
+    match(
+      type: "appstore",
+      platform: platform,
+      additional_cert_types: installer_cert_types(platform),
+      readonly: true,
+      api_key: api_key
+    )
+    pin_profile(platform: platform, config: config, bundle_id: bundle_id)
+
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: config,
+      destination: macos ? "generic/platform=macOS" : "generic/platform=iOS",
+      # One multiplatform target: gym only looks for a .pkg, not an .ipa, when the SDK says Mac.
+      sdk: macos ? "macosx" : nil,
+      export_method: "app-store",
+      installer_cert_name: macos ? "3rd Party Mac Developer Installer" : nil,
+      output_directory: "fastlane/build/#{platform}"
+    )
+
+    next if options[:testflight] == false
+
+    upload_to_testflight(
+      api_key: api_key,
+      app_identifier: bundle_id,
+      app_platform: macos ? "osx" : "ios",
+      pkg: macos ? lane_context[SharedValues::PKG_OUTPUT_PATH] : nil,
+      skip_waiting_for_build_processing: macos, # wait once, on the iOS upload
+      distribute_external: false
+    )
+  end
+
+  # Local development uses automatic signing; an archive pins the app's match profile for its
+  # platform. The widget extension is not embedded outside Debug, so it needs no profile.
+  private_lane :pin_profile do |options|
+    suffix = options[:platform] == "macos" ? " macos" : ""
+    update_code_signing_settings(
+      path: PROJECT,
+      use_automatic_signing: false,
+      team_id: TEAM_ID,
+      code_sign_identity: "Apple Distribution",
+      profile_name: "match AppStore #{options[:bundle_id]}#{suffix}",
+      targets: ["Shield"],
+      build_configurations: [options[:config]]
+    )
+  end
+
+  private_lane :asc_api_key do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8"),
+      is_key_content_base64: true
+    )
+  end
+
+  # Builds share one number across iOS and macOS. A build uploaded minutes ago is missing from
+  # get_builds until processing finishes, so take the highest of the processed builds,
+  # TestFlight's latest, and the project's current number.
+  private_lane :bump_build_number do |options|
+    api_key = options[:api_key]
+    bundle_id = options[:bundle_id]
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    app = Spaceship::ConnectAPI::App.find(bundle_id)
+    UI.user_error!("Could not find #{bundle_id} on App Store Connect. Create the app record first.") unless app
+
+    numbers = app.get_builds.map { |build| Integer(build.version, exception: false) }
+    numbers << Integer(latest_testflight_build_number(api_key: api_key, app_identifier: bundle_id, initial_build_number: 0).to_s, exception: false)
+    numbers << Integer(get_build_number(xcodeproj: PROJECT).to_s, exception: false)
+    increment_build_number(build_number: (numbers.compact.max || 0) + 1, xcodeproj: PROJECT)
+  end
+end

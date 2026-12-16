@@ -1,0 +1,128 @@
+# Aegis Terra iOS + macOS release pipeline (BACKLOG S3.9). Every lane builds and uploads twice:
+# iPhone/iPad, then the Mac. Pattern: apps/aaru/.github/workflows/release-apple.yml.
+#   "CI apple" green on main -> TestFlight builds of Aegis Terra Beta (beta lane, internal)
+#   manual dispatch          -> App Store release or hotfix, gated by the GitHub environment
+#                               "app-store" (give it a required reviewer)
+#
+# Required repo secrets (team-level, the same values Aaru and Khepri use; ADR 24):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 .p8)  App Store Connect API key
+#   MATCH_PASSWORD                                       Khepri's match password
+#   MATCH_GIT_BASIC_AUTHORIZATION                        base64 "x-access-token:<PAT>", PAT with
+#                                                        Contents: Read on NorthAIProject/north-ios-certificates
+#                                                        (Read and Write for the Seed signing workflow)
+# Optional:
+#   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL,
+#   REVIEW_PHONE                                         App Review's contact (left to App Store
+#                                                        Connect while any is unset)
+name: Apple release
+
+on:
+  workflow_run:
+    workflows: ["CI apple"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: Release lane
+        required: true
+        type: choice
+        options: [release, hotfix]
+        default: release
+      version:
+        description: Marketing version (e.g. 1.0); empty keeps the current one
+        required: false
+        type: string
+
+concurrency:
+  group: apple-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: shield-apple
+
+jobs:
+  beta:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    name: TestFlight (Aegis Terra Beta)
+    runs-on: macos-15
+    timeout-minutes: 120 # two archives: iOS, then macOS
+    steps:
+      # Until the signing secrets exist, skip with a notice instead of failing every push to main.
+      - name: Check signing secrets
+        id: secrets
+        working-directory: .
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$MATCH_PASSWORD" ] && [ -n "$MATCH_GIT_BASIC_AUTHORIZATION" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::TestFlight upload skipped: ASC_KEY_ID, MATCH_PASSWORD and MATCH_GIT_BASIC_AUTHORIZATION must all be set on this repository."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          xcode-version: latest-stable
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: shield-apple
+
+      - name: Fastlane beta
+        if: steps.secrets.outputs.ready == 'true'
+        run: bundle exec fastlane beta
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    name: App Store (${{ inputs.lane }})
+    runs-on: macos-15
+    timeout-minutes: 150 # two archives and two uploads
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: shield-apple
+
+      - name: Fastlane ${{ inputs.lane }}
+        run: bundle exec fastlane ${{ inputs.lane }} ${{ inputs.version != '' && format('version:{0}', inputs.version) || '' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          REVIEW_FIRST_NAME: ${{ secrets.REVIEW_FIRST_NAME }}
+          REVIEW_LAST_NAME: ${{ secrets.REVIEW_LAST_NAME }}
+          REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+          REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}

@@ -1,0 +1,22 @@
+# Signing reuses Khepri's match storage, NorthAIProject/north-ios-certificates (ADR 24; Aaru and
+# ScanItNow do the same). The team (84X9WYBF36) is at Apple's limit of three distribution
+# certificates, so Shield does not mint one. The repo holds the distribution certificate
+# BC73LRR48W and the Mac installer certificate HP6ND5WF8Y; Shield only adds its own App Store
+# profiles next to the others', from the seed_signing lane.
+#
+#   - MATCH_PASSWORD is Khepri's match password.
+#   - MATCH_GIT_BASIC_AUTHORIZATION = base64 "x-access-token:<PAT>", PAT able to read
+#     NorthAIProject/north-ios-certificates (read and write for seed_signing).
+#   - BC73LRR48W expires 2027-09-23; when Khepri renews it, re-run seed_signing.
+#
+# Shield's ids only: a lane that writes reissues every profile listed here, and must not touch
+# another app's.
+git_url("https://github.com/NorthAIProject/north-ios-certificates.git")
+git_branch("main")
+storage_mode("git")
+type("appstore")
+app_identifier([
+  "com.fernandocorreia.shield",
+  "com.fernandocorreia.shield.beta"
+])
+team_id("84X9WYBF36")
