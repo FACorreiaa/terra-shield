@@ -37,17 +37,16 @@ work, and the policy blocks nothing.
       Cloudflare Pages: a Worker takes a custom domain only from a Cloudflare zone. Changing the
       address later would reset visitors' saved regions, filters and alerts, which live in the
       browser per address.
-- [ ] **Connect the address,** in this order, once production has been deployed: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
+- [x] **Connect the address** (done 2026-12-16, live with its certificate), in this order: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
       would answer with a 522 error.
-- [ ] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
+- [x] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
       Settings: Read). Without it the first beta deploy failed on 2026-12-14
       ("Authentication error [code: 10000]"). Editing the token's permissions keeps its value, so the secret stays as it is.
-- [ ] **Delete the first beta,** the Worker `aegis-terra-beta` on `workers.dev`: its address carries
+- [x] **Delete the first beta** (done 2026-12-16; infra #789 dropped it from `ALLOWED_ORIGINS`), the Worker `aegis-terra-beta` on `workers.dev`: its address carries
       the account's name, and nothing updates it any more.
-- [ ] **Counting strangers.** The 10-strangers gate needs a count, but the privacy page promises no
-      tracking. Pick one and say it on the privacy page in the same change: people counted by hand
-      from outreach (recommended), server-side request counts with nothing stored per person, or
-      Cloudflare's aggregate analytics.
+- [x] **Counting strangers:** by hand, from outreach (owner, 2026-12-16): a stranger counts once
+      they say they used it, on the weekly demand scoreboard. The site collects nothing for it, so
+      the privacy page's "no tracking" stands unchanged.
 - [x] **Ask at launch:** on, Anthropic only, at most $2 a day (owner, 2026-12-12). `/privacy` names
       the model by itself, from what the server has on.
 - [ ] **Flights feed key** (BACKLOG: the free adsb.lol key, `AIRCRAFT_FEED_KEY`), or launch on the
@@ -65,9 +64,11 @@ work, and the policy blocks nothing.
       `Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`.
       `vp preview` sends the same ones, so the e2e suite runs under the policy.
 - [x] **`og:image` absolute** (`index.html`), on the production address.
-- [ ] **`robots.txt`** (owner: indexed from day one, or only after the first strangers; the beta
-      never) and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`, `/privacy`).
-- [ ] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open.
+- [x] **`robots.txt`** and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`,
+      `/privacy`): indexed from day one on `https://aegis.facorreia.com` only (owner, 2026-12-16). Both
+      `pages.dev` addresses send `X-Robots-Tag: noindex` (`hosting/headers.ts`).
+- [x] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open
+      (2026-12-16: landing, map, sources, privacy and replay; every API call 200, no console errors).
 
 ## 4. Web work that can be done now
 
@@ -91,6 +92,7 @@ Listed so nothing is forgotten; the backend session owns all of it, in `backend/
       clock (#139). Hidden, the correction silently never happens on
       the hosted site. Written in #143; the deployed API image includes it, and Replay's
       `recordedSince` (#148) since 74cc685 (infra #780, 2026-12-16).
-- [ ] The `shield` alerts provisioned.
+- [x] The `shield` alerts provisioned (2026-12-16: 44 rules, Shield's 4 among them; test messages
+      reached Telegram, Slack and email).
 - [ ] The client address kept end to end (section 1), checked with a request from outside: the
       address the API limits by is the visitor's, not a proxy's.
