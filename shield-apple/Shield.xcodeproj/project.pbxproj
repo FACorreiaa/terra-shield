@@ -790,6 +790,9 @@
 			baseConfigurationReference = 5A1E1D0000000000000A0009 /* Beta.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				// Built (the app depends on it) but not embedded outside Debug (docs/widgets.md),
+				// so archives leave it unsigned and it needs no App Store profile.
+				CODE_SIGNING_ALLOWED = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -829,6 +832,9 @@
 			baseConfigurationReference = 5A1E1D0000000000000A000A /* Release.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				// Built (the app depends on it) but not embedded outside Debug (docs/widgets.md),
+				// so archives leave it unsigned and it needs no App Store profile.
+				CODE_SIGNING_ALLOWED = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

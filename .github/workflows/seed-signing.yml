@@ -1,0 +1,38 @@
+# Seeds the match profiles for Aegis Terra's bundle ids (BACKLOG S3.9, ADR 24). Run once before
+# the first beta, and again after an entitlement change or a certificate renewal: the beta lane
+# only reads. MATCH_GIT_BASIC_AUTHORIZATION's token needs Contents: Read AND Write on
+# NorthAIProject/north-ios-certificates. Pattern: apps/aaru/.github/workflows/seed-signing.yml.
+name: Seed signing
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: apple-seed-signing
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: match appstore (readwrite)
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: shield-apple
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: shield-apple
+
+      - name: Fastlane seed_signing
+        run: bundle exec fastlane seed_signing
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
