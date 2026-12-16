@@ -264,6 +264,10 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **⌥⌘I** hides the inspector and keeps the selection. A new selection (event, aircraft, base,
        site, Ask) shows it again, so a click on a marker never seems to do nothing; the web's open
        question (`i` hides it until pressed again) doesn't arise. Greyed out with nothing to show.
+       Choosing the same event again from the list, search or the toast shows it too; a click on the
+       marker that is already selected doesn't (MapKit reports no new selection), and the toolbar's
+       Show Inspector is the way back. While hidden, ⌘K shows Ask rather than closing it unseen, and
+       Esc puts away the hidden selection and Ask together, so nothing hidden surfaces.
      - **No time-window menu** (owner, 2026-12-16): see DESIGN §10.
      - Checked: UI tests on the iPad (`InspectorToolbarTests`); on the Mac by hand through
        accessibility (System Events): the click and ⌥⌘I hide and show, the layers menu switches a

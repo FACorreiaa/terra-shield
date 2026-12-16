@@ -214,6 +214,15 @@ struct MapScreen: View {
                     sidebarSearchFocused = false
                     return .handled
                 }
+                // Hidden by ⌥⌘I: Esc puts away all of it at once, so nothing hidden surfaces.
+                if inspectorHidden, inspectorSubject != nil {
+                    ask?.close()
+                    model.selectedEventID = nil
+                    model.selectedAircraftHex = nil
+                    model.selectedBaseID = nil
+                    model.selectedHistoricID = nil
+                    return .handled
+                }
                 if askShowsStack {
                     askBack()
                     return .handled
@@ -297,10 +306,6 @@ struct MapScreen: View {
                 #endif
                 .toolbar(removing: .title)
                 .toolbar { detailToolbar }
-                // A new selection shows the inspector again: a tap on a marker never seems to do nothing.
-                .onChange(of: inspectorSubject) { _, subject in
-                    if subject != nil { inspectorHidden = false }
-                }
                 .focusedSceneValue(\.sidebarNavigation, SidebarNavigation(section: section, go: go))
                 // DESIGN.md §10 (macOS): the selected event in the inspector, beside the map.
                 .inspector(isPresented: inspectorShown) {
@@ -343,11 +348,13 @@ struct MapScreen: View {
     private var detailToolbar: some ToolbarContent {
         if let ask, ask.isOffered || ask.isOpen {
             ToolbarItem(placement: .primaryAction) {
-                Button { ask.toggle() } label: {
-                    Label(ask.isOpen ? "Close Ask" : "Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
+                // Open but hidden by ⌥⌘I: ⌘K shows it rather than closing it unseen.
+                let shown = ask.isOpen && !inspectorHidden
+                Button { if ask.isOpen && inspectorHidden { revealInspector() } else { ask.toggle() } } label: {
+                    Label(shown ? "Close Ask" : "Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
                 }
                 .keyboardShortcut("k", modifiers: .command)
-                .help(ask.isOpen ? "Close Ask (⌘K)" : "Ask (⌘K)")
+                .help(shown ? "Close Ask (⌘K)" : "Ask (⌘K)")
             }
         }
         // Each layer's ⌥⌘ shortcut stays on its switch in the map controls: one place each.
@@ -381,8 +388,8 @@ struct MapScreen: View {
     /// address is connected.
     @ViewBuilder
     private var shareButton: some View {
-        if let event = model.selectedEvent, model.selectedEventID != nil,
-           let url = event.url ?? model.sources[event.source]?.url {
+        if let event = model.selectedEvent, case .event? = front, ask?.isOpen != true || askShowsStack,
+           let url = event.url ?? model.sources[event.source]?.url ?? detailSourceURL {
             ShareLink(item: url, subject: Text(event.title), message: Text(event.title)) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
@@ -392,6 +399,12 @@ struct MapScreen: View {
                 .disabled(true)
                 .help("Select an event to share it")
         }
+    }
+
+    /// The source's address from the loaded detail, as the page's own Share falls back to.
+    private var detailSourceURL: URL? {
+        if case .loaded(let detail) = model.selectedDetail { return detail.source?.url }
+        return nil
     }
 
     /// The selection in the inspector (Mac and iPad).
@@ -457,6 +470,7 @@ struct MapScreen: View {
                                  sidebarSearchFocused = false
                                  search.end()
                                  model.selectedEventID = event.id
+                                 revealInspector()
                              },
                              selectPlace: { place in
                                  sidebarSearchFocused = false
@@ -699,6 +713,16 @@ struct MapScreen: View {
         if let id = model.selectedEventID, model.selectedEvent != nil { return "event:\(id)" }
         return nil
     }
+
+    /// What was chosen, by id alone (a replay frame or a reload can drop the copy for a moment
+    /// without anyone choosing anything), and whether Ask is open.
+    private var selectionKey: [String?] {
+        [ask?.isOpen == true ? "ask" : nil, model.selectedEventID?.uuidString, model.selectedAircraftHex,
+         model.selectedBaseID, model.selectedHistoricID]
+    }
+
+    /// Shows a hidden inspector for a choice that may not change the selection (the same event again).
+    private func revealInspector() { inspectorHidden = false }
 
     /// The inspector is open while there is something to show in it, unless ⌥⌘I hid it.
     private var inspectorShown: Binding<Bool> {
@@ -1039,6 +1063,8 @@ struct MapScreen: View {
     }
     // Once put away, what Ask covered is gone: opened again, it stacks like anything new.
     .onChange(of: fronts) { _, now in coveredByAsk.formIntersection(now) }
+    // A new selection or Ask opening shows a hidden inspector: a click never seems to do nothing.
+    .onChange(of: selectionKey) { if inspectorSubject != nil { inspectorHidden = false } }
     // Read out from here, so an answer ending while something is stacked is still heard.
     .onChange(of: ask?.model.turns.last?.outcome) { _, outcome in
         guard let ask, ask.isOpen, outcome != nil, let turn = ask.model.turns.last,
@@ -1090,6 +1116,7 @@ struct MapScreen: View {
                 if let toast = model.toast {
                     NewEventToast(toast: toast, open: {
                         model.selectedEventID = toast.event.id
+                        revealInspector()
                         model.dismissToast()
                     }, dismiss: model.dismissToast)
                     .id(toast.id)

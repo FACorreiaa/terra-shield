@@ -31,6 +31,11 @@ final class InspectorToolbarTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
+    /// The toolbar's own, not the detail footer's button of the same name.
+    private func toolbarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.navigationBars.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
     func testTheInspectorHidesAndComesBack() throws {
         let events = try Self.twoEvents()
         let app = XCUIApplication()
@@ -42,7 +47,7 @@ final class InspectorToolbarTests: XCTestCase {
         XCTAssertTrue(hide.waitForExistence(timeout: 30), "the event opens in the inspector")
         let official = button(app, "Open official source")
         XCTAssertTrue(official.waitForExistence(timeout: 10))
-        XCTAssertTrue(button(app, "Share").isEnabled)
+        XCTAssertTrue(toolbarButton(app, "Share").isEnabled)
 
         hide.tap()
         XCTAssertTrue(button(app, "Show Inspector").waitForExistence(timeout: 5))
@@ -63,6 +68,15 @@ final class InspectorToolbarTests: XCTestCase {
         row.tap()
         XCTAssertTrue(official.waitForExistence(timeout: 10))
         XCTAssertTrue(hide.exists)
+
+        // Hidden, then the same event chosen again: the selection doesn't change, yet it shows.
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(official.waitForNonExistence(timeout: 5))
+        search.tap()
+        search.typeText(events[1].title)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(official.waitForExistence(timeout: 10), "the same event again shows it")
     }
 
     func testTheLayersMenuSwitchesALayer() throws {
@@ -71,7 +85,8 @@ final class InspectorToolbarTests: XCTestCase {
         app.launch()
         let layers = button(app, "Layers")
         XCTAssertTrue(layers.waitForExistence(timeout: 30))
-        XCTAssertFalse(button(app, "Share").isEnabled, "nothing selected to share")
+        XCTAssertTrue(toolbarButton(app, "Share").exists)
+        XCTAssertFalse(toolbarButton(app, "Share").isEnabled, "nothing selected to share")
         XCTAssertFalse(button(app, "Show Inspector").isEnabled, "nothing to show")
         layers.tap()
         let conflicts = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Armed conflicts'"))
