@@ -79,6 +79,44 @@ final class InspectorToolbarTests: XCTestCase {
         XCTAssertTrue(official.waitForExistence(timeout: 10), "the same event again shows it")
     }
 
+    /// Needs Ask on the local API (the dev stub, `backend/cmd/ask-stub`); skipped without it.
+    func testAskHiddenByTheToggle() throws {
+        let events = try Self.twoEvents()
+        let app = XCUIApplication()
+        app.launchEnvironment = ["SHIELD_RESET_FILTERS": "1", "SHIELD_REGION": "48,10,25,40",
+                                 "SHIELD_SELECT": events[0].id]
+        app.launch()
+        let official = button(app, "Open official source")
+        XCTAssertTrue(official.waitForExistence(timeout: 30))
+        let ask = toolbarButton(app, "Ask")
+        try XCTSkipUnless(ask.waitForExistence(timeout: 10), "Ask is off on the local API.")
+
+        ask.tap()
+        let closeAsk = toolbarButton(app, "Close Ask")
+        XCTAssertTrue(closeAsk.waitForExistence(timeout: 10))
+        XCTAssertFalse(toolbarButton(app, "Share").isEnabled, "Ask is in front, not the event")
+
+        // Hidden, ⌘K shows Ask again rather than closing it unseen.
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(toolbarButton(app, "Show Inspector").waitForExistence(timeout: 5))
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "hidden, the button offers Ask")
+        app.typeKey("k", modifierFlags: .command)
+        XCTAssertTrue(closeAsk.waitForExistence(timeout: 5), "⌘K showed Ask")
+        XCTAssertTrue(toolbarButton(app, "Hide Inspector").exists)
+
+        // Hidden with Ask open, another event chosen: it shows over Ask.
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(toolbarButton(app, "Show Inspector").waitForExistence(timeout: 5))
+        let search = app.textFields.firstMatch
+        search.tap()
+        search.typeText(events[1].title)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", events[1].title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(official.waitForExistence(timeout: 10), "the event shows over Ask")
+        XCTAssertTrue(toolbarButton(app, "Share").isEnabled)
+    }
+
     func testTheLayersMenuSwitchesALayer() throws {
         let app = XCUIApplication()
         app.launchEnvironment = ["SHIELD_RESET_FILTERS": "1", "SHIELD_REGION": "48,10,25,40"]
