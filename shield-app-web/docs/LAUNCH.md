@@ -26,13 +26,12 @@ work, and the policy blocks nothing.
 
 ## 2. Owner decisions and accounts
 
-- [ ] **The privacy page says the network address isn't stored. On the cluster it is.** Must be fixed
-      before strangers come. Traefik's access log keeps every request's client address and full path
-      (for Shield, the map area and filters), and Alloy sends it to Grafana Cloud. Either the cluster
-      stops keeping them for Shield (recommended: it keeps the promise as written; infra repo), or
-      `/privacy` says what is kept and for how long.
-- [ ] **"The site and our server are delivered through Cloudflare"** (`/privacy`) is half true: the
-      site will be, the API is not.
+- [ ] **The privacy page says the network address isn't stored. On the cluster it is,** until
+      LuminaVaultInfra #781 merges: it turns off Traefik's access log, which kept every request's
+      client address and full path (for Shield, the map area and filters) and went to Grafana Cloud
+      through Alloy. The API's own log keeps neither.
+- [x] **"The site and our server are delivered through Cloudflare"** (`/privacy`) was half true: the
+      API is not behind Cloudflare. It now names only the site.
 - [x] **The web's address:** `https://aegis.facorreia.com` (owner, 2026-12-13), the beta at
       `https://aegis-terra-beta.pages.dev`. The domain's DNS stays at Namecheap, so the site is on
       Cloudflare Pages: a Worker takes a custom domain only from a Cloudflare zone. Changing the
@@ -41,7 +40,8 @@ work, and the policy blocks nothing.
 - [ ] **Connect the address,** in this order, once production has been deployed: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
       would answer with a 522 error.
 - [ ] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
-      Settings: Read). Editing the token's permissions keeps its value, so the secret stays as it is.
+      Settings: Read). Without it the first beta deploy failed on 2026-12-14
+      ("Authentication error [code: 10000]"). Editing the token's permissions keeps its value, so the secret stays as it is.
 - [ ] **Delete the first beta,** the Worker `aegis-terra-beta` on `workers.dev`: its address carries
       the account's name, and nothing updates it any more.
 - [ ] **Counting strangers.** The 10-strangers gate needs a count, but the privacy page promises no
@@ -85,12 +85,12 @@ work, and the policy blocks nothing.
 Listed so nothing is forgotten; the backend session owns all of it, in `backend/` and
 `platform/infra`.
 
-- [ ] **The API live** on its hostname (infra #760, merged 2026-12-13; its description has the steps).
-- [ ] **`ALLOWED_ORIGINS`** set to both web addresses, the beta's and production's
-      (`apps/shield/api/values-production.yaml`; empty today, so browsers refuse the API).
-- [ ] **`Date` added to the CORS `ExposeHeaders`.** Replay reads it to correct a visitor's wrong
+- [x] **The API live** at `https://shield-api.facorreia.com` since 2026-12-13.
+- [x] **`ALLOWED_ORIGINS`** set to both web addresses, the beta's and production's (infra #770).
+- [x] **`Date` added to the CORS `ExposeHeaders`.** Replay reads it to correct a visitor's wrong
       clock (#139). Hidden, the correction silently never happens on
-      the hosted site. Written in #143; the deployed API image must include it.
+      the hosted site. Written in #143; the deployed API image (f0e34b4) includes it. Replay's
+      `recordedSince` (#148) needs a newer image.
 - [ ] The `shield` alerts provisioned.
 - [ ] The client address kept end to end (section 1), checked with a request from outside: the
       address the API limits by is the visitor's, not a proxy's.

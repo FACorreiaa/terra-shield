@@ -70,10 +70,7 @@ function PrivacyPage(): ReactElement {
             . Your browser loads its map tiles directly, so OpenFreeMap sees your network address and the area on your
             screen.
           </p>
-          <p>
-            The site and our server are delivered through Cloudflare, which sees your network address as part of
-            delivering them.
-          </p>
+          <p>The site is delivered through Cloudflare, which sees your network address as part of delivering it.</p>
         </Part>
         <Part title="Ask">
           <AskPrivacy />
