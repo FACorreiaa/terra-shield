@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 
 import type { SourceHealth } from "@/domain/sources.ts";
 import { health, interval, statusLine } from "@/domain/sources.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 import { HealthDot } from "./HealthDot.tsx";
 
@@ -44,6 +45,7 @@ function OutLink({ href, children, name }: OutLinkProps): ReactElement | undefin
  * terms page the one link is the website.
  */
 function SourceRow({ source, now }: { source: Source; now: Date }): ReactElement {
+  const zone = useClockZone();
   const state = health(source, now);
   return (
     <li className="flex flex-col gap-1.5 py-3">
@@ -54,7 +56,7 @@ function SourceRow({ source, now }: { source: Source; now: Date }): ReactElement
       {source.coverage === undefined || source.coverage === "" ? undefined : (
         <p className="text-body text-ink">{source.coverage}</p>
       )}
-      <p className={`text-meta ${STATUS_COLOUR[state]}`}>{statusLine(source, now)}</p>
+      <p className={`text-meta ${STATUS_COLOUR[state]}`}>{statusLine(source, zone, now)}</p>
       <p className="text-meta text-muted">{interval(source)}</p>
       <p className="text-meta text-muted">{`Licence: ${source.license}`}</p>
       <p className="text-meta text-muted">{`Attribution: ${source.attribution}`}</p>

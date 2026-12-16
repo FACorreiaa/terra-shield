@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { stamp } from "@/domain/freshness.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 /** The host, for the tooltip; an upstream URL that doesn't parse gets none rather than a crash. */
 function hostOf(url: string): string | undefined {
@@ -39,13 +40,14 @@ interface SourceBadgeProps {
 
 /** Who said so (DECISIONS #11), in full: name, attribution and licence, last check, the record. */
 function SourceBadge({ source, url, checkedAt, now }: SourceBadgeProps): ReactElement {
+  const zone = useClockZone();
   return (
     <section aria-label="Source" className="flex flex-col gap-1">
       <h3 className="text-micro tracking-[0.08em] text-faint uppercase">Source</h3>
       <p className="text-headline text-ink">{source.name}</p>
       <p className="text-meta text-muted">{`${source.attribution} · ${source.license}`}</p>
       {checkedAt === undefined ? undefined : (
-        <p className="font-mono text-meta text-muted tabular-nums">{`Checked ${stamp(checkedAt, now)}`}</p>
+        <p className="font-mono text-meta text-muted tabular-nums">{`Checked ${stamp(checkedAt, zone, now)}`}</p>
       )}
       {url === undefined ? undefined : (
         <div className="pt-2">

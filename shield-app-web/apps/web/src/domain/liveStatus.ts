@@ -2,7 +2,8 @@
  * The status capsule's words and colours (DESIGN.md §10.1 states). Mirrors the apps' `StatusCapsule`
  * over `LiveMapModel.phase` and `dataIsStale`.
  */
-import { relative, utcClock } from "./freshness.ts";
+import type { ClockZone } from "./freshness.ts";
+import { clock, relative } from "./freshness.ts";
 
 /** How the events load is going. */
 interface LoadState {
@@ -20,6 +21,8 @@ interface LoadState {
    */
   liveAt: Date | undefined;
   now: Date;
+  /** Whose clock the offline line names the time on (Settings). */
+  zone: ClockZone;
 }
 
 type Tone = "ok" | "warning" | "danger" | "muted";
@@ -55,8 +58,8 @@ function lastUpdate({ lastSuccess, liveAt }: Pick<LoadState, "lastSuccess" | "li
   return liveAt;
 }
 
-function offlineStatus(lastSuccess: Date | undefined): LiveStatus {
-  const text = lastSuccess === undefined ? "Offline" : `Offline · showing data from ${utcClock(lastSuccess)}`;
+function offlineStatus(lastSuccess: Date | undefined, zone: ClockZone): LiveStatus {
+  const text = lastSuccess === undefined ? "Offline" : `Offline · showing data from ${clock(lastSuccess, zone)}`;
   return { text, dot: "muted", warns: true, retry: true, live: false };
 }
 
@@ -64,7 +67,7 @@ function offlineStatus(lastSuccess: Date | undefined): LiveStatus {
 function liveStatus(state: LoadState): LiveStatus {
   const { lastSuccess, loading, offline, failed, liveAt, now } = state;
   if (offline) {
-    return offlineStatus(lastSuccess);
+    return offlineStatus(lastSuccess, state.zone);
   }
   const live = liveAt !== undefined;
   const last = lastUpdate(state);

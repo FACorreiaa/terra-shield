@@ -5,6 +5,7 @@ import { replayStatus } from "@/domain/replay.ts";
 import type { View } from "@/domain/viewport.ts";
 import { failureWords } from "@/features/events/useEvents.ts";
 import { useReplayEvents } from "@/features/replay/useReplayEvents.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 import type { LiveMap } from "./liveMapContext.ts";
 import { useOnline } from "./useShownEvents.ts";
@@ -17,7 +18,8 @@ function useReplayed(view: View, query: EventQuery, at: Date | undefined): Repla
   const online = useOnline();
   const asOf = shown?.asOf;
   const loading = events.isFetching;
-  const status = useMemo(() => replayStatus({ asOf, loading, offline: !online }), [asOf, loading, online]);
+  const zone = useClockZone();
+  const status = useMemo(() => replayStatus({ asOf, loading, offline: !online, zone }), [asOf, loading, online, zone]);
   return { events, shown, status, failure: online && events.isError ? failureWords(events.error) : undefined };
 }
 

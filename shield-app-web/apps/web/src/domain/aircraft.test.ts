@@ -96,13 +96,13 @@ describe(aircraftFigures, () => {
 describe(aircraftNotes, () => {
   it("puts flags first, then the position's age, and the track wraps at 360", () => {
     const flagged = plane("49530a", { trackDeg: 359.6, military: true, emergency: "minfuel", positionAt: ago(40) });
-    expect(aircraftNotes(flagged, NOW)).toStrictEqual([
+    expect(aircraftNotes(flagged, NOW, "utc")).toStrictEqual([
       "Emergency: minfuel",
       "Military (as the feed flags it)",
       "Position received 40 s ago · 11:06 UTC",
     ]);
     expect(aircraftFigures(flagged).find((figure) => figure.label === "Track")?.value).toBe("0°");
-    expect(aircraftNotes(plane("x"), NOW)).toStrictEqual(["Position received just now · 11:06 UTC"]);
+    expect(aircraftNotes(plane("x"), NOW, "utc")).toStrictEqual(["Position received just now · 11:06 UTC"]);
   });
 });
 
@@ -110,9 +110,9 @@ describe(flightsAgeLine, () => {
   it("gives the age of the oldest data, never 'from now'", () => {
     const older = { dataAt: ago(180) };
     const recent = { dataAt: ago(5) };
-    expect(flightsAgeLine(older, NOW)).toBe("Positions from 3 min ago · 11:03 UTC");
-    expect(flightsAgeLine({}, NOW)).toBe("No recent positions here");
-    expect(flightsAgeLine(recent, NOW)).toBe("Positions from just now · 11:06 UTC");
+    expect(flightsAgeLine(older, NOW, "utc")).toBe("Positions from 3 min ago · 11:03 UTC");
+    expect(flightsAgeLine({}, NOW, "utc")).toBe("No recent positions here");
+    expect(flightsAgeLine(recent, NOW, "utc")).toBe("Positions from just now · 11:06 UTC");
   });
 });
 
@@ -138,12 +138,12 @@ describe(flightsHeadline, () => {
 describe(flightsLines, () => {
   it("says how old, what is missing, and when a refresh failed", () => {
     const list = layer([plane("a")], { complete: false, dataAt: ago(180) });
-    expect(flightsLines({ list, failed: true, needsZoom: false }, NOW)).toStrictEqual([
+    expect(flightsLines({ list, failed: true, needsZoom: false }, NOW, "utc")).toStrictEqual([
       "Positions from 3 min ago · 11:03 UTC",
       "Incomplete: part of this view has no recent data.",
       "The last refresh failed; these positions are older.",
     ]);
-    expect(flightsLines({ list: undefined, failed: false, needsZoom: true }, NOW)).toStrictEqual([
+    expect(flightsLines({ list: undefined, failed: false, needsZoom: true }, NOW, "utc")).toStrictEqual([
       "Shown for an area up to about 5° across.",
     ]);
     expect(flightsAttribution(undefined)).toBe("© adsb.lol contributors · ODbL 1.0");

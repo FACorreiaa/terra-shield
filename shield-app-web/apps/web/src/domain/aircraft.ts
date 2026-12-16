@@ -1,7 +1,8 @@
 import type { Aircraft, AircraftList } from "@shield/api-client";
 
 import { formatNumber } from "./attrs.ts";
-import { relative, utcClock } from "./freshness.ts";
+import type { ClockZone } from "./freshness.ts";
+import { clock, relative } from "./freshness.ts";
 
 /**
  * The words of the live flights layer (ADR 28), as `Aircraft.swift` and `Flights.swift` say them:
@@ -84,13 +85,13 @@ function aircraftFigures(aircraft: Aircraft): AircraftFigure[] {
 }
 
 /** `freshness.label`, except under ten seconds: "from now" reads as the future, so "just now". */
-function positionAge(date: Date, now: Date): string {
+function positionAge(date: Date, now: Date, zone: ClockZone): string {
   const ago = relative(date, now);
-  return `${ago === "now" ? "just now" : ago} · ${utcClock(date)}`;
+  return `${ago === "now" ? "just now" : ago} · ${clock(date, zone)}`;
 }
 
 /** Lines above the figures: an emergency first, the military flag, how old this position is. */
-function aircraftNotes(aircraft: Aircraft, now: Date): string[] {
+function aircraftNotes(aircraft: Aircraft, now: Date, zone: ClockZone): string[] {
   const out: string[] = [];
   if (aircraft.emergency !== undefined && aircraft.emergency !== "") {
     out.push(`Emergency: ${aircraft.emergency}`);
@@ -98,15 +99,15 @@ function aircraftNotes(aircraft: Aircraft, now: Date): string[] {
   if (aircraft.military) {
     out.push("Military (as the feed flags it)");
   }
-  out.push(`Position received ${positionAge(new Date(aircraft.positionAt), now)}`);
+  out.push(`Position received ${positionAge(new Date(aircraft.positionAt), now, zone)}`);
   return out;
 }
 
 /** "Positions from 3 min ago · 08:23 UTC": the oldest data in view, never "live". */
-function flightsAgeLine(list: Pick<AircraftList, "dataAt">, now: Date): string {
+function flightsAgeLine(list: Pick<AircraftList, "dataAt">, now: Date, zone: ClockZone): string {
   return list.dataAt === undefined
     ? "No recent positions here"
-    : `Positions from ${positionAge(new Date(list.dataAt), now)}`;
+    : `Positions from ${positionAge(new Date(list.dataAt), now, zone)}`;
 }
 
 /** What the flights legend knows. */
@@ -134,14 +135,14 @@ function flightsHeadline({ list, failed, needsZoom }: FlightsState): string {
 }
 
 /** The legend's lines under its headline: how old, whether complete, whether the last refresh failed. */
-function flightsLines({ list, failed, needsZoom }: FlightsState, now: Date): string[] {
+function flightsLines({ list, failed, needsZoom }: FlightsState, now: Date, zone: ClockZone): string[] {
   if (needsZoom) {
     return ["Shown for an area up to about 5° across."];
   }
   if (list === undefined) {
     return [];
   }
-  const out = [flightsAgeLine(list, now)];
+  const out = [flightsAgeLine(list, now, zone)];
   if (!list.complete) {
     out.push("Incomplete: part of this view has no recent data.");
   }

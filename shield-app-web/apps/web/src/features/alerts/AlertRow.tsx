@@ -6,6 +6,7 @@ import { useIsWide } from "@/app/shell/useBreakpoint.ts";
 import type { Alert } from "@/domain/alerts.ts";
 import { label } from "@/domain/freshness.ts";
 import { SourceLookupContext } from "@/features/events/sourceLookup.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { AlertFacts } from "./AlertFacts.tsx";
@@ -16,6 +17,7 @@ import { markRead } from "./alertStore.ts";
  * region, source and time. Opening it marks it read; on a desktop the event opens beside the list.
  */
 function AlertRow({ alert, now }: { alert: Alert; now: Date }): ReactElement {
+  const zone = useClockZone();
   const wide = useIsWide();
   const source = use(SourceLookupContext).byId.get(alert.source)?.name ?? alert.source;
   const search = useMemo(() => ({ event: alert.eventId }), [alert.eventId]);
@@ -39,7 +41,7 @@ function AlertRow({ alert, now }: { alert: Alert; now: Date }): ReactElement {
           {alert.read ? undefined : <span className="sr-only">Unread.</span>}
           <span className="text-headline text-ink">{alert.title}</span>
           <span className="text-meta text-muted">
-            {alert.regionName} · {source} · {label(new Date(alert.at), now)}
+            {alert.regionName} · {source} · {label(new Date(alert.at), zone, now)}
           </span>
           <AlertFacts alert={alert} />
           {alert.replayed ? <span className="text-meta text-muted">While you were away</span> : undefined}

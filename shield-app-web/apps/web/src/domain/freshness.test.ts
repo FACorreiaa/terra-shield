@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isStale, label, relative, resolvedWords, stamp, utcClock, utcDay } from "./freshness.ts";
+import { clock, day, isStale, label, relative, resolvedWords, stamp, utcDay } from "./freshness.ts";
 import { AT, SAMPLE_NOW, sampleEvent } from "./testEvents.ts";
 
 const now = SAMPLE_NOW;
@@ -28,20 +28,36 @@ describe(isStale, () => {
   });
 });
 
-describe(utcClock, () => {
-  it("formats hours and minutes in UTC", () => {
-    expect(utcClock(now)).toBe("08:00 UTC");
+// The suite runs at America/St_Johns (vite.config.ts): half an hour off, with summer time, so a
+// local reading can never pass by being UTC.
+describe(clock, () => {
+  it("formats hours and minutes in UTC, with the suffix", () => {
+    expect(clock(now, "utc")).toBe("08:00 UTC");
+  });
+
+  it("formats the device's own time without a suffix, half-hour offsets and summer time included", () => {
+    expect(clock(now, "local")).toBe("04:30");
+    expect(clock(new Date("2026-07-01T12:00:00Z"), "local")).toBe("09:30");
+  });
+});
+
+describe(day, () => {
+  it("names the day the chosen clock is on", () => {
+    const lateUtc = new Date("2026-11-16T02:00:00Z");
+    expect(day(lateUtc, "utc")).toBe("16 Nov");
+    expect(day(lateUtc, "local")).toBe("15 Nov");
   });
 });
 
 describe(label, () => {
   it("pairs the relative time with the clock", () => {
-    expect(label(ago(720, AT), AT)).toBe("12 min ago · 14:08 UTC");
+    expect(label(ago(720, AT), "utc", AT)).toBe("12 min ago · 14:08 UTC");
+    expect(label(ago(720, AT), "local", AT)).toBe("12 min ago · 10:38");
   });
 });
 
 describe(utcDay, () => {
-  it("names the day and month in UTC, September as Sep", () => {
+  it("names the day and month in UTC whatever the device's zone, September as Sep", () => {
     expect(utcDay(new Date("2026-09-10T00:00:00Z"))).toBe("10 Sep");
     expect(utcDay(new Date("2026-08-09T23:59:00Z"))).toBe("9 Aug");
   });
@@ -53,7 +69,11 @@ describe(stamp, () => {
     [3 * 86_400, "3 d ago · 13 Nov, 14:20 UTC"],
     [-2 * 86_400, "in 2 d · 18 Nov, 14:20 UTC"],
   ])("reads %i s ago as %s", (seconds, expected) => {
-    expect(stamp(ago(seconds, AT), AT)).toBe(expected);
+    expect(stamp(ago(seconds, AT), "utc", AT)).toBe(expected);
+  });
+
+  it("puts the date on the local clock too", () => {
+    expect(stamp(ago(3 * 86_400, AT), "local", AT)).toBe("3 d ago · 13 Nov, 10:50");
   });
 });
 

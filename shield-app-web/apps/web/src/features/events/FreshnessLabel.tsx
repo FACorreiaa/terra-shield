@@ -2,14 +2,16 @@ import type { HazardEvent } from "@shield/api-client";
 import { CircleCheck, ClockAlert } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { relative, resolvedWords, utcClock } from "@/domain/freshness.ts";
+import { clock, relative, resolvedWords } from "@/domain/freshness.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 /** "Updated 12 min ago · 14:02 UTC" (DESIGN.md §2). */
 function FreshnessLabel({ updatedAt, now }: { updatedAt: string; now: Date }): ReactElement {
+  const zone = useClockZone();
   const date = new Date(updatedAt);
   return (
     <time dateTime={updatedAt} className="font-mono text-meta text-muted">
-      Updated {relative(date, now)} · {utcClock(date)}
+      Updated {relative(date, now)} · {clock(date, zone)}
     </time>
   );
 }

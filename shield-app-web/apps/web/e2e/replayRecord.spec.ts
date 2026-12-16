@@ -31,11 +31,11 @@ test.describe("replay before our record, desktop", () => {
 
     await bar.getByRole("slider").fill("0");
     await expect(
-      page.getByText(/^Aegis Terra has no record of .+ UTC\. It began recording on .+ UTC\.$/u),
+      page.getByText(/^Aegis Terra has no record of .+ \d\d:\d\d\. It began recording on .+ \d\d:\d\d\.$/u),
     ).toBeVisible();
     await expect(page.getByText(/No active events/u)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Zoom out", exact: true })).toHaveCount(1);
-    await expect(bar.getByText(/^No record before .+ UTC\.$/u)).toBeVisible();
+    await expect(bar.getByText(/^No record before .+ \d\d:\d\d\.$/u)).toBeVisible();
     await expect(bar.getByRole("slider")).toHaveAttribute("aria-valuetext", /no record of this time$/u);
     await expect(summary).toContainText(/–\s*Observed events/u);
     await expect(page.getByRole("region", { name: "Replay", exact: true })).toContainText(/^Replay–/u);

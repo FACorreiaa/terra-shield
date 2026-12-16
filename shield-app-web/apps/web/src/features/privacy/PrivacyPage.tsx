@@ -41,8 +41,8 @@ function PrivacyPage(): ReactElement {
         <Part title="Kept in this browser">
           <p>
             Your saved regions, their alerts and alert settings, your filters, the heat, conflict and ash layers and the
-            map projection are kept in this browser’s storage. They are never sent to us, and they don’t follow you to
-            another browser or device.
+            map projection and your choice of local time or UTC are kept in this browser’s storage. They are never sent
+            to us, and they don’t follow you to another browser or device.
           </p>
           <p>
             You can remove them in{" "}

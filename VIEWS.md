@@ -43,7 +43,7 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `SeverityBadge` | `severity, sourceSeverity?, isProvisional, size` | Shape + word + colour; "Provisional" when derived from a weak signal; source value verbatim in muted | events |
 | `KindChip` | `kind` | Fixed word + icon; dashed border for forecast | events |
 | `SourceBadge` | `source{name, attribution, license}, url?, style: compact\|full, checkedAt?` | Who said so; `full` adds attribution · licence, "Checked" (the source's last poll) and `OfficialSourceButton` (accent, ⌘L) | events.source, sources |
-| `FreshnessLabel` | `observedAt, updatedAt, fetchedAt, pollInterval` | "12 min ago · 14:02 UTC"; stale → warning + clock | events, sources |
+| `FreshnessLabel` | `observedAt, updatedAt, fetchedAt, pollInterval` | "12 min ago · 15:02" (local, the default) or "12 min ago · 14:02 UTC" (Settings); stale → warning + clock | events, sources |
 | `StatusCapsule` | `isLive, lastUpdate, isOffline` | iOS top capsule: nav mark, live dot, freshness | stream state |
 | `StatStrip` | `cells[{value?, isLowerBound, label, unit?, filter?}], style: full\|compact, query?, tap?, isSample` | Numbers-first summary; "12+" or "–" where clusters cannot say; compact is one line for the iPhone peek; in the full strip, tapping High severity or Official warnings toggles that filter | derived from current list / country summary |
 | `MapSearchField` + `MapSearchResults` | `search: MapSearch`, `model` | Search places (MapKit completer, moves the map) and events in view (title); iPhone peek and macOS sidebar (⌘F) | MapKit; events in view |
@@ -622,13 +622,20 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        a desktop it is the sidebar's section; the site header has a gear and the footer a
        "Settings" link.
      - **Map:** Projection, Globe or Flat: the layers panel's control, writing the same choice.
-     - **On this device:** "Your saved regions and their alerts, filters, the heat and conflict
-       layers and the map projection are kept in this browser only, and nowhere else." and "Clear
-       saved settings", which asks in place first ("Clear your saved regions and their alerts,
-       filters, the heat, conflict and ash layers and the map projection in this browser? This can’t be
-       undone.", Clear / Cancel, focus on Cancel) and then says "Cleared. Saved regions and alerts
-       are gone; filters, the heat, conflict and ash layers and the map projection are back to their
-       defaults." until a choice changes again (saved regions since W9 part 2, alerts since part
+     - **Time** (owner, 2026-12-16): "Show times in", Local time or UTC, local by default
+       (`shield.time` v1). Every clock time on the site follows it: freshness lines, Sources, the
+       capsule's offline line, flights, revisions, alerts and the replay bar ("Replay · 1 Dec,
+       15:00"). Local times carry no suffix; UTC keeps "UTC". Requests and the replay frame grid stay
+       in UTC, as do dates without a time and "Ask is resting until midnight UTC." The Apple app is
+       told; it has no Settings screen yet.
+     - **On this device:** "Your saved regions and their alerts, filters, the heat, conflict and ash
+       layers, the map projection and your choice of local time or UTC are kept in this browser
+       only, and nowhere else." and "Clear saved settings", which asks in place first ("Clear your
+       saved regions and their alerts, filters, the heat, conflict and ash layers, the map projection
+       and the choice of local time or UTC in this browser? This can’t be undone.", Clear / Cancel,
+       focus on Cancel) and then says "Cleared. Saved regions and alerts are gone; filters, the heat,
+       conflict and ash layers, the map projection and local time are back to their defaults." until
+       a choice changes again (saved regions since W9 part 2, alerts since part
        3). Flights are never saved (ADR 28), so Clear leaves them as they are; the live stream's
        place is the app's own and stays.
      - **Notifications** (W9 part 3): one line for this browser's permission. "Not asked yet.

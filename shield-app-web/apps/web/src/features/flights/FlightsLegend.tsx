@@ -2,6 +2,7 @@ import { Plane } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { flightsAttribution, flightsHeadline, flightsLines } from "@/domain/aircraft.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 import { useTick } from "@/lib/useTick.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -23,6 +24,7 @@ function announcement({ list, failed, needsZoom }: Parameters<typeof flightsHead
  * how many, how old, whether complete, and always the ODbL attribution (ADR 28).
  */
 function FlightsLegend(): ReactElement {
+  const zone = useClockZone();
   const { list, failed, needsZoom } = useFlightsLayer();
   const now = useTick();
   const state = { list, failed, needsZoom };
@@ -36,7 +38,7 @@ function FlightsLegend(): ReactElement {
         <Plane className="mt-0.5 size-3 shrink-0" strokeWidth={2.5} aria-hidden />
         {headline}
       </span>
-      {flightsLines(state, now).map((line) => (
+      {flightsLines(state, now, zone).map((line) => (
         <span key={line} className="text-meta text-muted">
           {line}
         </span>

@@ -55,5 +55,8 @@ export default defineConfig({
     name: "web",
     environment: "happy-dom",
     include: ["{src,hosting}/**/*.test.{ts,tsx}"],
+    // Not UTC, so a time shown on the device's clock cannot pass by matching UTC: half an hour
+    // off (no whole-hour shortcut), with summer time.
+    env: { TZ: "America/St_Johns" },
   },
 });

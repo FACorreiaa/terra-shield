@@ -47,29 +47,46 @@ function relative(date: Date, now: Date = new Date()): string {
   return delta < 0 ? `in ${span(-delta)}` : `${span(delta)} ago`;
 }
 
-/** "14:02 UTC". */
-function utcClock(date: Date): string {
-  const hh = String(date.getUTCHours()).padStart(CLOCK_DIGITS, "0");
-  const mm = String(date.getUTCMinutes()).padStart(CLOCK_DIGITS, "0");
-  return `${hh}:${mm} UTC`;
+/**
+ * Whose clock times are shown in (Settings): the device's, the default since 2026-12-16 (owner), or
+ * UTC. Only the label changes: requests, replay frames and the server's own words stay in UTC.
+ */
+type ClockZone = "local" | "utc";
+
+function twoDigits(value: number): string {
+  return String(value).padStart(CLOCK_DIGITS, "0");
 }
 
-/** "12 min ago · 14:02 UTC". */
-function label(date: Date, now: Date = new Date()): string {
-  return `${relative(date, now)} · ${utcClock(date)}`;
+/** "14:02 UTC", or "15:02" on a device an hour east of Greenwich: local times carry no suffix. */
+function clock(date: Date, zone: ClockZone): string {
+  return zone === "utc"
+    ? `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())} UTC`
+    : `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
 }
 
-/** "13 Nov", in UTC: a day without a time. */
+/** "13 Nov", on the chosen clock. */
+function day(date: Date, zone: ClockZone): string {
+  return zone === "utc"
+    ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()] ?? ""}`
+    : `${date.getDate()} ${MONTHS[date.getMonth()] ?? ""}`;
+}
+
+/** "13 Nov", in UTC whatever the setting: for a date without a time, which no zone may move a day. */
 function utcDay(date: Date): string {
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()] ?? ""}`;
+  return day(date, "utc");
+}
+
+/** "12 min ago · 14:02 UTC", or "12 min ago · 15:02" on local time. */
+function label(date: Date, zone: ClockZone, now: Date = new Date()): string {
+  return `${relative(date, now)} · ${clock(date, zone)}`;
 }
 
 /** As `label`, with the date once more than a day away: "3 d ago · 13 Nov, 14:20 UTC". */
-function stamp(date: Date, now: Date = new Date()): string {
+function stamp(date: Date, zone: ClockZone, now: Date = new Date()): string {
   if (Math.abs(now.getTime() - date.getTime()) < SECONDS_PER_DAY * MS_PER_SECOND) {
-    return label(date, now);
+    return label(date, zone, now);
   }
-  return `${relative(date, now)} · ${utcDay(date)}, ${utcClock(date)}`;
+  return `${relative(date, now)} · ${day(date, zone)}, ${clock(date, zone)}`;
 }
 
 /**
@@ -92,4 +109,5 @@ function resolvedWords(
   return `Resolved · updated ${relative(new Date(event.updatedAt), now)}`;
 }
 
-export { isStale, label, relative, resolvedWords, stamp, utcClock, utcDay };
+export type { ClockZone };
+export { clock, day, isStale, label, relative, resolvedWords, stamp, utcDay };

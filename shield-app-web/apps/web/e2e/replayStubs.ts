@@ -6,7 +6,7 @@ const QUAKE = "6f1c2a7e-0000-4000-8000-0000000000d1";
 const LATER = "6f1c2a7e-0000-4000-8000-0000000000d2";
 const QUAKE_TITLE = "M 6.1 - Replayed";
 const LIVE_TITLE = "M 4.0 - Only now";
-const STATUS = /^Replay · \d{1,2} [A-Z][a-z]{2}, \d{2}:00 UTC$/u;
+const STATUS = /^Replay · \d{1,2} [A-Z][a-z]{2}, \d{2}:30$/u;
 
 function hoursAgo(hours: number): string {
   return new Date(Date.now() - hours * HOUR_MS).toISOString();

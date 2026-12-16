@@ -13,6 +13,7 @@ import { mapPrefs, resetMapPrefsForTests, setProjection } from "@/features/map/m
 import { addRegion, regions, resetRegionsForTests } from "@/features/regions/regionStore.ts";
 
 import { clearLocalData } from "./localData.ts";
+import { resetTimePrefsForTests, setClockZone, timePrefs } from "./timePrefs.ts";
 
 /** The live stream's place: the app's own bookkeeping, never cleared with a person's choices. */
 const CURSOR_KEY = "shield.live";
@@ -24,6 +25,7 @@ describe(clearLocalData, () => {
     localStorage.clear();
     resetFilterPrefsForTests();
     resetMapPrefsForTests();
+    resetTimePrefsForTests();
     resetRegionsForTests();
   });
 
@@ -31,13 +33,15 @@ describe(clearLocalData, () => {
     localStorage.clear();
   });
 
-  it("forgets the filters, the layers and the projection, in storage and in this tab", () => {
+  it("forgets the filters, the layers, the projection and the clock, in storage and in this tab", () => {
     setQuery({ ...DEFAULT_QUERY, includeResolved: true });
     setShowsDetections(true);
     setProjection("mercator");
+    setClockZone("utc");
     clearLocalData();
-    expect(localStorage.getItem("shield.filters")).toBeNull();
-    expect(localStorage.getItem("shield.map")).toBeNull();
+    const kept = ["shield.filters", "shield.map", "shield.time"].filter((key) => localStorage.getItem(key) !== null);
+    expect(kept).toStrictEqual([]);
+    expect(timePrefs().zone).toBe("local");
     expect(savedFilters().query.includeResolved).toBe(false);
     expect(savedFilters().showsDetections).toBe(false);
     expect(mapPrefs().projection).toBe("globe");

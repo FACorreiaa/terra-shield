@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useCallback, useRef, useState } from "react";
 
 import type { SavedFilters } from "@/domain/filterStore.ts";
+import type { ClockZone } from "@/domain/freshness.ts";
 import { useAlertState } from "@/features/alerts/alertStore.ts";
 import { savedFilters, useSavedFilters } from "@/features/filters/filterPrefs.ts";
 import type { MapPrefs } from "@/features/map/mapPrefs.ts";
@@ -9,11 +10,13 @@ import { mapPrefs, useMapPrefs } from "@/features/map/mapPrefs.ts";
 import { useRegions } from "@/features/regions/regionStore.ts";
 
 import { clearLocalData } from "./localData.ts";
+import { timePrefs, useClockZone } from "./timePrefs.ts";
 
 /** What Clear left behind: while the choices are still these, "Cleared" stays true. */
 interface Cleared {
   filters: SavedFilters;
   map: MapPrefs;
+  zone: ClockZone;
 }
 
 const BUTTON =
@@ -23,12 +26,14 @@ const BUTTON =
 function useClearedLine(cleared: Cleared | undefined): string {
   const filters = useSavedFilters();
   const map = useMapPrefs();
+  const zone = useClockZone();
   const regions = useRegions();
   const { alerts } = useAlertState();
   const empty = regions.length === 0 && alerts.length === 0;
-  const still = cleared !== undefined && cleared.filters === filters && cleared.map === map && empty;
+  const still =
+    cleared !== undefined && cleared.filters === filters && cleared.map === map && cleared.zone === zone && empty;
   return still
-    ? "Cleared. Saved regions and alerts are gone; filters, the heat, conflict and ash layers and the map projection are back to their defaults."
+    ? "Cleared. Saved regions and alerts are gone; filters, the heat, conflict and ash layers, the map projection and local time are back to their defaults."
     : "";
 }
 
@@ -53,7 +58,7 @@ function ClearLocalData(): ReactElement {
   }, []);
   const clear = useCallback(() => {
     clearLocalData();
-    setCleared({ filters: savedFilters(), map: mapPrefs() });
+    setCleared({ filters: savedFilters(), map: mapPrefs(), zone: timePrefs().zone });
     close();
   }, [close]);
   return (
@@ -61,8 +66,8 @@ function ClearLocalData(): ReactElement {
       {asking ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 text-body text-ink">
-            Clear your saved regions and their alerts, filters, the heat, conflict and ash layers and the map projection
-            in this browser? This can’t be undone.
+            Clear your saved regions and their alerts, filters, the heat, conflict and ash layers, the map projection
+            and the choice of local time or UTC in this browser? This can’t be undone.
           </legend>
           <div className="flex gap-2">
             <button type="button" onClick={clear} className={`${BUTTON} bg-danger text-on-accent`}>

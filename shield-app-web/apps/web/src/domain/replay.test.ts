@@ -126,7 +126,7 @@ describe(recordBegins, () => {
 
 describe(replayStatus, () => {
   it("is dated by what the map shows, in warning and never live", () => {
-    expect(replayStatus({ asOf: "2026-12-01T14:00:00Z", loading: true, offline: false })).toStrictEqual({
+    expect(replayStatus({ asOf: "2026-12-01T14:00:00Z", loading: true, offline: false, zone: "utc" })).toStrictEqual({
       text: "Replay · 1 Dec, 14:00 UTC",
       dot: "warning",
       warns: true,
@@ -137,10 +137,10 @@ describe(replayStatus, () => {
 
   it("says when nothing has loaded, and when offline", () => {
     const words = [
-      replayStatus({ asOf: undefined, loading: true, offline: false }),
-      replayStatus({ asOf: undefined, loading: false, offline: false }),
-      replayStatus({ asOf: undefined, loading: false, offline: true }),
-      replayStatus({ asOf: "2026-12-01T14:00:00Z", loading: false, offline: true }),
+      replayStatus({ asOf: undefined, loading: true, offline: false, zone: "utc" }),
+      replayStatus({ asOf: undefined, loading: false, offline: false, zone: "utc" }),
+      replayStatus({ asOf: undefined, loading: false, offline: true, zone: "utc" }),
+      replayStatus({ asOf: "2026-12-01T14:00:00Z", loading: false, offline: true, zone: "utc" }),
     ].map(({ text }) => text);
     expect(words).toStrictEqual(["Loading replay…", "Replay · no data yet", "Offline", "Offline · 1 Dec, 14:00 UTC"]);
   });
@@ -149,6 +149,6 @@ describe(replayStatus, () => {
     expect(serverMinute("Thu, 03 Dec 2026 14:37:20 GMT")?.toISOString()).toBe("2026-12-03T14:37:00.000Z");
     // oxlint-disable-next-line unicorn/no-null -- what `Headers.get` answers for a missing header
     expect([serverMinute(null), serverMinute("soon")]).toStrictEqual([undefined, undefined]);
-    expect(replayTime(new Date("2026-12-03T14:37:00Z"))).toBe("3 Dec, 14:37 UTC");
+    expect(replayTime(new Date("2026-12-03T14:37:00Z"), "utc")).toBe("3 Dec, 14:37 UTC");
   });
 });

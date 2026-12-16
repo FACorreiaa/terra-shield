@@ -109,7 +109,7 @@ test.describe("live flights", () => {
     await zoomUntilAsked(page, served);
     expect([...(served.aircraft[0]?.keys() ?? [])]).toStrictEqual(["bbox"]);
     await expect(legend(page)).toContainText("Flights · 2 in this view");
-    await expect(legend(page)).toContainText(/Positions from just now · \d\d:\d\d UTC/u);
+    await expect(legend(page)).toContainText(/Positions from just now · \d\d:\d\d(?! UTC)/u);
     await expect(legend(page)).toContainText("© adsb.lol contributors · ODbL 1.0");
   });
 

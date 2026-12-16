@@ -39,6 +39,10 @@ gradients and glass.
   `AEGIS TERRA`, with the tagline `GLOBAL HAZARD INTELLIGENCE` on onboarding and About only.
 - **Voice:** a calm duty officer. It is factual, short and specific, and it gives times in relative + absolute
   form ("12 min ago · 14:02 UTC").
+  - **Amended 2026-12-16 (owner, after a visitor's comment; web first):** the absolute time is on the
+    device's own clock by default, with no suffix ("12 min ago · 15:02"). Settings offers UTC, which
+    keeps the suffix ("12 min ago · 14:02 UTC"). Dates without a time (a conflict's days, a date-only
+    field) stay as the source gives them, and the server's own words ("midnight UTC") are unchanged.
 - **Kind words are fixed** and are used exactly like this everywhere: **Observed**,
   **Official warning**, **Forecast**, **Satellite heat detection**. A FIRMS hotspot is never
   called a "fire" or "wildfire" (DECISIONS #3).
@@ -322,7 +326,7 @@ components, names and copy.
   2. **Severity row:** `SeverityBadge` (app) **and** the verbatim source value side by side,
      under the micro-label `SEVERITY · AEGIS / SOURCE`.
   3. **Kind + status:** `KindChip` · status (Active / Resolved) · started, observed and
-     updated times (`meta` mono, relative + UTC).
+     updated times (`meta` mono, relative + clock time, local by default; §2).
   4. **Key figures** (type-specific, from `attrs`): earthquake → magnitude (statHero),
      depth, PAGER. Cyclone → category, max wind, pressure. Wildfire → area, FRP. Flood →
      affected area. Show only what exists, and never invent a figure.
