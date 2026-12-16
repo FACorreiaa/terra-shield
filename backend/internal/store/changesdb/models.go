@@ -201,3 +201,18 @@ type SourceCoverage struct {
 	SourceID string
 	Iso2     string
 }
+
+type VisitorDay struct {
+	Day      pgtype.Date
+	Visitors int32
+}
+
+type VisitorMark struct {
+	Day  pgtype.Date
+	Mark []byte
+}
+
+type VisitorSalt struct {
+	Day  pgtype.Date
+	Salt []byte
+}

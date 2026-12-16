@@ -11,6 +11,7 @@ import (
 	"shield/internal/aircraft"
 	"shield/internal/config"
 	"shield/internal/features"
+	"shield/internal/features/visitors"
 	"shield/internal/fetch"
 	"shield/internal/realtime"
 	"shield/internal/server"
@@ -60,12 +61,18 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 
 	health := server.NewHealth()
 	server.AddDatabaseCheck(health, c.pool, logger)
+	origins, err := cfg.Origins()
+	if err != nil {
+		return err
+	}
+	counter := visitors.NewCounter(c.repos.Visitors, origins, logger)
 	srv, err := server.New(
-		&server.Deps{Config: cfg, Logger: logger, Health: health},
+		&server.Deps{Config: cfg, Logger: logger, Health: health, Visits: counter.Middleware()},
 		features.All(features.Deps{
 			Countries: c.repos.Countries, Changes: c.repos.Changes, Events: c.repos.Events, Fires: c.repos.Fires, Sources: c.repos.Sources,
 			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
 			Agent: ask, AgentLimits: askLimits, Tools: reg, Version: cfg.Version(), RequestTimeout: cfg.RequestTimeout, Logger: logger,
+			Visitors: counter, MetricsSecret: cfg.MetricsSecret,
 		}),
 	)
 	if err != nil {

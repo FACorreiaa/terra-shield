@@ -42,6 +42,10 @@ type Base struct {
 	// RequestTimeout bounds every /v1 request except the live stream, so a
 	// slow query cannot hold a connection (and a database slot) forever.
 	RequestTimeout time.Duration `env:"REQUEST_TIMEOUT" envDefault:"10s"`
+	// MetricsSecret is the bearer facorreia.com/apps sends to GET
+	// /internal/metrics for the visitor count (ADR 42). Empty turns the
+	// route off; the count is kept either way.
+	MetricsSecret string `env:"METRICS_SECRET"`
 	// AircraftFeedURL overrides the live flights feed (adsb.lol), so local
 	// client work can run against a replay instead of the daily quota.
 	AircraftFeedURL string `env:"AIRCRAFT_FEED_URL"`
