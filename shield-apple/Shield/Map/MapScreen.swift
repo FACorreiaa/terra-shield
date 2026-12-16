@@ -216,6 +216,7 @@ struct MapScreen: View {
                 }
                 // Hidden by ⌥⌘I: Esc puts away all of it at once, so nothing hidden surfaces.
                 if inspectorHidden, inspectorSubject != nil {
+                    inspectorHidden = false
                     ask?.close()
                     model.selectedEventID = nil
                     model.selectedAircraftHex = nil
@@ -1063,8 +1064,9 @@ struct MapScreen: View {
     }
     // Once put away, what Ask covered is gone: opened again, it stacks like anything new.
     .onChange(of: fronts) { _, now in coveredByAsk.formIntersection(now) }
-    // A new selection or Ask opening shows a hidden inspector: a click never seems to do nothing.
-    .onChange(of: selectionKey) { if inspectorSubject != nil { inspectorHidden = false } }
+    // Any new choice or Ask opening shows a hidden inspector: a click never seems to do nothing.
+    // By id alone, so the flag can't outlive a choice whose copy hasn't arrived yet.
+    .onChange(of: selectionKey) { inspectorHidden = false }
     // Read out from here, so an answer ending while something is stacked is still heard.
     .onChange(of: ask?.model.turns.last?.outcome) { _, outcome in
         guard let ask, ask.isOpen, outcome != nil, let turn = ask.model.turns.last,
