@@ -38,6 +38,12 @@ const SOURCES = [
   source("old", "Retired feed", { enabled: false }),
 ];
 
+/** The minute of the day a "… · 14:02" line names. */
+function minuteOfDay(words: string): number {
+  const clock = /(?<hours>\d\d):(?<minutes>\d\d)/u.exec(words)?.groups;
+  return Number(clock?.["hours"] ?? 0) * 60 + Number(clock?.["minutes"] ?? 0);
+}
+
 async function serveSources(page: Page, answers: (number | readonly Record<string, unknown>[])[]): Promise<void> {
   let call = 0;
   await page.route("**/v1/sources", (route) => {
@@ -92,6 +98,24 @@ test.describe("sources, desktop", () => {
     // The map's search steps aside here.
     await expect(page.getByRole("searchbox", { name: "Search countries or events" })).toHaveCount(0);
     expect(await violations(page)).toStrictEqual([]);
+  });
+
+  test("names times on this device's clock, and in UTC once Settings says so", async ({ page }) => {
+    await serveSources(page, [SOURCES]);
+    await page.goto("/sources");
+    const usgs = page.getByRole("region", { name: "4 sources" }).getByRole("listitem").filter({ hasText: "USGS" });
+    const local = usgs.getByText(/^Checked 2 min ago · \d\d:\d\d$/u);
+    await expect(local).toBeVisible();
+    const localWords = (await local.textContent()) ?? "";
+
+    await page.keyboard.press(",");
+    await page.getByRole("group", { name: "Show times in" }).getByText("UTC").click();
+    await page.goto("/sources");
+    const utc = usgs.getByText(/^Checked 2 min ago · \d\d:\d\d UTC$/u);
+    await expect(utc).toBeVisible();
+    const utcWords = (await utc.textContent()) ?? "";
+    // The same minute, 5 h 30 min apart: this browser is on Asia/Kolkata (playwright.config.ts).
+    expect((minuteOfDay(localWords) - minuteOfDay(utcWords) + 1440) % 1440).toBe(330);
   });
 
   test("fades a stale source's events in the list and says so, and names each source", async ({ page }) => {

@@ -39,28 +39,28 @@ describe(health, () => {
     // Live on 2026-11-19: EONET failed at 17:03 and succeeded since at 17:41.
     const eonet = source({ success: -120, error: -2400, stale: false });
     expect(health(eonet, now)).toBe("ok");
-    expect(statusLine(eonet, now)).toBe("Checked 2 min ago · 17:38 UTC");
+    expect(statusLine(eonet, "utc", now)).toBe("Checked 2 min ago · 17:38 UTC");
   });
 
   it("warns when the last check failed", () => {
     const eonet = source({ success: -3600, error: -180, stale: false });
     expect(health(eonet, now)).toBe("warning");
-    expect(statusLine(eonet, now)).toBe("Last check failed 3 min ago · last good check 1 h ago");
+    expect(statusLine(eonet, "utc", now)).toBe("Last check failed 3 min ago · last good check 1 h ago");
   });
 
   it("says so when it never succeeded", () => {
     const eonet = source({ error: -180 });
     expect(health(eonet, now)).toBe("danger");
-    expect(statusLine(eonet, now)).toBe("Last check failed 3 min ago · no good check yet");
-    expect(statusLine(source({}), now)).toBe("No good check yet");
+    expect(statusLine(eonet, "utc", now)).toBe("Last check failed 3 min ago · no good check yet");
+    expect(statusLine(source({}), "utc", now)).toBe("No good check yet");
   });
 
   it("lets the server's stale verdict win", () => {
     const eonet = source({ success: -19 * 3600, stale: true });
     expect(health(eonet, now)).toBe("danger");
-    expect(statusLine(eonet, now)).toBe("Stale · last good check 19 h ago · 22:40 UTC");
+    expect(statusLine(eonet, "utc", now)).toBe("Stale · last good check 19 h ago · 22:40 UTC");
     const days = source({ success: -3 * 86_400, stale: true });
-    expect(statusLine(days, now)).toBe("Stale · last good check 3 d ago · 16 Nov, 17:40 UTC");
+    expect(statusLine(days, "utc", now)).toBe("Stale · last good check 3 d ago · 16 Nov, 17:40 UTC");
   });
 
   it("applies the stale rule locally without the server's verdict", () => {
@@ -134,14 +134,14 @@ describe("an on-demand source (live flights)", () => {
   it("says when it was fetched, never stale, and why it isn't polled", () => {
     const flights = source({ poll: 60, success: -10_800, onDemand: true });
     expect(health(flights, now)).toBe("ok");
-    expect(statusLine(flights, now)).toBe("Fetched 3 h ago · 14:40 UTC");
-    expect(statusLine(source({ poll: 60, onDemand: true }), now)).toBe("Not fetched yet");
+    expect(statusLine(flights, "utc", now)).toBe("Fetched 3 h ago · 14:40 UTC");
+    expect(statusLine(source({ poll: 60, onDemand: true }), "utc", now)).toBe("Not fetched yet");
     expect(interval(flights)).toBe("Fetched only while the flights layer is shown, at most once a minute");
   });
 
   it("still says when its last fetch failed", () => {
     const flights = source({ poll: 60, success: -600, error: -60, onDemand: true });
-    expect(statusLine(flights, now)).toBe("Last check failed 1 min ago · last good check 10 min ago");
+    expect(statusLine(flights, "utc", now)).toBe("Last check failed 1 min ago · last good check 10 min ago");
   });
 });
 

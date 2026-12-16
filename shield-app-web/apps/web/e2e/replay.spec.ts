@@ -69,7 +69,9 @@ test.describe("replay, desktop", () => {
     await page.getByRole("button", { name: "1 hour earlier" }).click();
     const fourBack = new Date(newest - 4 * HOUR_MS).toISOString();
     await expect.poll(() => served.asked.at(-1)?.get("at")).toBe(fourBack);
-    const time = page.getByRole("region", { name: "Replay controls" }).getByText(/ UTC · /u);
+    const time = page
+      .getByRole("region", { name: "Replay controls" })
+      .getByText(/^\d{1,2} [A-Z][a-z]{2}, \d\d:\d\d · /u);
     const words = await time.textContent();
     const shown = words?.split(" · ")[0];
 
@@ -241,7 +243,7 @@ test.describe("replay, phone", () => {
     await expect(handle).toHaveAccessibleName(/half/u);
     await expect.poll(() => heightOf(bar)).toBe(52);
     await expect(bar.getByRole("radiogroup")).toHaveCount(0);
-    await expect(bar.getByText(/ UTC$/u)).toBeVisible();
+    await expect(bar.getByText(/^\d{1,2} [A-Z][a-z]{2}, \d\d:30$/u)).toBeVisible();
     const parts = await bar.getByRole("button").all();
     const sizes = await Promise.all(parts.map((part) => part.boundingBox()));
     expect(Math.min(...sizes.flatMap((size) => [size?.width ?? 0, size?.height ?? 0]))).toBeGreaterThanOrEqual(44);
@@ -288,9 +290,11 @@ test.describe("replay, a browser clock 2 h ahead", () => {
     const bar = page.getByRole("region", { name: "Replay controls" });
     // The newest frame is the last whole hour by the server's clock, not by this browser's.
     const newest = new Date(Math.floor(server / HOUR_MS) * HOUR_MS);
-    const month = newest.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-    const hour = String(newest.getUTCHours()).padStart(2, "0");
-    await expect(bar.getByText(`${newest.getUTCDate()} ${month}, ${hour}:00 UTC · `)).toBeVisible();
+    // Named on this browser's clock, Asia/Kolkata (playwright.config.ts): 5 h 30 min east of UTC.
+    const shown = new Date(newest.getTime() + 330 * 60_000);
+    const month = shown.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+    const hour = String(shown.getUTCHours()).padStart(2, "0");
+    await expect(bar.getByText(`${shown.getUTCDate()} ${month}, ${hour}:30 · `)).toBeVisible();
     await expect.poll(() => served.asked.at(-1)?.get("at")).toBe(newest.toISOString());
   });
 });

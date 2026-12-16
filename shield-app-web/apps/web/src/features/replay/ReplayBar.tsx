@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 
 import type { ReplayPosition, ReplayRange } from "@/domain/replay.ts";
 import { clamped, REPLAY_RANGES } from "@/domain/replay.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { useReplay } from "./replayContext.ts";
@@ -153,10 +154,11 @@ function Scrubber({
 
 /** The slider and the time it stands at. */
 function Timeline(props: TimelineProps): ReactElement {
+  const zone = useClockZone();
   const { bar } = props;
   const { show } = useReplay();
   const [position, move] = useScrub(bar, show);
-  const { time, ago, begins } = wordsAt(props, position);
+  const { time, ago, begins } = wordsAt(props, position, zone);
   return (
     <>
       <Scrubber
@@ -179,10 +181,11 @@ function Timeline(props: TimelineProps): ReactElement {
 
 /** One row, for a phone whose sheet is up: a step either way, the time, and the way back to live. */
 function CompactTimeline(props: TimelineProps): ReactElement {
+  const zone = useClockZone();
   const { bar } = props;
   const { show, close } = useReplay();
   const [position, move] = useScrub(bar, show);
-  const { time, ago, begins } = wordsAt(props, position);
+  const { time, ago, begins } = wordsAt(props, position, zone);
   const { range } = bar;
   const earlier = useCallback(() => {
     move(clamped(range, position - 1));

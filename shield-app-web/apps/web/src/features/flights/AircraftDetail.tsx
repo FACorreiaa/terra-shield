@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { aircraftFigures, aircraftNotes, aircraftTitle, flightsAttribution } from "@/domain/aircraft.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 import { useTick } from "@/lib/useTick.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -14,9 +15,10 @@ interface AircraftDetailProps {
 }
 
 function Notes({ aircraft, now }: { aircraft: Aircraft; now: Date }): ReactElement {
+  const zone = useClockZone();
   return (
     <div className="flex flex-col gap-1">
-      {aircraftNotes(aircraft, now).map((note) => {
+      {aircraftNotes(aircraft, now, zone).map((note) => {
         const emergency = note.startsWith("Emergency");
         return (
           <p key={note} className={cn("text-meta", emergency ? "font-semibold text-warning" : "text-muted")}>

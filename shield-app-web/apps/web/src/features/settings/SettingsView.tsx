@@ -6,6 +6,8 @@ import { ProjectionChoice } from "@/features/map/LayersMenu.tsx";
 import { setProjection, useMapPrefs } from "@/features/map/mapPrefs.ts";
 
 import { ClearLocalData } from "./ClearLocalData.tsx";
+import { ClockChoice } from "./ClockChoice.tsx";
+import { setClockZone, useClockZone } from "./timePrefs.ts";
 
 /** The build this page came from: the commit, or "dev" where none was known (vite.config.ts). */
 const BUILT_FROM: unknown = import.meta.env["VITE_BUILD"];
@@ -54,25 +56,29 @@ function MapCredits(): ReactElement {
 }
 
 /**
- * Settings (`/settings`, `,`; plan W9): the map's projection, what this browser keeps and how to
+ * Settings (`/settings`, `,`; plan W9): the map's projection, local time or UTC, what this browser keeps and how to
  * clear it, and the about block with the build and the credits. The disclaimer is the shell's: the
  * phone sheet's footer, the desktop strip under the map. The layer switches stay on the
  * map's controls. Notifications say where the browser stands; each region switches its own.
  */
 function SettingsView(): ReactElement {
   const { projection } = useMapPrefs();
+  const zone = useClockZone();
   return (
     <div className="flex flex-col">
       <Group title="Map">
         <ProjectionChoice projection={projection} onProjectionChange={setProjection} legend="Projection" />
+      </Group>
+      <Group title="Time">
+        <ClockChoice zone={zone} onZoneChange={setClockZone} />
       </Group>
       <Group title="Notifications">
         <NotificationStatus />
       </Group>
       <Group title="On this device">
         <p className="text-meta text-muted">
-          Your saved regions and their alerts, filters, the heat, conflict and ash layers and the map projection are
-          kept in this browser only, and nowhere else.{" "}
+          Your saved regions and their alerts, filters, the heat, conflict and ash layers, the map projection and your
+          choice of local time or UTC are kept in this browser only, and nowhere else.{" "}
           <Link to="/privacy" className={LINK}>
             Privacy
           </Link>

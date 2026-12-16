@@ -19,6 +19,7 @@ function state(extra: Partial<LoadState>): LoadState {
     failed: false,
     liveAt: undefined,
     now: NOW,
+    zone: "utc",
     ...extra,
   };
 }

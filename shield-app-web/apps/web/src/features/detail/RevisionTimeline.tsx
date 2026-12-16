@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import type { EventRevision } from "@/domain/changes.ts";
 import { changeSentence, timeline } from "@/domain/changes.ts";
 import { stamp } from "@/domain/freshness.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 import type { DetailState } from "./detailState.ts";
 import { Eyebrow } from "./Eyebrow.tsx";
@@ -18,6 +19,7 @@ const MESSAGES: Readonly<Record<Exclude<DetailState["kind"], "loaded">, string>>
 };
 
 function Revisions({ revisions, now }: { revisions: readonly EventRevision[]; now: Date }): ReactElement {
+  const zone = useClockZone();
   if (revisions.length === 0) {
     return <Message>No changes recorded yet.</Message>;
   }
@@ -33,7 +35,7 @@ function Revisions({ revisions, now }: { revisions: readonly EventRevision[]; no
           </span>
           <span className={`flex flex-col gap-0.5 ${index === last ? "" : "pb-3"}`}>
             <span className="text-body text-ink">{changeSentence(revision.changes, "timeline")}</span>
-            <span className="font-mono text-meta text-muted">{stamp(revision.at, now)}</span>
+            <span className="font-mono text-meta text-muted">{stamp(revision.at, zone, now)}</span>
           </span>
         </li>
       ))}

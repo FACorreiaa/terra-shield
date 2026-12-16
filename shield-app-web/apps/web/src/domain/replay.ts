@@ -6,7 +6,8 @@ import type { EventList, paths } from "@shield/api-client";
 
 import type { EventQuery } from "./filters.ts";
 import { DEFAULT_QUERY, toApiQuery } from "./filters.ts";
-import { utcClock, utcDay } from "./freshness.ts";
+import type { ClockZone } from "./freshness.ts";
+import { clock, day } from "./freshness.ts";
 import type { LiveStatus } from "./liveStatus.ts";
 
 type ReplayQuery = Omit<NonNullable<paths["/v1/replay"]["get"]["parameters"]["query"]>, "at">;
@@ -89,9 +90,9 @@ function resetQuery(query: EventQuery, replaying: boolean): EventQuery {
   return replaying ? resetInReplay(query) : { ...DEFAULT_QUERY, country: query.country };
 }
 
-/** "1 Dec, 14:00 UTC". */
-function replayTime(at: Date): string {
-  return `${utcDay(at)}, ${utcClock(at)}`;
+/** "1 Dec, 14:00 UTC", or "1 Dec, 15:00" on local time. */
+function replayTime(at: Date, zone: ClockZone): string {
+  return `${day(at, zone)}, ${clock(at, zone)}`;
 }
 
 /**
@@ -137,10 +138,11 @@ interface ReplayLoad {
   asOf: string | undefined;
   loading: boolean;
   offline: boolean;
+  zone: ClockZone;
 }
 
-function replayWords({ asOf, loading, offline }: ReplayLoad): string {
-  const time = asOf === undefined ? undefined : replayTime(new Date(asOf));
+function replayWords({ asOf, loading, offline, zone }: ReplayLoad): string {
+  const time = asOf === undefined ? undefined : replayTime(new Date(asOf), zone);
   if (offline) {
     return time === undefined ? "Offline" : `Offline · ${time}`;
   }

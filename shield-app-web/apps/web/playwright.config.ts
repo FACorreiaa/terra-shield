@@ -10,7 +10,8 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `http://localhost:${port}`, trace: "on-first-retry" },
+  // Half an hour off UTC, so a time on the device's clock (the default) never passes by matching UTC.
+  use: { baseURL: `http://localhost:${port}`, trace: "on-first-retry", timezoneId: "Asia/Kolkata" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `vp preview --port ${port} --strictPort`,

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { detailTimes } from "@/domain/eventFacts.ts";
 import { resolvedWords, stamp, utcDay } from "@/domain/freshness.ts";
 import { KindChip } from "@/features/events/KindChip.tsx";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 interface KindAndTimesProps {
   event: HazardEvent;
@@ -34,6 +35,7 @@ function Status({ event, gone, now }: KindAndTimesProps): ReactElement | undefin
 
 /** Kind, status and the event's times (DESIGN.md §10.3 item 3): "Started 3 h ago · 11:02 UTC". */
 function KindAndTimes({ event, gone, now }: KindAndTimesProps): ReactElement {
+  const zone = useClockZone();
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +51,7 @@ function KindAndTimes({ event, gone, now }: KindAndTimesProps): ReactElement {
           <div key={time.label} className="contents">
             <dt className="text-muted">{time.label}</dt>
             <dd className="font-mono text-ink tabular-nums">
-              {time.dateOnly ? utcDay(time.date) : stamp(time.date, now)}
+              {time.dateOnly ? utcDay(time.date) : stamp(time.date, zone, now)}
             </dd>
           </div>
         ))}

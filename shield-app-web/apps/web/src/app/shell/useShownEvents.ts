@@ -7,6 +7,7 @@ import type { LiveStatus } from "@/domain/liveStatus.ts";
 import { liveStatus } from "@/domain/liveStatus.ts";
 import { sortedForDisplay } from "@/domain/sort.ts";
 import { failureWords } from "@/features/events/useEvents.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 interface Shown {
   /** The current response, else the last one that arrived. */
@@ -47,6 +48,7 @@ function useShownEvents(events: UseQueryResult<EventList>, now: Date, liveAt: Da
   const { list, at } = useLastGood(events);
   const failed = online && events.isError;
   const loading = events.isFetching;
+  const zone = useClockZone();
   const status = useMemo(
     () =>
       liveStatus({
@@ -56,8 +58,9 @@ function useShownEvents(events: UseQueryResult<EventList>, now: Date, liveAt: Da
         failed,
         liveAt,
         now,
+        zone,
       }),
-    [at, loading, online, failed, liveAt, now],
+    [at, loading, online, failed, liveAt, now, zone],
   );
   return { shown: list, status, failure: failed ? failureWords(events.error) : undefined };
 }

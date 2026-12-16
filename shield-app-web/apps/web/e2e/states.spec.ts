@@ -145,7 +145,7 @@ test.describe("monitor states", () => {
     await page.goto("/map");
     await expect(page.getByText("Updated now")).toBeVisible();
     await context.setOffline(true);
-    await expect(page.getByText(/^Offline · showing data from \d\d:\d\d UTC$/u)).toBeVisible();
+    await expect(page.getByText(/^Offline · showing data from \d\d:\d\d$/u)).toBeVisible();
     await expect(page.getByRole("button", { name: new RegExp(TITLE, "u") })).toBeVisible();
     await context.setOffline(false);
     await expect(page.getByText("Updated now")).toBeVisible();

@@ -7,6 +7,7 @@ import { isDefault } from "@/domain/filters.ts";
 import { emptyWords, noRecordWords } from "@/domain/listNotes.ts";
 import { inReplay, recordBegins, replayTime } from "@/domain/replay.ts";
 import { useReplay } from "@/features/replay/replayContext.ts";
+import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 const LINK_BUTTON =
   "min-h-11 rounded-sm text-body font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent";
@@ -52,8 +53,9 @@ interface NoRecordProps {
 
 /** Replay before Shield's record: no filter or zoom would find events, so the way out is back to live. */
 function NoRecord({ asOf, begins }: NoRecordProps): ReactElement {
+  const zone = useClockZone();
   const { close } = useReplay();
-  const words = noRecordWords(replayTime(new Date(asOf)), replayTime(begins));
+  const words = noRecordWords(replayTime(new Date(asOf), zone), replayTime(begins, zone));
   return (
     <EmptyState>
       <p className="text-body text-ink">{words.title}</p>
@@ -77,12 +79,13 @@ interface EmptyViewProps {
 
 /** *Empty view:* says what isn't covered instead of implying safety (DECISIONS #7). */
 function EmptyView({ query, frame: { asOf, recordedSince }, onReset, onZoomOut }: EmptyViewProps): ReactElement {
+  const zone = useClockZone();
   const begins = recordBegins(asOf, recordedSince);
   if (asOf !== undefined && begins !== undefined) {
     return <NoRecord asOf={asOf} begins={begins} />;
   }
   const filtered = !isDefault(asOf === undefined ? query : inReplay(query));
-  const words = emptyWords(filtered, asOf === undefined ? undefined : replayTime(new Date(asOf)));
+  const words = emptyWords(filtered, asOf === undefined ? undefined : replayTime(new Date(asOf), zone));
   return (
     <EmptyState>
       <p className="text-body text-ink">{words.title}</p>

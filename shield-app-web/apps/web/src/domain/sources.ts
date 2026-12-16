@@ -1,6 +1,7 @@
 /** Each source's health dot and lines on the Sources screen (DESIGN.md §10.7). Mirrors shield-core `Source`. */
 import type { Source } from "@shield/api-client";
 
+import type { ClockZone } from "./freshness.ts";
 import { isStale as isOld, relative, stamp } from "./freshness.ts";
 
 /** The dot on a source's row: `ok`, `warning` (the last check failed) or `danger` (stale). */
@@ -71,12 +72,12 @@ function health(source: Source, now: Date = new Date()): SourceHealth {
  * "Checked 2 min ago · 17:38 UTC", "Last check failed 3 min ago · last good check 1 h ago",
  * "Stale · last good check 19 h ago · 22:40 UTC".
  */
-function statusLine(source: Source, now: Date = new Date()): string {
+function statusLine(source: Source, zone: ClockZone, now: Date = new Date()): string {
   const lastError = date(source.lastErrorAt);
   const lastSuccess = date(source.lastSuccessAt);
   // Fetched only while its layer is shown (live flights): when, not how often.
   if (source.onDemand === true && !lastCheckFailed(source)) {
-    return lastSuccess === undefined ? "Not fetched yet" : `Fetched ${stamp(lastSuccess, now)}`;
+    return lastSuccess === undefined ? "Not fetched yet" : `Fetched ${stamp(lastSuccess, zone, now)}`;
   }
   if (lastCheckFailed(source) && lastError !== undefined) {
     const good = lastSuccess === undefined ? "no good check yet" : `last good check ${relative(lastSuccess, now)}`;
@@ -86,9 +87,9 @@ function statusLine(source: Source, now: Date = new Date()): string {
     return "No good check yet";
   }
   if (isStale(source, now)) {
-    return `Stale · last good check ${stamp(lastSuccess, now)}`;
+    return `Stale · last good check ${stamp(lastSuccess, zone, now)}`;
   }
-  return `Checked ${stamp(lastSuccess, now)}`;
+  return `Checked ${stamp(lastSuccess, zone, now)}`;
 }
 
 /** "30 s", "5 min", "6 h". */
