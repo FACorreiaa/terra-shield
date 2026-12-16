@@ -26,8 +26,8 @@ work, and the policy blocks nothing.
 
 ## 2. Owner decisions and accounts
 
-- [ ] **The privacy page says the network address isn't stored. On the cluster it is,** until
-      LuminaVaultInfra #781 merges: it turns off Traefik's access log, which kept every request's
+- [x] **The privacy page says the network address isn't stored. On the cluster it was,** until
+      LuminaVaultInfra #781 merged (2026-12-14): it turns off Traefik's access log, which kept every request's
       client address and full path (for Shield, the map area and filters) and went to Grafana Cloud
       through Alloy. The API's own log keeps neither.
 - [x] **"The site and our server are delivered through Cloudflare"** (`/privacy`) was half true: the
@@ -77,11 +77,24 @@ work, and the policy blocks nothing.
 - [x] **An error page** in place of the router's default, which shows the raw error and an
       exclamation mark (`src/components/RouteError.tsx`, this change).
 - [x] **Re-measure the landing page's weight** against its budget (initial JS ≤ 200 KB gzipped, PLAN
-      W8): 156.9 KB gzipped across 21 files on 2026-12-13 (main at 9bf93be), up from 153 KB at W8;
-      no MapLibre on `/`. Re-measure before launch.
-- [ ] **A last accessibility pass** at 390 px and 1280 px across every section (axe runs in the e2e
-      suite; this is the by-eye pass).
+      W8): 157.3 KB gzipped across 21 files on 2026-12-16 (main at 11f3383, the JS a browser loads
+      for `/`), after 156.9 KB on 2026-12-13 and 153 KB at W8; still no MapLibre on `/`.
+- [x] **A last accessibility pass** at 390 px and 1280 px across every section (axe runs in the e2e
+      suite; this is the by-eye pass). Done 2026-12-16 on the live site at phone and desktop size:
+      landing, map, countries, sources, saved regions, settings, Ask and privacy. Found and fixed: on a short phone (iPhone SE, 375 × 568 with Safari's bars) the
+      map's zoom out sat under the sheet and could not be pressed, and on an iPhone 15 the map's
+      credit covered the bottom of the control column. The column now ends above the sheet and the
+      credit, and scrolls inside itself when short (`map.spec.ts` checks it at iPhone SE size).
+      Noted, not changed: at world view on a phone the globe's clusters overlap each other, and a
+      link straight to `/countries` opens with the sheet collapsed, so the list is one drag away.
 - [ ] **Browser check** on iOS Safari and Android Chrome at least, since most use is on phones.
+      Engines checked 2026-12-16 against the live site: WebKit as iPhone SE and iPhone 15, Chromium
+      as a Pixel 7, desktop WebKit and Chromium at 1280 px. Every section loads, every API call
+      answers, and no page logs an error (Safari's CSP warning seen there comes from the test
+      tool's screenshots, not the site). Still to do on a real iPhone: the full-height sheets
+      (Settings, Sources) are translucent, and test WebKit drew them without their blur, so the map
+      and its credit showed through the text. If a real iPhone does the same, the large detent
+      becomes opaque.
 
 ## 5. Backend and infra (backend session; BACKLOG S3.9a)
 

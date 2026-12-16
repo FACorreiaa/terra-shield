@@ -29,7 +29,10 @@ function Divider(): ReactElement {
 /**
  * Floating map controls, top-right of the canvas (DESIGN.md §9): the projection, a switch per
  * layer, the whole world and zoom ±, one 44 px column on `floating` material, like the apps'
- * control stack (layers are one-press toggles there too).
+ * control stack (layers are one-press toggles there too). On a short screen (an iPhone SE, Safari's
+ * bars showing) the column is taller than the room above the sheet: everything below the layers
+ * menu then scrolls inside it, so no button ends up under the sheet or the map's credit. The menu
+ * stays outside the scroller, which would clip its panel.
  */
 function MapControls(props: MapControlsProps): ReactElement {
   const { map, projection, onProjectionChange, layers } = props;
@@ -47,46 +50,51 @@ function MapControls(props: MapControlsProps): ReactElement {
   const ready = map !== undefined;
 
   return (
-    <div className="flex w-11 flex-col rounded-md border border-hairline-strong shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none">
+    <div className="flex max-h-full w-11 flex-col rounded-md border border-hairline-strong shadow-floating material-floating contrast-more:bg-panel contrast-more:backdrop-filter-none">
       <LayersMenu projection={projection} onProjectionChange={onProjectionChange} />
       <Divider />
-      {layers.map(({ id, label, icon, pressed, pressedClass, onToggle }) => (
-        <Fragment key={id}>
-          <LayerToggle label={label} icon={icon} pressed={pressed} pressedClass={pressedClass} onToggle={onToggle} />
-          <Divider />
-        </Fragment>
-      ))}
-      <button
-        type="button"
-        className={controlButton}
-        aria-label="Show the whole world"
-        title="Show the whole world"
-        disabled={!ready}
-        onClick={world}
+      <div
+        data-testid="map-controls-scroller"
+        className="flex min-h-0 [scrollbar-width:none] flex-col overflow-y-auto overscroll-contain rounded-b-md"
       >
-        <Earth className={ICON} strokeWidth={STROKE} aria-hidden />
-      </button>
-      <Divider />
-      <button
-        type="button"
-        className={controlButton}
-        aria-label="Zoom in"
-        title="Zoom in"
-        disabled={!ready}
-        onClick={zoomIn}
-      >
-        <Plus className={ICON} strokeWidth={STROKE} aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={controlButton}
-        aria-label="Zoom out"
-        title="Zoom out"
-        disabled={!ready}
-        onClick={zoomOut}
-      >
-        <Minus className={ICON} strokeWidth={STROKE} aria-hidden />
-      </button>
+        {layers.map(({ id, label, icon, pressed, pressedClass, onToggle }) => (
+          <Fragment key={id}>
+            <LayerToggle label={label} icon={icon} pressed={pressed} pressedClass={pressedClass} onToggle={onToggle} />
+            <Divider />
+          </Fragment>
+        ))}
+        <button
+          type="button"
+          className={controlButton}
+          aria-label="Show the whole world"
+          title="Show the whole world"
+          disabled={!ready}
+          onClick={world}
+        >
+          <Earth className={ICON} strokeWidth={STROKE} aria-hidden />
+        </button>
+        <Divider />
+        <button
+          type="button"
+          className={controlButton}
+          aria-label="Zoom in"
+          title="Zoom in"
+          disabled={!ready}
+          onClick={zoomIn}
+        >
+          <Plus className={ICON} strokeWidth={STROKE} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className={controlButton}
+          aria-label="Zoom out"
+          title="Zoom out"
+          disabled={!ready}
+          onClick={zoomOut}
+        >
+          <Minus className={ICON} strokeWidth={STROKE} aria-hidden />
+        </button>
+      </div>
     </div>
   );
 }

@@ -75,3 +75,28 @@ test("the controls reach the whole world and zoom, with no accessibility violati
   const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""));
   expect(serious).toStrictEqual([]);
 });
+
+test.describe("on a short phone (iPhone SE, Safari's bars showing)", () => {
+  test.use({ viewport: { width: 375, height: 568 }, hasTouch: true });
+
+  test("every control stays above the sheet and can be pressed, scrolling inside the column", async ({ page }) => {
+    await page.goto("/map");
+    const zoomOut = page.getByRole("button", { name: "Zoom out" });
+    await expect(zoomOut).toBeEnabled();
+    await zoomOut.scrollIntoViewIfNeeded();
+    const handle = await page.getByRole("button", { name: /^Resize sheet/u }).boundingBox();
+    const sheetTop = handle?.y ?? 0;
+    const box = await zoomOut.boundingBox();
+    const bottom = (box?.y ?? Number.POSITIVE_INFINITY) + (box?.height ?? 0);
+    expect(bottom).toBeLessThanOrEqual(sheetTop);
+    // Nor under the map's credit, two lines tall at this width.
+    const credit = await page.locator(".maplibregl-ctrl-attrib").boundingBox();
+    expect(bottom).toBeLessThanOrEqual(credit?.y ?? sheetTop);
+    // Nothing on top of it: the press lands on the button itself.
+    const onTop = await zoomOut.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    expect(onTop).toBe(true);
+  });
+});
