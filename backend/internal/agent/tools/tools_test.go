@@ -89,6 +89,9 @@ func (x sourcesStub) List(context.Context) ([]domain.SourceStatus, error) {
 		{SourceInfo: domain.SourceInfo{ID: "usgs", Name: "USGS", Attribution: "U.S. Geological Survey", Enabled: true}, LastSuccessAt: &read},
 		{SourceInfo: domain.SourceInfo{ID: "ucdp", Enabled: true}},
 		{SourceInfo: domain.SourceInfo{ID: "vaac-washington", Enabled: x.s.ashOn}},
+		{SourceInfo: domain.SourceInfo{ID: "firms", Enabled: true}},
+		{SourceInfo: domain.SourceInfo{ID: "wikidata-bases", Enabled: true}},
+		{SourceInfo: domain.SourceInfo{ID: "wikidata-historic", Enabled: true}},
 	}, nil
 }
 
@@ -576,6 +579,27 @@ func TestNoSourceIsNotNoEvents(t *testing.T) {
 		res := run(t, newRegistry(t, &stubs{ashOn: c.ashOn}), nil, "search_events", c.input)
 		if res.IsError || strings.Contains(res.Content, `"notCovered":"Shield has no source switched on for volcanic_ash`) != c.want {
 			t.Errorf("%s with ash on=%v: %s", c.input, c.ashOn, res.Content)
+		}
+	}
+}
+
+// A source that is on but has never loaded is not "nothing there" either:
+// conflicts (ucdp in the stub has no success) and the layer tools say so.
+func TestNeverLoadedIsNotNothing(t *testing.T) {
+	r := newRegistry(t, &stubs{})
+	if res := run(t, r, nil, "search_events", `{"types":["conflict"]}`); !strings.Contains(res.Content, `"notCovered":"Shield's source for conflict has not loaded yet`) {
+		t.Errorf("search_events: %s", res.Content)
+	}
+	if res := run(t, r, nil, "search_events", `{"types":["earthquake"]}`); strings.Contains(res.Content, "notCovered") {
+		t.Errorf("earthquakes have several sources: %s", res.Content)
+	}
+	for _, c := range []struct{ tool, input, want string }{
+		{"heat_detections", `{"bbox":[11,-19,25,-4],"hours":null}`, `"notLoaded":"Shield's satellite heat detections have not loaded yet`},
+		{"military_bases", `{"bbox":[-10,36,-5,43]}`, `"notLoaded":"Shield's military bases have not loaded yet`},
+		{"historic_sites", `{"bbox":[-10,36,-5,43]}`, `"notLoaded":"Shield's historic sites have not loaded yet`},
+	} {
+		if res := run(t, r, nil, c.tool, c.input); !strings.Contains(res.Content, c.want) {
+			t.Errorf("%s: %s", c.tool, res.Content)
 		}
 	}
 }
