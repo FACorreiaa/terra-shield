@@ -44,6 +44,9 @@ struct MapScreen: View {
     @State private var mapTrailingInset: CGFloat = 0
     /// ⌥⌘I or the toolbar hid the inspector; the selection stays, and the next one shows it again.
     @State private var inspectorHidden = false
+    /// When ⌥⌘I last hid or showed it: the Mac writes `false` back through the binding a moment
+    /// after a hide, and after a fast hide-and-show that late write would clear the selection.
+    @State private var inspectorToggledAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotionForToast
     /// Flights poll only while the window can be seen: the feed's quota is shared server-wide.
     @Environment(\.scenePhase) private var scenePhase
@@ -376,7 +379,7 @@ struct MapScreen: View {
         ToolbarItem(placement: .primaryAction) { shareButton }
         ToolbarItem(placement: .primaryAction) {
             let isShown = inspectorShown.wrappedValue
-            Button { inspectorHidden.toggle() } label: {
+            Button { inspectorHidden.toggle(); inspectorToggledAt = .now } label: {
                 Label(isShown ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing")
             }
             .keyboardShortcut("i", modifiers: [.command, .option])
@@ -729,8 +732,10 @@ struct MapScreen: View {
     private var inspectorShown: Binding<Bool> {
         Binding(get: { inspectorSubject != nil && !inspectorHidden },
                 set: {
-                    // The Mac writes false back after ⌥⌘I hides it: that keeps the selection.
-                    if !$0, !inspectorHidden {
+                    // The Mac writes false back after ⌥⌘I hides it, sometimes after a fast second
+                    // ⌥⌘I has shown it again: neither is someone closing it, so the selection stays.
+                    let justToggled = inspectorToggledAt.map { Date.now.timeIntervalSince($0) < 1 } ?? false
+                    if !$0, !inspectorHidden, !justToggled {
                         ask?.close()
                         model.selectedEventID = nil
                         model.selectedAircraftHex = nil
