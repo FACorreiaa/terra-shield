@@ -50,10 +50,17 @@ function securityHeaders(api: string | undefined): Record<string, string> {
   };
 }
 
-/** The headers as Cloudflare's `_headers` file, for every path. */
+/**
+ * Only the real address is indexed (owner, 2026-12-16): the projects' `pages.dev` addresses, the beta's
+ * whole and each deployment's own, are the same site under another name.
+ */
+const NOT_INDEXED = ["https://:project.pages.dev/*", "https://:version.:project.pages.dev/*"];
+
+/** The headers as Cloudflare's `_headers` file, for every path, and no indexing on `pages.dev`. */
 function headersFile(api: string | undefined): string {
   const lines = Object.entries(securityHeaders(api)).map(([name, value]) => `  ${name}: ${value}`);
-  return `/*\n${lines.join("\n")}\n`;
+  const unindexed = NOT_INDEXED.map((pattern) => `\n${pattern}\n  X-Robots-Tag: noindex\n`);
+  return `/*\n${lines.join("\n")}\n${unindexed.join("")}`;
 }
 
 /** Writes `_headers` beside the built page, so the policy and the bundle name the same API. */

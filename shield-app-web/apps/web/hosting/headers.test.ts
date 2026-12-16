@@ -43,9 +43,18 @@ describe(securityHeaders, () => {
 describe(headersFile, () => {
   it("applies every header to every path, one per line", () => {
     expect.hasAssertions();
-    const [path, ...headers] = headersFile(API).trimEnd().split("\n");
+    const [path, ...headers] = headersFile(API).split("\n\n", 1).join("").trimEnd().split("\n");
     expect(path).toBe("/*");
     expect(headers).toHaveLength(Object.keys(securityHeaders(API)).length);
     expect(headers.every((line) => /^ {2}[A-Z][\w-]+: \S/u.test(line))).toBe(true);
+  });
+
+  it("keeps the pages.dev addresses, the project's and each deployment's, out of search engines", () => {
+    expect.hasAssertions();
+    const blocks = headersFile(API).trimEnd().split("\n\n").slice(1);
+    expect(blocks).toStrictEqual([
+      "https://:project.pages.dev/*\n  X-Robots-Tag: noindex",
+      "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex",
+    ]);
   });
 });
