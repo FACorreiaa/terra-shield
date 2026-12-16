@@ -89,8 +89,8 @@ Listed so nothing is forgotten; the backend session owns all of it, in `backend/
 - [x] **`ALLOWED_ORIGINS`** set to both web addresses, the beta's and production's (infra #770).
 - [x] **`Date` added to the CORS `ExposeHeaders`.** Replay reads it to correct a visitor's wrong
       clock (#139). Hidden, the correction silently never happens on
-      the hosted site. Written in #143; the deployed API image (f0e34b4) includes it. Replay's
-      `recordedSince` (#148) needs a newer image.
+      the hosted site. Written in #143; the deployed API image includes it, and Replay's
+      `recordedSince` (#148) since 74cc685 (infra #780, 2026-12-16).
 - [ ] The `shield` alerts provisioned.
 - [ ] The client address kept end to end (section 1), checked with a request from outside: the
       address the API limits by is the visitor's, not a proxy's.
