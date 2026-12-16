@@ -45,8 +45,10 @@ work, and the policy blocks nothing.
 - [x] **Delete the first beta** (done 2026-12-16; infra #789 dropped it from `ALLOWED_ORIGINS`), the Worker `aegis-terra-beta` on `workers.dev`: its address carries
       the account's name, and nothing updates it any more.
 - [x] **Counting strangers:** by hand, from outreach (owner, 2026-12-16): a stranger counts once
-      they say they used it, on the weekly demand scoreboard. The site collects nothing for it, so
-      the privacy page's "no tracking" stands unchanged.
+      they say they used it, on the weekly demand scoreboard. Alongside it, the API counts browsers
+      once a day without storing an address (ADR 42, terra-shield #160; owner said yes 2026-12-16),
+      and the privacy page says so under "What our server sees". It counts browsers, not people:
+      the owner's own visits are in it, so it never replaces the hand count.
 - [x] **Ask at launch:** on, Anthropic only, at most $2 a day (owner, 2026-12-12). `/privacy` names
       the model by itself, from what the server has on.
 - [ ] **Flights feed key** (BACKLOG: the free adsb.lol key, `AIRCRAFT_FEED_KEY`), or launch on the

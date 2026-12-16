@@ -24,6 +24,10 @@ test.describe("privacy", () => {
       "Hazard data",
     ]);
     await expect(page.getByText(/^Ask, the question box, is off\./u)).toBeVisible();
+    // The API's daily count (ADR 42): said in full, since the header promises no tracking.
+    await expect(
+      page.getByText(/^To know how many people use Aegis Terra, the server counts the browsers/u),
+    ).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((each) => each.id)).toStrictEqual([]);
     expect(tiles).toStrictEqual([]);

@@ -23,7 +23,8 @@ function Part({ title, children }: { title: string; children: ReactNode }): Reac
 /**
  * What the web app keeps and what leaves the browser (`/privacy`), in the site's own words: no
  * accounts, no tracking. It says only what the code does; a provider added later (Ask's, analytics)
- * is named here in the same change that turns it on (ADR 40).
+ * is named here in the same change that turns it on (ADR 40). The daily visitor count is the API's
+ * (ADR 42): browsers counted once a day under a salt that dies with the day, never an address.
  */
 function PrivacyPage(): ReactElement {
   return (
@@ -35,7 +36,7 @@ function PrivacyPage(): ReactElement {
           <p className="text-body text-ink">
             Aegis Terra has no accounts, no tracking and no ads. What you save stays in this browser.
           </p>
-          <p className="text-meta text-muted">Last updated 12 December 2026.</p>
+          <p className="text-meta text-muted">Last updated 16 December 2026.</p>
         </div>
         <Part title="Kept in this browser">
           <p>
@@ -59,6 +60,13 @@ function PrivacyPage(): ReactElement {
           <p>
             Like any website, it sees your network address. It uses the address only to keep one visitor from
             overloading the service, and doesn’t store it.
+          </p>
+          <p>
+            To know how many people use Aegis Terra, the server counts the browsers that use the site each day. It
+            combines your network address and your browser’s description with a random key that changes every day, and
+            keeps the result only until the day ends. After that it keeps only the day’s total. Your network address is
+            never stored, and the count can’t be traced back to you or linked to your visits on other days. It uses no
+            cookies and nothing in your browser’s storage.
           </p>
         </Part>
         <Part title="Others who see your requests">
