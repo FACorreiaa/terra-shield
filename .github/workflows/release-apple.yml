@@ -59,11 +59,12 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
         run: |
-          if [ -n "$ASC_KEY_ID" ] && [ -n "$MATCH_PASSWORD" ]; then
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$MATCH_PASSWORD" ] && [ -n "$MATCH_GIT_BASIC_AUTHORIZATION" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::TestFlight upload skipped: ASC_KEY_ID and MATCH_PASSWORD are not set on this repository."
+            echo "::notice::TestFlight upload skipped: ASC_KEY_ID, MATCH_PASSWORD and MATCH_GIT_BASIC_AUTHORIZATION must all be set on this repository."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
