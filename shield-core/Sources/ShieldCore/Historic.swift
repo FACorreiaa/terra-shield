@@ -178,13 +178,15 @@ public struct HistoricLayer: Sendable, Hashable {
 
     /// The legend's line: how many sites are in `box`, "about" for a grid, whose cells on the
     /// view's edge are counted whole, and which groups when not all are shown.
-    public func headline(in box: GeoBox, kinds: Set<HistoricKind>, worldHeritageOnly: Bool = false) -> String {
+    /// `noData`: the server has never read Wikidata, so none here would be a claim it can't make.
+    public func headline(in box: GeoBox, kinds: Set<HistoricKind>, worldHeritageOnly: Bool = false,
+                         noData: Bool = false) -> String {
         var title = worldHeritageOnly ? "World Heritage sites" : "Historic sites"
         if kinds.count < HistoricKind.allCases.count {
             title += " (" + kinds.sorted { $0.label < $1.label }.map { $0.label.lowercased() }.joined(separator: ", ") + ")"
         }
         let n = count(in: box)
-        guard n > 0 else { return title + " · none in this view" }
+        guard n > 0 else { return title + (noData ? " · no data yet" : " · none in this view") }
         let shown = n.formatted(.number.locale(Locale(identifier: "en_US")))
         switch content {
         case .grid: return title + " · about \(shown) in this view"

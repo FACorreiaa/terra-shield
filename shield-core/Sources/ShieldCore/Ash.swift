@@ -18,10 +18,12 @@ public enum AshLayer {
 
     /// "Volcanic ash · 2 advisories in this view", or how it is loading or failed. `count` is nil
     /// before the first answer since the layer was turned on.
-    public static func headline(count: Int?, failed: Bool) -> String {
+    /// `noData`: the server has never read the VAAC, so none here would be a claim it can't make.
+    public static func headline(count: Int?, failed: Bool, noData: Bool = false) -> String {
         if failed { return "Volcanic ash didn’t load" }
         return switch count {
         case nil: "Volcanic ash · loading…"
+        case 0? where noData: "Volcanic ash · no data yet"
         case 0?: "Volcanic ash · none in this view"
         case 1?: "Volcanic ash · 1 advisory in this view"
         case let n?: "Volcanic ash · \(n) advisories in this view"

@@ -386,7 +386,7 @@ struct MapScreen: View {
             CountryView(overview: country, model: model, close: closeCountry,
                         selectEvent: { model.select($0) })
         } else if !search.isActive {
-            StatStrip(cells: StatStrip.Cell.liveMap(model.snapshot, includesResolved: model.shownQuery.includeResolved),
+            StatStrip(cells: StatStrip.Cell.liveMap(model.countedSnapshot, includesResolved: model.shownQuery.includeResolved),
                       query: model.shownQuery, tap: { model.query = model.query.toggling($0) })
                 .padding(.horizontal, ShieldSpace.s4)
                 .padding(.vertical, ShieldSpace.s3)
@@ -1123,7 +1123,8 @@ struct MapScreen: View {
         if model.showsDetections {
             HStack {
                 DetectionLegend(layer: model.detections, failed: model.detectionsFailed,
-                                isLoading: model.phase == .loading)
+                                isLoading: model.phase == .loading,
+                                noData: model.neverLoaded(LayerSource.detections))
                 Spacer()
             }
             .transition(.opacity)
@@ -1152,14 +1153,15 @@ struct MapScreen: View {
         if model.showsConflicts {
             HStack {
                 ConflictLegend(count: model.conflicts?.totalCount, truncated: model.conflicts?.truncated ?? false,
-                               failed: model.conflictsFailed)
+                               failed: model.conflictsFailed, noData: model.neverLoaded(LayerSource.conflicts))
                 Spacer()
             }
             .transition(.opacity)
         }
         if model.showsAsh {
             HStack {
-                AshLegend(count: model.ash?.events.count, failed: model.ashFailed)
+                AshLegend(count: model.ash?.events.count, failed: model.ashFailed,
+                          noData: model.neverLoaded(LayerSource.ash))
                 Spacer()
             }
             .transition(.opacity)
@@ -1172,8 +1174,8 @@ struct MapScreen: View {
         if !showsNotices {
             EmptyView()
         } else if let snapshot = model.snapshot, snapshot.totalCount == 0 {
-            EmptyViewNotice(filtered: !model.shownQuery.isDefault, replayedAt: model.replayFrame?.asOf,
-                            zoomOut: fitWorld, resetFilters: model.resetFilters)
+            EmptyViewNotice(filtered: !model.shownQuery.isDefault, replayed: model.replayFrame,
+                            zoomOut: fitWorld, resetFilters: model.resetFilters, backToLive: model.endReplay)
         } else if model.snapshot?.truncated == true {
             Notice(text: "Showing the most severe events here. Zoom in to see them all.")
         }
@@ -1478,6 +1480,7 @@ private struct DetectionLegend: View {
     var layer: DetectionLayer
     var failed: Bool
     var isLoading: Bool
+    var noData = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -1503,7 +1506,8 @@ private struct DetectionLegend: View {
         } else if isLoading {
             parts.append("Loading…")
         } else {
-            parts.append("None in this view")
+            // The server has never read FIRMS: none here would be a claim it can't make.
+            parts.append(noData ? "No data yet" : "None in this view")
         }
         if case .points(_, truncated: true) = layer { parts.append("Zoom in for all") }
         return parts.joined(separator: " · ")
@@ -1515,17 +1519,12 @@ private struct ConflictLegend: View {
     var count: Int?
     var truncated = false
     var failed: Bool
+    var noData = false
 
     var body: some View {
-        LayerLegend(symbol: HazardType.conflict.sfSymbol, headline: headline,
-                    note: "Conflict data are monthly research estimates (UCDP), not live reports.", failed: failed)
-    }
-
-    private var headline: String {
-        if failed { return "Armed conflicts didn’t load" }
-        guard let count else { return "Armed conflicts · loading…" }
-        let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
-        return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
+        LayerLegend(symbol: HazardType.conflict.sfSymbol,
+                    headline: ConflictLayer.headline(count: count, truncated: truncated, failed: failed, noData: noData),
+                    note: ConflictLayer.note, failed: failed)
     }
 }
 
@@ -1564,10 +1563,12 @@ private struct LayerLegend: View {
 private struct AshLegend: View {
     var count: Int?
     var failed: Bool
+    var noData = false
 
     var body: some View {
         LayerLegend(symbol: HazardType.volcanicAsh.sfSymbol,
-                    headline: AshLayer.headline(count: count, failed: failed), note: AshLayer.note, failed: failed)
+                    headline: AshLayer.headline(count: count, failed: failed, noData: noData),
+                    note: AshLayer.note, failed: failed)
     }
 }
 
@@ -1602,18 +1603,24 @@ private struct ErrorBanner: View {
 private struct EmptyViewNotice: View {
     /// Filters are on: they, not the sources, may be what hides the events (DESIGN.md §15).
     var filtered: Bool
-    var replayedAt: Date?
+    var replayed: ReplayFrame?
     var zoomOut: () -> Void
     var resetFilters: () -> Void
+    var backToLive: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-            EmptyViewWords(filtered: filtered, replayedAt: replayedAt)
+            EmptyViewWords(filtered: filtered, replayed: replayed)
             HStack(spacing: ShieldSpace.s5) {
-                if filtered {
-                    Button("Reset filters", action: resetFilters)
+                // Before the record neither would find anything.
+                if replayed?.isBeforeRecord == true {
+                    Button("Back to live", action: backToLive)
+                } else {
+                    if filtered {
+                        Button("Reset filters", action: resetFilters)
+                    }
+                    Button("Zoom out", action: zoomOut)
                 }
-                Button("Zoom out", action: zoomOut)
             }
             .font(ShieldFont.body.weight(.semibold))
             .buttonStyle(.plain)

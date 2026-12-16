@@ -80,6 +80,9 @@ enum AshFixture {
         #expect(AshLayer.headline(count: 1, failed: false) == "Volcanic ash · 1 advisory in this view")
         #expect(AshLayer.headline(count: 2, failed: false) == "Volcanic ash · 2 advisories in this view")
         #expect(AshLayer.headline(count: 2, failed: true) == "Volcanic ash didn’t load")
+        // The server has never read the VAAC: none would be a claim it can't make.
+        #expect(AshLayer.headline(count: 0, failed: false, noData: true) == "Volcanic ash · no data yet")
+        #expect(AshLayer.headline(count: 1, failed: false, noData: true) == "Volcanic ash · 1 advisory in this view")
     }
 }
 

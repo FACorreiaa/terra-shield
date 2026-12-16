@@ -14,7 +14,9 @@ struct ReplayBar: View {
             // "3 h ago" keeps up while the bar rests.
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 let time = ReplayWords.time(replay.at)
-                let ago = Freshness.relative(replay.at, now: model.replayNow)
+                // Before Shield's record the time's age matters less than that there is nothing.
+                let ago = model.replayBarIsBeforeRecord ? ReplayWords.noRecordShort
+                    : Freshness.relative(replay.at, now: model.replayNow)
                 Group {
                     if isCompact {
                         compact(replay, time: time, ago: ago)
@@ -51,9 +53,15 @@ struct ReplayBar: View {
                     .font(ShieldFont.meta.weight(.semibold))
                     .foregroundStyle(Color.ink)
                     .accessibilityHidden(true) // the slider's own value
-                Text(ReplayWords.areasNote)
-                    .font(ShieldFont.meta)
-                    .foregroundStyle(Color.muted)
+                if model.replayBarIsBeforeRecord, let since = model.recordedSince {
+                    Text(ReplayWords.noRecordBefore(since))
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.warning)
+                } else {
+                    Text(ReplayWords.areasNote)
+                        .font(ShieldFont.meta)
+                        .foregroundStyle(Color.muted)
+                }
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -98,7 +106,7 @@ struct ReplayBar: View {
             .monospacedDigit()
             Text(ago)
                 .font(ShieldFont.meta)
-                .foregroundStyle(Color.muted)
+                .foregroundStyle(model.replayBarIsBeforeRecord ? Color.warning : Color.muted)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

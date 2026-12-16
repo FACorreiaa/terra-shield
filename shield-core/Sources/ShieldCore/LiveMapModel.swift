@@ -441,6 +441,12 @@ public final class LiveMapModel {
     private var chosenEvent: HazardEvent?
 
     /// Selects `event` even if the map doesn't show it.
+    /// Shield's server has never read this source, so its layer being empty says nothing about the
+    /// place (VIEWS.md, the layers' "no data yet"). False until the sources load.
+    public func neverLoaded(_ sourceID: String) -> Bool {
+        sources[sourceID].map { $0.lastSuccessAt == nil } ?? false
+    }
+
     public func select(_ event: HazardEvent) {
         // A frame's copy has the severity of then: kept, it would pass for today's back on the live map.
         let isOfThen = isReplaying && replayFrame?.snapshot.events.contains(event) == true
@@ -892,6 +898,22 @@ public final class LiveMapModel {
         return replayFrame == nil || replay.at != frameAskedFor
     }
 
+    /// The first minute Shield has a record of, from the last frame; nil once the record covers the
+    /// 90 days, or before any frame.
+    public private(set) var recordedSince: Date?
+
+    /// The frame on the map is from before the record: an empty map that means nothing.
+    public var replayIsBeforeRecord: Bool { isReplaying && replayFrame?.isBeforeRecord == true }
+
+    /// What the counts are taken from: nothing before the record, where 0 would be a claim too.
+    public var countedSnapshot: MapSnapshot? { replayIsBeforeRecord ? nil : snapshot }
+
+    /// The bar stands before the record, as far as the last frame says; it changes under a finger.
+    public var replayBarIsBeforeRecord: Bool {
+        guard let replay, let recordedSince else { return false }
+        return replay.at < recordedSince
+    }
+
     /// "Replay · 1 Dec, 14:00 UTC".
     public var replayStatus: String { ReplayWords.status(asOf: replayFrame?.asOf, phase: framePhase) }
 
@@ -1036,6 +1058,7 @@ public final class LiveMapModel {
         case .success(let frame):
             replayFrame = frame
             frameAskedFor = at
+            recordedSince = frame.recordedSince
             framePhase = .loaded
         case .failure(let error):
             if LoadFailure.isCancellation(error) { return }

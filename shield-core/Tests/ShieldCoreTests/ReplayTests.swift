@@ -456,6 +456,57 @@ enum ReplayFixture {
         #expect(!m.sources.isEmpty)
     }
 
+    /// Production has a record only from 13 Dec: an empty frame before it means nothing.
+    @Test func beforeTheRecordItClaimsNothing() async {
+        let p = ScriptedProvider()
+        let since = utc("2026-12-03T10:25:00Z")
+        p.replayRecordedSince = since
+        p.replayEvents = []
+        let m = await model(p)
+        m.startReplay()
+        await m.settle()
+        #expect(!m.replayIsBeforeRecord && !m.replayBarIsBeforeRecord && m.countedSnapshot != nil)
+
+        m.moveReplay(to: 100) // 2 Dec
+        #expect(m.replayBarIsBeforeRecord) // the bar says so before the frame comes
+        await m.settle()
+        #expect(m.replayIsBeforeRecord && m.countedSnapshot == nil && m.recordedSince == since)
+        #expect(ReplayWords.noRecord(at: m.replay!.at, since: since)
+                == "Aegis Terra has no record of 30 Nov, 18:00 UTC. It began recording on 3 Dec, 10:25 UTC.")
+        #expect(ReplayWords.noRecordBefore(since) == "No record before 3 Dec, 10:25 UTC.")
+
+        // Once the record covers the 90 days the server leaves the field out.
+        p.replayRecordedSince = nil
+        m.reload()
+        await m.settle()
+        #expect(!m.replayIsBeforeRecord && !m.replayBarIsBeforeRecord && m.recordedSince == nil)
+        m.endReplay()
+        #expect(!m.replayIsBeforeRecord && m.countedSnapshot != nil)
+    }
+
+    @Test func aLayerWhoseSourceNeverLoadedHasNoDataYet() async {
+        let p = ScriptedProvider()
+        let base = SampleData.sources(now: now)[0]
+        func source(_ id: String, loaded: Bool) -> Source {
+            var s = base
+            s.id = id
+            s.lastSuccessAt = loaded ? now : nil
+            return s
+        }
+        p.extraSources = [source(LayerSource.conflicts, loaded: false), source(LayerSource.ash, loaded: true)]
+        let m = await model(p)
+        await m.refreshSources()
+        #expect(m.neverLoaded(LayerSource.conflicts) && !m.neverLoaded(LayerSource.ash))
+        // Unknown until the sources say: no claim either way.
+        #expect(!m.neverLoaded(LayerSource.historic))
+        #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false, noData: true)
+                == "Armed conflicts · no data yet")
+        #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false)
+                == "Armed conflicts, past 90 days · none in this view")
+        #expect(ConflictLayer.headline(count: 3, truncated: true, failed: false, noData: true)
+                == "Armed conflicts, past 90 days · 3 in this view · zoom in for all")
+    }
+
     @Test func nothingFadesForASourceThatIsQuietToday() async {
         let p = ScriptedProvider()
         let m = await model(p)
