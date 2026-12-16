@@ -484,6 +484,16 @@ enum ReplayFixture {
         #expect(!m.replayIsBeforeRecord && m.countedSnapshot != nil)
     }
 
+    /// The server rounds `recordedSince` up and the frame's minute down, so the first recorded
+    /// minute is a frame of the record, and only an earlier one is before it.
+    @Test func theFirstRecordedMinuteIsInTheRecord() {
+        let since = utc("2026-12-03T10:25:00Z")
+        let empty = MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: since)
+        #expect(!ReplayFrame(snapshot: empty, asOf: since, recordedSince: since).isBeforeRecord)
+        #expect(ReplayFrame(snapshot: empty, asOf: since.addingTimeInterval(-60), recordedSince: since).isBeforeRecord)
+        #expect(!ReplayFrame(snapshot: empty, asOf: since.addingTimeInterval(-60), recordedSince: nil).isBeforeRecord)
+    }
+
     @Test func aLayerWhoseSourceNeverLoadedHasNoDataYet() async {
         let p = ScriptedProvider()
         let base = SampleData.sources(now: now)[0]
