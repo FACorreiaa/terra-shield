@@ -70,8 +70,9 @@ an official warning feed covers the country (`coverage`).
 
 ## 4. What blocks a real widget today
 
-1. **No API host until the web launch (ADR 22).** Beta and Release builds have no `API_BASE_URL`,
-   so a widget there would show sample data, which it must label as such. Debug builds point at
+1. **No API host until the web launch (ADR 22).** Done 2026-12-16: Beta and Release builds use
+   `https://shield-api.facorreia.com`. Before that a widget there would have shown sample data,
+   which it must label as such. Debug builds point at
    the local API, so W1 can be built and checked in the simulator and on this Mac now.
 2. **Signing:** a new extension target needs its own bundle ID
    (`com.fernandocorreia.shield.beta.widgets`) and provisioning profile in Khepri's fastlane
@@ -115,7 +116,7 @@ an official warning feed covers the country (`coverage`).
    small and medium, iOS and macOS, entry logic tested in `shield-core`.
 2. The URL scheme and `onOpenURL` for the tap.
 3. W2 Lock Screen accessories (iOS).
-4. After the web launch: Beta/Release builds with the API host, signing for the extension.
+4. After the web launch: signing for the extension (Beta/Release have the API host since 2026-12-16).
 5. Later: W3 near me, W4 Live Activity (push).
 
 ## 6. Open for the owner
