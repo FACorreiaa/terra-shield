@@ -42,6 +42,8 @@ struct MapScreen: View {
     /// The map layer's trailing safe-area inset. iPadOS gives the inspector as one, and the map,
     /// which ignores the safe area, runs on underneath it; framing has to leave that part out.
     @State private var mapTrailingInset: CGFloat = 0
+    /// ⌥⌘I or the toolbar hid the inspector; the selection stays, and the next one shows it again.
+    @State private var inspectorHidden = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotionForToast
     /// Flights poll only while the window can be seen: the feed's quota is shared server-wide.
     @Environment(\.scenePhase) private var scenePhase
@@ -294,16 +296,10 @@ struct MapScreen: View {
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { mapTrailingInset = $0 }
                 #endif
                 .toolbar(removing: .title)
-                .toolbar {
-                    if let ask, ask.isOffered || ask.isOpen {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button { ask.toggle() } label: {
-                                Label(ask.isOpen ? "Close Ask" : "Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
-                            }
-                            .keyboardShortcut("k", modifiers: .command)
-                            .help(ask.isOpen ? "Close Ask (⌘K)" : "Ask (⌘K)")
-                        }
-                    }
+                .toolbar { detailToolbar }
+                // A new selection shows the inspector again: a tap on a marker never seems to do nothing.
+                .onChange(of: inspectorSubject) { _, subject in
+                    if subject != nil { inspectorHidden = false }
                 }
                 .focusedSceneValue(\.sidebarNavigation, SidebarNavigation(section: section, go: go))
                 // DESIGN.md §10 (macOS): the selected event in the inspector, beside the map.
@@ -338,6 +334,63 @@ struct MapScreen: View {
                     if ProcessInfo.processInfo.environment["SHIELD_SHOW_FILTERS"] == "1" { showsFilters = true }
                 }
                 #endif
+        }
+    }
+
+    // MARK: Toolbar (Mac and iPad; DESIGN.md §10)
+
+    @ToolbarContentBuilder
+    private var detailToolbar: some ToolbarContent {
+        if let ask, ask.isOffered || ask.isOpen {
+            ToolbarItem(placement: .primaryAction) {
+                Button { ask.toggle() } label: {
+                    Label(ask.isOpen ? "Close Ask" : "Ask", systemImage: "sparkles") // draft glyph (DESIGN.md §10.9)
+                }
+                .keyboardShortcut("k", modifiers: .command)
+                .help(ask.isOpen ? "Close Ask (⌘K)" : "Ask (⌘K)")
+            }
+        }
+        // Each layer's ⌥⌘ shortcut stays on its switch in the map controls: one place each.
+        if !groupsLayers, !layers.isEmpty {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    ForEach(layers) { layer in
+                        Toggle(layer.name, systemImage: layer.symbol, isOn: layer.isOn)
+                    }
+                } label: {
+                    Label("Layers", systemImage: "square.3.layers.3d")
+                }
+                .menuOrder(.fixed)
+                .accessibilityLabel("Layers") // the Mac's toolbar otherwise says "menu button"
+                .help("Layers")
+            }
+        }
+        ToolbarItem(placement: .primaryAction) { shareButton }
+        ToolbarItem(placement: .primaryAction) {
+            let isShown = inspectorShown.wrappedValue
+            Button { inspectorHidden.toggle() } label: {
+                Label(isShown ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing")
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+            .disabled(inspectorSubject == nil)
+            .help(isShown ? "Hide Inspector (⌥⌘I)" : "Show Inspector (⌥⌘I)")
+        }
+    }
+
+    /// The selected event's link, as its page's own Share: the source's record until the web's
+    /// address is connected.
+    @ViewBuilder
+    private var shareButton: some View {
+        if let event = model.selectedEvent, model.selectedEventID != nil,
+           let url = event.url ?? model.sources[event.source]?.url {
+            ShareLink(item: url, subject: Text(event.title), message: Text(event.title)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .help("Share this event")
+        } else {
+            Button {} label: { Label("Share", systemImage: "square.and.arrow.up") }
+                .disabled(true)
+                .help("Select an event to share it")
         }
     }
 
@@ -637,12 +690,22 @@ struct MapScreen: View {
 
     // MARK: Event detail
 
-    /// The inspector is open while an event is selected and there is one to show.
+    /// What the inspector would show, by identity: an event, an aircraft, a base, a site, or Ask.
+    private var inspectorSubject: String? {
+        if ask?.isOpen == true { return "ask" }
+        if let hex = model.selectedAircraft?.hex { return "aircraft:\(hex)" }
+        if let id = model.selectedBase?.id { return "base:\(id)" }
+        if let id = model.selectedHistoricSite?.id { return "site:\(id)" }
+        if let id = model.selectedEventID, model.selectedEvent != nil { return "event:\(id)" }
+        return nil
+    }
+
+    /// The inspector is open while there is something to show in it, unless ⌥⌘I hid it.
     private var inspectorShown: Binding<Bool> {
-        Binding(get: { (model.selectedEventID != nil && model.selectedEvent != nil) || model.selectedAircraft != nil
-                    || model.selectedBase != nil || model.selectedHistoricSite != nil || ask?.isOpen == true },
+        Binding(get: { inspectorSubject != nil && !inspectorHidden },
                 set: {
-                    if !$0 {
+                    // The Mac writes false back after ⌥⌘I hides it: that keeps the selection.
+                    if !$0, !inspectorHidden {
                         ask?.close()
                         model.selectedEventID = nil
                         model.selectedAircraftHex = nil
