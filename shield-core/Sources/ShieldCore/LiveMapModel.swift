@@ -915,7 +915,12 @@ public final class LiveMapModel {
     }
 
     /// "Replay · 1 Dec, 14:00 UTC".
-    public var replayStatus: String { ReplayWords.status(asOf: replayFrame?.asOf, phase: framePhase) }
+    public var replayStatus: String { replayStatus(style: .utc) }
+
+    /// `replayStatus`, with the minute on the chosen clock.
+    public func replayStatus(style: TimeStyle) -> String {
+        ReplayWords.status(asOf: replayFrame?.asOf, phase: framePhase, style: style)
+    }
 
     /// The layers replay hides, as the live map has them.
     private struct HeldLayers {

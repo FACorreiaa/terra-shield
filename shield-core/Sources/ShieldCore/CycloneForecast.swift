@@ -25,8 +25,11 @@ public struct CycloneForecast: Sendable, Hashable {
 
     /// What the list is headed with: "Advisory 006, issued 22 Aug, 03:00 UTC", and how the winds are
     /// averaged when the source says: "Report 55, issued 13 Sep, 12:45 UTC. Winds are 10-minute averages."
-    public var caption: String? {
-        let issued = issuedAt.map { "issued \(HazardEvent.utcDay($0)), \(Freshness.utcClock($0))" }
+    public var caption: String? { caption(style: .utc) }
+
+    /// `caption`, with the issue time on the chosen clock.
+    public func caption(style: TimeStyle) -> String? {
+        let issued = issuedAt.map { "issued \(Freshness.dayAndClock($0, style: style))" }
         let source = [reportLabel, issued].compactMap { $0 }.joined(separator: ", ")
         let parts = [source.isEmpty ? nil : source.prefix(1).uppercased() + source.dropFirst(), windNote]
             .compactMap { $0 }

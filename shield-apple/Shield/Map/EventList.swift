@@ -10,12 +10,13 @@ import SwiftUI
 struct EventList: View {
     @Bindable var model: LiveMapModel
     var zoomOut: () -> Void
+    @Environment(\.timeStyle) private var timeStyle
 
     var body: some View {
         if model.isReplaying {
             VStack(spacing: 0) {
                 // The list says so itself: at large the sheet covers the status and the bar.
-                Text(model.replayStatus)
+                Text(model.replayStatus(style: timeStyle))
                     .font(ShieldFont.meta.weight(.semibold))
                     .foregroundStyle(Color.warning)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,6 +204,7 @@ struct EventList: View {
 /// What an empty view says. With filters on it says so first: the filters, not the sources, may
 /// be what hides events here (DESIGN.md §15, data honesty).
 struct EmptyViewWords: View {
+    @Environment(\.timeStyle) private var timeStyle
     var filtered: Bool
     /// The frame shown, in replay.
     var replayed: ReplayFrame? = nil
@@ -219,9 +221,9 @@ struct EmptyViewWords: View {
     private var words: String {
         // Before Shield's record, filters say nothing either: there is nothing to match.
         if let replayed, let since = replayed.recordedSince, replayed.isBeforeRecord {
-            return ReplayWords.noRecord(at: replayed.asOf, since: since)
+            return ReplayWords.noRecord(at: replayed.asOf, since: since, style: timeStyle)
         }
         if filtered { return "No events in this view match your filters." }
-        return replayed.map { ReplayWords.empty(at: $0.asOf) } ?? "No active events in this view from covered sources."
+        return replayed.map { ReplayWords.empty(at: $0.asOf, style: timeStyle) } ?? "No active events in this view from covered sources."
     }
 }

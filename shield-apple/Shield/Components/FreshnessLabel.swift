@@ -5,6 +5,7 @@ import SwiftUI
 /// than three poll intervals (DECISIONS #8), switches to `warning` with a clock and the words
 /// "Stale · last update 3 h ago", so it never relies on colour alone. Refreshes itself.
 struct FreshnessLabel: View {
+    @Environment(\.timeStyle) private var timeStyle
     var updatedAt: Date
     /// When Shield last pulled this record from the source. Drives the stale rule.
     var fetchedAt: Date
@@ -32,7 +33,7 @@ struct FreshnessLabel: View {
         if stale {
             return "Stale · last update \(Freshness.relative(fetchedAt, now: now))"
         }
-        return "Updated \(Freshness.label(updatedAt, now: now))"
+        return "Updated \(Freshness.label(updatedAt, now: now, style: timeStyle))"
     }
 }
 

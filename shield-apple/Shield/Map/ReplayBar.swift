@@ -5,6 +5,7 @@ import SwiftUI
 /// step each way, the time it stands at, and the way back to live. `isCompact` keeps one row of it,
 /// for an iPhone whose sheet is up and leaves little map.
 struct ReplayBar: View {
+    @Environment(\.timeStyle) private var timeStyle
     let model: LiveMapModel
     var isCompact = false
     var backToLive: () -> Void
@@ -13,7 +14,7 @@ struct ReplayBar: View {
         if let replay = model.replay {
             // "3 h ago" keeps up while the bar rests.
             TimelineView(.periodic(from: .now, by: 30)) { _ in
-                let time = ReplayWords.time(replay.at)
+                let time = ReplayWords.time(replay.at, style: timeStyle)
                 // Before Shield's record the time's age matters less than that there is nothing.
                 let ago = model.replayBarIsBeforeRecord ? ReplayWords.noRecordShort
                     : Freshness.relative(replay.at, now: model.replayNow)
@@ -54,7 +55,7 @@ struct ReplayBar: View {
                     .foregroundStyle(Color.ink)
                     .accessibilityHidden(true) // the slider's own value
                 if model.replayBarIsBeforeRecord, let since = model.recordedSince {
-                    Text(ReplayWords.noRecordBefore(since))
+                    Text(ReplayWords.noRecordBefore(since, style: timeStyle))
                         .font(ShieldFont.meta)
                         .foregroundStyle(Color.warning)
                 } else {
@@ -99,7 +100,7 @@ struct ReplayBar: View {
         VStack(spacing: 0) {
             ZStack {
                 // The room any time needs, so a step never changes the bar's shape.
-                Text("30 Nov, 00:00 UTC").hidden()
+                Text(timeStyle.showsUTC ? "30 Nov, 00:00 UTC" : "30 Nov, 00:00").hidden()
                 Text(time).foregroundStyle(Color.ink)
             }
             .font(ShieldFont.meta.weight(.semibold))
@@ -188,11 +189,12 @@ struct ReplayBar: View {
 /// At the top of an event's page while the map replays: its severity at that minute, and that the
 /// page below is today's.
 struct ReplayNote: View {
+    @Environment(\.timeStyle) private var timeStyle
     let replayed: ReplayedEvent
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-            Text("Replay · \(ReplayWords.time(replayed.asOf))")
+            Text("Replay · \(ReplayWords.time(replayed.asOf, style: timeStyle))")
                 .font(ShieldFont.micro)
                 .tracking(ShieldTracking.micro)
                 .textCase(.uppercase)

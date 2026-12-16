@@ -134,36 +134,34 @@ public enum ReplayWords {
     public static let pageIsThen = "This page shows the event as it was then. Today’s didn’t load."
 
     /// "1 Dec, 14:00 UTC".
-    public static func time(_ at: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let c = calendar.dateComponents([.day, .month], from: at)
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        return "\(c.day ?? 1) \(months[(c.month ?? 1) - 1]), \(Freshness.utcClock(at))"
+    public static func time(_ at: Date, style: TimeStyle = .utc) -> String {
+        Freshness.dayAndClock(at, style: style)
     }
 
     /// Before Shield's record: "Aegis Terra has no record of 6 Dec, 14:00 UTC. It began recording on
     /// 13 Dec, 11:25 UTC." (agreed with the web, VIEWS.md W10 part 3).
-    public static func noRecord(at: Date, since: Date) -> String {
-        "Aegis Terra has no record of \(time(at)). It began recording on \(time(since))."
+    public static func noRecord(at: Date, since: Date, style: TimeStyle = .utc) -> String {
+        "Aegis Terra has no record of \(time(at, style: style)). It began recording on \(time(since, style: style))."
     }
 
     /// The bar's line, in place of `areasNote`, while it stands before the record.
-    public static func noRecordBefore(_ since: Date) -> String { "No record before \(time(since))." }
+    public static func noRecordBefore(_ since: Date, style: TimeStyle = .utc) -> String {
+        "No record before \(time(since, style: style))."
+    }
 
     /// The one-row bar's, in place of how long ago.
     public static let noRecordShort = "No record"
 
     /// "No active events in this view from covered sources at 1 Dec, 14:00 UTC."
-    public static func empty(at: Date) -> String {
-        "No active events in this view from covered sources at \(time(at))."
+    public static func empty(at: Date, style: TimeStyle = .utc) -> String {
+        "No active events in this view from covered sources at \(time(at, style: style))."
     }
 
     /// The status while replaying: dated by the frame on the map, never by the slider, so it changes
     /// when the map does.
-    static func status(asOf: Date?, phase: LiveMapModel.Phase) -> String {
-        if case .failed(.offline) = phase { return asOf.map { "Offline · \(time($0))" } ?? "Offline" }
-        if let asOf { return "Replay · \(time(asOf))" }
+    static func status(asOf: Date?, phase: LiveMapModel.Phase, style: TimeStyle = .utc) -> String {
+        if case .failed(.offline) = phase { return asOf.map { "Offline · \(time($0, style: style))" } ?? "Offline" }
+        if let asOf { return "Replay · \(time(asOf, style: style))" }
         return phase == .loading ? "Loading replay…" : "Replay · no data yet"
     }
 }

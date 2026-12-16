@@ -278,6 +278,20 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      takes the height it is given (minimum 480): the window opens at 1200 × 800 and shrinks to 592.
      The 4647 pt width no longer reproduces from a clean state (fresh bundle id, no saved frame).
    - DEBUG: `SHIELD_SECTION=2` selects a section at launch (screenshots on iPad).
+   - **Settings and local time** (owner, 2026-12-16; the web's W9 part 1 words). Settings holds only
+     Time for now: "Show times in", Local time (the default) or UTC, stored under `shield.time`.
+     - **Where:** iPhone, a gear beside Sources in the sheet's header, opening a sheet with Done;
+       iPad, a "Settings" row under Sources in the sidebar; Mac, ⌘, (the app menu's Settings…).
+     - **What follows it:** every clock time: freshness lines, Sources, the capsule's offline and
+       replay lines, the replay bar, its notes and the before-the-record words, the detail's times
+       and revisions, cyclone issue times and forecast points, flights. Local times carry no suffix
+       ("12 min ago · 15:02"); UTC keeps it. A day beside a clock time is that clock's day.
+     - **Stays in UTC:** requests and the replay step grid, dates without a time (conflict days,
+       date-only fields), Wikidata's "refreshed" date, and "Ask is resting until midnight UTC."
+     - Not in the status capsule, as the web's phone layout has it: on an iPhone 17e the wordmark,
+       the status and two buttons don't fit, and a capsule sized to its status resizes on every
+       10 s tick, which re-lays out the chips under it.
+     - Owner verdicts: the gear glyph and its place in the header, and the iPad row.
 9. **Web (launches first, ADR 22).** The same catalog in React + TypeScript (ADR 19), plus the MapLibre style (DESIGN §9). Plan and slices W1–W9: `shield-app-web/docs/PLAN.md`.
    - **W3 shells.** The split is at 1024 px. At 1024 px and wider the web uses the Mac layout: a 248 px
      sidebar, the map, and a 352 px inspector that floats over the map's right edge while something is

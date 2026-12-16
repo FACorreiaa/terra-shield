@@ -83,7 +83,7 @@ import Testing
 
     @Test func utcClock() {
         // 1_800_000_000 is 2027-01-15T08:00:00Z.
-        #expect(Freshness.utcClock(now) == "08:00 UTC")
+        #expect(Freshness.clock(now) == "08:00 UTC")
     }
 
     @Test func sourceUsesServerVerdictFirst() {

@@ -4,6 +4,7 @@ import SwiftUI
 /// Who said so (DECISIONS #11). `compact` is the name for rows; `full` adds attribution,
 /// licence and the link to the official record for the detail view and Sources screen.
 struct SourceBadge: View {
+    @Environment(\.timeStyle) private var timeStyle
     enum Style { case compact, full }
 
     var source: Source
@@ -38,7 +39,7 @@ struct SourceBadge: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let checkedAt {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text("Checked \(Freshness.stamp(checkedAt, now: context.date))")
+                        Text("Checked \(Freshness.stamp(checkedAt, now: context.date, style: timeStyle))")
                             .font(ShieldFont.meta)
                             .foregroundStyle(Color.muted)
                             .monospacedDigit()

@@ -202,11 +202,9 @@ extension HazardEvent {
 extension Freshness {
     /// "12 min ago · 14:08 UTC", and with the date once more than a day away:
     /// "3 d ago · 13 Nov, 14:20 UTC".
-    public static func stamp(_ date: Date, now: Date = .now) -> String {
-        guard abs(now.timeIntervalSince(date)) >= 86_400 else { return label(date, now: now) }
-        let day = date.formatted(Date.FormatStyle(timeZone: TimeZone(identifier: "UTC")!)
-            .locale(Locale(identifier: "en_GB")).day().month(.abbreviated))
-        return "\(relative(date, now: now)) · \(day), \(utcClock(date))"
+    public static func stamp(_ date: Date, now: Date = .now, style: TimeStyle = .utc) -> String {
+        guard abs(now.timeIntervalSince(date)) >= 86_400 else { return label(date, now: now, style: style) }
+        return "\(relative(date, now: now)) · \(dayAndClock(date, style: style))"
     }
 }
 
