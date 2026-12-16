@@ -4,5 +4,5 @@
 APP_BUNDLE_ID = com.fernandocorreia.shield
 APP_DISPLAY_NAME = Aegis Terra
 APP_ICON_NAME = AppIcon
-// Local-first until TestFlight: no API host exists yet. Empty means sample data only.
-API_BASE_URL =
+// The production API (S3.9a, live since 2026-12-13). `$()` keeps `//` from starting a comment.
+API_BASE_URL = https:/$()/shield-api.facorreia.com

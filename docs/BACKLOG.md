@@ -127,5 +127,5 @@
 No public API host until the TestFlight build is ready to test (or the day before MVP). Until then:
 - Backend runs locally: `make db-up && make migrate && make run` / `make worker`.
 - The Apple app's Debug config points at `http://localhost:8080` (simulator, macOS). A physical device uses the Mac's LAN IP via a `Secrets.xcconfig` override. Debug needs an ATS exception for local HTTP; Release does not.
-- The hostname is chosen at S3.9a, and Beta/Release xcconfigs get it then.
+- The hostname is chosen at S3.9a, and Beta/Release xcconfigs get it then. Done 2026-12-16: both point at `https://shield-api.facorreia.com`, live since 2026-12-13.
 
