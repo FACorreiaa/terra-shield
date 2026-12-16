@@ -134,7 +134,7 @@ final class MapMarkerAccessibilityTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private nonisolated static var api: String {
+    nonisolated static var api: String {
         ProcessInfo.processInfo.environment["SHIELD_UITEST_API"] ?? "http://localhost:8080"
     }
 

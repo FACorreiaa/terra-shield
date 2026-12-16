@@ -246,7 +246,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 - **Content:** the large map canvas, with the `StatStrip` floating top-left and `FilterChips` top-centre.
 - **Inspector** (`.inspector`, 320–380 pt, floating material) holds the selected event or
   country. Toggle it with ⌥⌘I.
-- Toolbar: search (⌘F), time window menu, layers menu, share.
+- Toolbar: Ask (⌘K), layers menu, share, inspector toggle (⌥⌘I). Search stays in the sidebar (⌘F). No time-window menu (owner, 2026-12-16): since ADR 36 the window applies only to resolved events, so the menu would be greyed out by default; Filters holds it.
 
 | Shortcut | Action |
 |---|---|

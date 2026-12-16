@@ -254,8 +254,24 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      name. Choosing one opens the existing country overview in the sidebar; choosing the section
      again goes back to the list. Changing section closes an open country and any search. ⌘F
      switches to Monitor and focuses its search.
-   - Not done: ⌥⌘I (the inspector follows the selection) and the toolbar's time-window, layers
-     and share menus.
+   - Toolbar (2026-12-16; Mac and iPad): Ask, a layers menu, Share and an inspector toggle.
+     - **Layers menu** lists the same layers as the map's switches (replay hides the same ones); each
+       ⌥⌘ shortcut stays on its switch, so there is one place per shortcut. Absent where the map
+       already groups layers in one button (narrow iPad).
+     - **Share** shares the selected event as its detail's Share does: the source's record until the
+       web's address (aegis.facorreia.com) is connected, then the web's `/e/<id>`. Greyed out with
+       no event selected.
+     - **⌥⌘I** hides the inspector and keeps the selection. A new selection (event, aircraft, base,
+       site, Ask) shows it again, so a click on a marker never seems to do nothing; the web's open
+       question (`i` hides it until pressed again) doesn't arise. Greyed out with nothing to show.
+       Choosing the same event again from the list, search or the toast shows it too; a click on the
+       marker that is already selected doesn't (MapKit reports no new selection), and the toolbar's
+       Show Inspector is the way back. While hidden, ⌘K shows Ask rather than closing it unseen, and
+       Esc puts away the hidden selection and Ask together, so nothing hidden surfaces.
+     - **No time-window menu** (owner, 2026-12-16): see DESIGN §10.
+     - Checked: UI tests on the iPad (`InspectorToolbarTests`); on the Mac by hand through
+       accessibility (System Events): the click and ⌥⌘I hide and show, the layers menu switches a
+       layer. Mac UI tests can't run here: the targets' entitlements need a development certificate.
    - Window: it opened 1121 pt tall, taller than a 1084 pt screen, and could not be made shorter.
      AppKit took the window's minimum from the sidebar measured at almost no width, where the
      vertically fixed texts (stat strip, list footnote) wrap a word per line. The sidebar column now
