@@ -100,6 +100,16 @@ private let firePoints = """
 
     // MARK: Replay (ADR 39)
 
+    @Test func replaySaysWhereTheRecordBegins() async throws {
+        let answer = worldView.replacingOccurrences(
+            of: #""truncated": false"#,
+            with: #""truncated": false, "asOf": "2026-11-14T09:00:00Z", "recordedSince": "2026-11-20T11:25:00Z""#)
+        let (p, _) = provider(["/v1/replay": (.ok, answer)])
+        let at = Date(timeIntervalSince1970: 1_794_646_800) // 2026-11-14T09:00:00Z
+        let frame = try await p.replay(matching: EventQuery(), in: MapViewport(box: .world, zoom: 2), at: at)
+        #expect(frame.recordedSince == Date(timeIntervalSince1970: 1_795_173_900) && frame.isBeforeRecord)
+    }
+
     @Test func replayAsksForTheMinuteWithoutStatusOrWindow() async throws {
         let answer = worldView.replacingOccurrences(of: #""truncated": false"#,
                                                     with: #""truncated": true, "asOf": "2026-11-14T09:00:00Z""#)
@@ -119,7 +129,7 @@ private let firePoints = """
         #expect(q["severity"] == "extreme,severe" && q["kind"] == "forecast,observed,warning" && q["country"] == "CL")
         #expect(q["zoom"] == "2" && q["bbox"] == "-180.0000,-85.0511,180.0000,85.0511")
 
-        #expect(frame.asOf == at)
+        #expect(frame.asOf == at && frame.recordedSince == nil)
         // Events and clusters as they came, and the cut is kept.
         #expect(frame.snapshot.events.count == 1 && frame.snapshot.clusters.count == 1 && frame.snapshot.truncated)
     }

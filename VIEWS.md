@@ -497,7 +497,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      "Armed conflicts · loading…" or "Armed conflicts didn’t load", always over "Conflict data are
      monthly research estimates (UCDP), not live reports.". While our server has never read a layer's
      source (no `lastSuccessAt`), an empty answer reads "· no data yet", never "none in this view",
-     for conflicts, ash and heat alike (2026-12-13: UCDP was down and Ukraine read "none"). The list shows them in their own section
+     for conflicts, ash and heat alike (2026-12-13: UCDP was down and Ukraine read "none"). The Apple app does the same (2026-12-16), and for military bases and historic sites too ("Military bases · no data yet", "Historic sites · no data yet", without "Zoom in to see each site."). The list shows them in their own section
      after the hazards ("Armed conflicts · past 90 days", with how many the map grouped); a row
      carries its dates ("24 Sep · monthly estimate (UCDP)") instead of kind, source and freshness.
      With no hazards in view the list says "No hazards in this view from covered sources." above
@@ -793,8 +793,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
          owner's verdict: "This page shows the event as it was then. Today’s didn’t load."
        - **VoiceOver** hears the new time once the map has changed, not on every step of the slider; a
          time that didn't load; and "Live map" on the way back.
-       - **Limit:** a minute from before the server began recording reads "No active events in this
-         view…", which says more than Shield knows. Fixed once the app reads `recordedSince`.
+       - **Before our record** (2026-12-16): the web's words and rules, from `recordedSince`.
    - **Privacy** (`/privacy`; 2026-12-16: "The site is delivered through Cloudflare", no longer "the
      site and our server": the API isn't behind Cloudflare), a page of the site like the landing page, with no map: linked from the
      footer and from Settings' "On this device". New words, for the owner's verdict: "Aegis Terra has no

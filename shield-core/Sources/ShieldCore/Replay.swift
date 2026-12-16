@@ -95,11 +95,17 @@ public struct ReplayPosition: Sendable, Hashable {
 public struct ReplayFrame: Sendable, Hashable {
     public let snapshot: MapSnapshot
     public let asOf: Date
+    /// The first minute Shield has a record of, while that is less than 90 days back (ADR 39).
+    public let recordedSince: Date?
 
-    public init(snapshot: MapSnapshot, asOf: Date) {
+    public init(snapshot: MapSnapshot, asOf: Date, recordedSince: Date? = nil) {
         self.snapshot = snapshot
         self.asOf = asOf
+        self.recordedSince = recordedSince
     }
+
+    /// Shield wasn't recording yet: the empty frame says nothing about what was active.
+    public var isBeforeRecord: Bool { recordedSince.map { asOf < $0 } ?? false }
 }
 
 /// The server refused the minute itself.
@@ -135,6 +141,18 @@ public enum ReplayWords {
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         return "\(c.day ?? 1) \(months[(c.month ?? 1) - 1]), \(Freshness.utcClock(at))"
     }
+
+    /// Before Shield's record: "Aegis Terra has no record of 6 Dec, 14:00 UTC. It began recording on
+    /// 13 Dec, 11:25 UTC." (agreed with the web, VIEWS.md W10 part 3).
+    public static func noRecord(at: Date, since: Date) -> String {
+        "Aegis Terra has no record of \(time(at)). It began recording on \(time(since))."
+    }
+
+    /// The bar's line, in place of `areasNote`, while it stands before the record.
+    public static func noRecordBefore(_ since: Date) -> String { "No record before \(time(since))." }
+
+    /// The one-row bar's, in place of how long ago.
+    public static let noRecordShort = "No record"
 
     /// "No active events in this view from covered sources at 1 Dec, 14:00 UTC."
     public static func empty(at: Date) -> String {

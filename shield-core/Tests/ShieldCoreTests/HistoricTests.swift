@@ -857,6 +857,8 @@ enum HistoricFixture {
 
         let chips = HistoricFixture.points([HistoricFixture.neuschwanstein, HistoricFixture.fortress])
         #expect(chips.headline(in: belgium, kinds: all) == "Historic sites · 2 in this view")
+        #expect(HistoricFixture.points([]).headline(in: belgium, kinds: all, noData: true) == "Historic sites · no data yet")
+        #expect(chips.headline(in: belgium, kinds: all, noData: true) == "Historic sites · 2 in this view")
         #expect(chips.hint == nil)
 
         let dense = HistoricFixture.points(Array(repeating: HistoricFixture.fortress, count: 1_200))

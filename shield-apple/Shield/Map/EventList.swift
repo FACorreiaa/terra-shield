@@ -36,12 +36,17 @@ struct EventList: View {
                 message {
                     // The list, not the map, so the Sentinel may stand here (DESIGN.md §11).
                     EmptyState {
-                        EmptyViewWords(filtered: !model.shownQuery.isDefault, replayedAt: model.replayFrame?.asOf)
+                        EmptyViewWords(filtered: !model.shownQuery.isDefault, replayed: model.replayFrame)
                     } actions: {
-                        if !model.shownQuery.isDefault {
-                            Button("Reset filters", action: model.resetFilters)
+                        // Before the record neither would find anything.
+                        if model.replayIsBeforeRecord {
+                            Button("Back to live", action: model.endReplay)
+                        } else {
+                            if !model.shownQuery.isDefault {
+                                Button("Reset filters", action: model.resetFilters)
+                            }
+                            Button("Zoom out", action: zoomOut)
                         }
-                        Button("Zoom out", action: zoomOut)
                     }
                 }
             } else {
@@ -199,17 +204,24 @@ struct EventList: View {
 /// be what hides events here (DESIGN.md §15, data honesty).
 struct EmptyViewWords: View {
     var filtered: Bool
-    /// The minute shown, in replay.
-    var replayedAt: Date? = nil
+    /// The frame shown, in replay.
+    var replayed: ReplayFrame? = nil
 
     var body: some View {
-        Text(filtered ? "No events in this view match your filters."
-                      : replayedAt.map { ReplayWords.empty(at: $0) }
-                          ?? "No active events in this view from covered sources.")
+        Text(words)
             .font(ShieldFont.body)
             .foregroundStyle(Color.ink)
         Text("Absence of data is not safety. Official warnings come from national services.")
             .font(ShieldFont.meta)
             .foregroundStyle(Color.muted)
+    }
+
+    private var words: String {
+        // Before Shield's record, filters say nothing either: there is nothing to match.
+        if let replayed, let since = replayed.recordedSince, replayed.isBeforeRecord {
+            return ReplayWords.noRecord(at: replayed.asOf, since: since)
+        }
+        if filtered { return "No events in this view match your filters." }
+        return replayed.map { ReplayWords.empty(at: $0.asOf) } ?? "No active events in this view from covered sources."
     }
 }

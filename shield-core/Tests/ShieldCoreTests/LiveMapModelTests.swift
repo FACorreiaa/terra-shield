@@ -79,6 +79,8 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
     /// The server's clock: a later minute is refused.
     var replayServerNow: Date?
     var replayAnswersAsOf: Date?
+    var replayRecordedSince: Date?
+    var extraSources: [Source] = []
     var liveGeneratedAt = Date(timeIntervalSince1970: 0)
     var replayEvents = [ReplayFixture.then()]
     var offersReplay = true
@@ -92,7 +94,7 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
         if let replayFailure { throw replayFailure }
         if let replayServerNow, at > replayServerNow { throw ReplayRefusal.future }
         return ReplayFrame(snapshot: MapSnapshot(events: replayEvents, clusters: [], truncated: false, generatedAt: at),
-                           asOf: replayAnswersAsOf ?? at)
+                           asOf: replayAnswersAsOf ?? at, recordedSince: replayRecordedSince)
     }
 
     var requests: [MapViewport] { lock.withLock { _requests } }
@@ -105,7 +107,7 @@ final class ScriptedProvider: HazardEventProvider, @unchecked Sendable {
     func sources() async throws -> [Source] {
         if let sourcesFailure { throw sourcesFailure }
         // EONET is stale in the sample sources; USGS is fresh.
-        return SampleData.sources(now: Date(timeIntervalSince1970: 1_794_838_800))
+        return SampleData.sources(now: Date(timeIntervalSince1970: 1_794_838_800)) + extraSources
     }
 
     func snapshot(matching query: EventQuery, in viewport: MapViewport) async throws -> MapSnapshot {

@@ -111,7 +111,8 @@ public struct APIEventProvider: HazardEventProvider {
                     generatedAt: list.generatedAt
                 ),
                 // The server always names the minute; without one it is the minute asked for.
-                asOf: list.asOf ?? at
+                asOf: list.asOf ?? at,
+                recordedSince: list.recordedSince
             )
         case .notModified:
             throw APIError.unexpectedNotModified
