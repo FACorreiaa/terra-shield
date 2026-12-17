@@ -255,7 +255,7 @@ struct HistoricLegend: View {
             .foregroundStyle(model.historicFailed ? Color.warning : Color.ink)
             if let layer = model.historic {
                 // With no data yet, zooming in would find nothing either.
-                let hint = noData(layer) ? nil : layer.hint
+                let hint = emptiness(layer) == .noDataYet ? nil : layer.hint
                 if let text = [hint, showsNote ? layer.note : nil].compactMap({ $0 }).nonEmptyJoined {
                     Text(text)
                         .font(ShieldFont.meta)
@@ -275,9 +275,9 @@ struct HistoricLegend: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Empty here, and the server has never read Wikidata.
-    private func noData(_ layer: HistoricLayer) -> Bool {
-        layer.count(in: model.viewport.box) == 0 && model.neverLoaded(LayerSource.historic)
+    /// Why the view is empty, from Wikidata's state; `.noneInView` while it has sites.
+    private func emptiness(_ layer: HistoricLayer) -> LayerEmptiness {
+        layer.count(in: model.viewport.box) == 0 ? model.emptiness(LayerSource.historic) : .noneInView
     }
 
     private var headline: String {
@@ -286,7 +286,7 @@ struct HistoricLegend: View {
         }
         let line = layer.headline(in: model.viewport.box, kinds: model.historicKinds,
                                   worldHeritageOnly: model.historicWorldHeritageOnly,
-                                  noData: noData(layer))
+                                  empty: emptiness(layer))
         return model.historicFailed ? line + " · couldn’t refresh" : line
     }
 }

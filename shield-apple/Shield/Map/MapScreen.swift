@@ -1241,7 +1241,7 @@ struct MapScreen: View {
             HStack {
                 DetectionLegend(layer: model.detections, failed: model.detectionsFailed,
                                 isLoading: model.phase == .loading,
-                                noData: model.neverLoaded(LayerSource.detections))
+                                empty: model.emptiness(LayerSource.detections))
                 Spacer()
             }
             .transition(.opacity)
@@ -1270,7 +1270,7 @@ struct MapScreen: View {
         if model.showsConflicts {
             HStack {
                 ConflictLegend(count: model.conflicts?.totalCount, truncated: model.conflicts?.truncated ?? false,
-                               failed: model.conflictsFailed, noData: model.neverLoaded(LayerSource.conflicts))
+                               failed: model.conflictsFailed, empty: model.emptiness(LayerSource.conflicts))
                 Spacer()
             }
             .transition(.opacity)
@@ -1278,7 +1278,7 @@ struct MapScreen: View {
         if model.showsAsh {
             HStack {
                 AshLegend(count: model.ash?.events.count, failed: model.ashFailed,
-                          noData: model.neverLoaded(LayerSource.ash))
+                          empty: model.emptiness(LayerSource.ash))
                 Spacer()
             }
             .transition(.opacity)
@@ -1598,7 +1598,7 @@ private struct DetectionLegend: View {
     var layer: DetectionLayer
     var failed: Bool
     var isLoading: Bool
-    var noData = false
+    var empty = LayerEmptiness.noneInView
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -1624,8 +1624,8 @@ private struct DetectionLegend: View {
         } else if isLoading {
             parts.append("Loading…")
         } else {
-            // The server has never read FIRMS: none here would be a claim it can't make.
-            parts.append(noData ? "No data yet" : "None in this view")
+            // Never read, or gone stale: none here would be a claim it can't make.
+            parts.append(empty.sentence)
         }
         if case .points(_, truncated: true) = layer { parts.append("Zoom in for all") }
         return parts.joined(separator: " · ")
@@ -1637,11 +1637,11 @@ private struct ConflictLegend: View {
     var count: Int?
     var truncated = false
     var failed: Bool
-    var noData = false
+    var empty = LayerEmptiness.noneInView
 
     var body: some View {
         LayerLegend(symbol: HazardType.conflict.sfSymbol,
-                    headline: ConflictLayer.headline(count: count, truncated: truncated, failed: failed, noData: noData),
+                    headline: ConflictLayer.headline(count: count, truncated: truncated, failed: failed, empty: empty),
                     note: ConflictLayer.note, failed: failed)
     }
 }
@@ -1681,11 +1681,11 @@ private struct LayerLegend: View {
 private struct AshLegend: View {
     var count: Int?
     var failed: Bool
-    var noData = false
+    var empty = LayerEmptiness.noneInView
 
     var body: some View {
         LayerLegend(symbol: HazardType.volcanicAsh.sfSymbol,
-                    headline: AshLayer.headline(count: count, failed: failed, noData: noData),
+                    headline: AshLayer.headline(count: count, failed: failed, empty: empty),
                     note: AshLayer.note, failed: failed)
     }
 }

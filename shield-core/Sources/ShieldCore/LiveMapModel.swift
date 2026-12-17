@@ -440,13 +440,17 @@ public final class LiveMapModel {
     /// whenever there is one, since it is the fresher.
     private var chosenEvent: HazardEvent?
 
-    /// Selects `event` even if the map doesn't show it.
-    /// Shield's server has never read this source, so its layer being empty says nothing about the
-    /// place (VIEWS.md, the layers' "no data yet"). False until the sources load.
-    public func neverLoaded(_ sourceID: String) -> Bool {
-        sources[sourceID].map { $0.lastSuccessAt == nil } ?? false
+    /// Why a layer fed by `sourceID` would show nothing (VIEWS.md, "no data yet" and "no current
+    /// data"): the server never read the source, it has gone stale (the server's `stale`, else three
+    /// poll intervals without a success), or it is current. An unknown source, as before the sources
+    /// load, claims nothing more than "none in this view".
+    public func emptiness(_ sourceID: String, now: Date = .now) -> LayerEmptiness {
+        guard let source = sources[sourceID] else { return .noneInView }
+        if source.lastSuccessAt == nil { return .noDataYet }
+        return source.isStale(now: now) ? .noCurrentData : .noneInView
     }
 
+    /// Selects `event` even if the map doesn't show it.
     public func select(_ event: HazardEvent) {
         // A frame's copy has the severity of then: kept, it would pass for today's back on the live map.
         let isOfThen = isReplaying && replayFrame?.snapshot.events.contains(event) == true

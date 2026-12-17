@@ -170,8 +170,10 @@ struct BasesLegend: View {
         let shown = n.formatted(.number.locale(Locale(identifier: "en_US")))
         // "Listed": the count takes every base in the box, those MapKit hides where they crowd
         // and those under the sheet included.
-        // The server has never read Wikidata: none here would be a claim it can't make.
-        if n == 0, model.neverLoaded(LayerSource.bases) { return "Military bases · no data yet" }
+        // Wikidata never read, or gone stale: none here would be a claim it can't make.
+        if n == 0, case let empty = model.emptiness(LayerSource.bases), empty != .noneInView {
+            return "Military bases · " + empty.phrase
+        }
         return "Military bases · " + (n == 0 ? "none listed in this view" : "\(shown) listed in this view")
     }
 }

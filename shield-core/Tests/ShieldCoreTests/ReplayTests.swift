@@ -494,27 +494,48 @@ enum ReplayFixture {
         #expect(!ReplayFrame(snapshot: empty, asOf: since.addingTimeInterval(-60), recordedSince: nil).isBeforeRecord)
     }
 
-    @Test func aLayerWhoseSourceNeverLoadedHasNoDataYet() async {
+    @Test func anEmptyLayerSaysWhetherItsSourceIsNeverReadStaleOrCurrent() async {
         let p = ScriptedProvider()
         let base = SampleData.sources(now: now)[0]
-        func source(_ id: String, loaded: Bool) -> Source {
+        func source(_ id: String, lastSuccess: Date?, stale: Bool?) -> Source {
             var s = base
             s.id = id
-            s.lastSuccessAt = loaded ? now : nil
+            s.lastSuccessAt = lastSuccess
+            s.stale = stale
             return s
         }
-        p.extraSources = [source(LayerSource.conflicts, loaded: false), source(LayerSource.ash, loaded: true)]
+        let longAgo = now.addingTimeInterval(-base.pollInterval * 4)
+        p.extraSources = [
+            // Never read wins over the server's stale.
+            source(LayerSource.conflicts, lastSuccess: nil, stale: true),
+            source(LayerSource.ash, lastSuccess: now, stale: false),
+            source(LayerSource.historic, lastSuccess: now, stale: true),
+            // No verdict from the server: three poll intervals without a success.
+            source(LayerSource.bases, lastSuccess: longAgo, stale: nil),
+        ]
         let m = await model(p)
         await m.refreshSources()
-        #expect(m.neverLoaded(LayerSource.conflicts) && !m.neverLoaded(LayerSource.ash))
+        #expect(m.emptiness(LayerSource.conflicts, now: now) == .noDataYet)
+        #expect(m.emptiness(LayerSource.ash, now: now) == .noneInView)
+        #expect(m.emptiness(LayerSource.historic, now: now) == .noCurrentData)
+        #expect(m.emptiness(LayerSource.bases, now: now) == .noCurrentData)
         // Unknown until the sources say: no claim either way.
-        #expect(!m.neverLoaded(LayerSource.historic))
-        #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false, noData: true)
+        #expect(m.emptiness("not-a-source", now: now) == .noneInView)
+    }
+
+    /// The words agreed with the web (VIEWS.md), in its case and order.
+    @Test func theConflictKeySaysWhyItIsEmpty() {
+        #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false, empty: .noDataYet)
                 == "Armed conflicts · no data yet")
+        #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false, empty: .noCurrentData)
+                == "Armed conflicts · no current data")
         #expect(ConflictLayer.headline(count: 0, truncated: false, failed: false)
                 == "Armed conflicts, past 90 days · none in this view")
-        #expect(ConflictLayer.headline(count: 3, truncated: true, failed: false, noData: true)
+        #expect(ConflictLayer.headline(count: 3, truncated: true, failed: false, empty: .noCurrentData)
                 == "Armed conflicts, past 90 days · 3 in this view · zoom in for all")
+        #expect(LayerEmptiness.noCurrentData.sentence == "No current data")
+        #expect(LayerEmptiness.noDataYet.sentence == "No data yet")
+        #expect(LayerEmptiness.noneInView.sentence == "None in this view")
     }
 
     @Test func nothingFadesForASourceThatIsQuietToday() async {
