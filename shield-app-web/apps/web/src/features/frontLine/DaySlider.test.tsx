@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { FeatureCollection } from "geojson";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -11,6 +12,8 @@ import type { FrontLine } from "./frontLineContext.ts";
 import { FrontLineContext } from "./frontLineContext.ts";
 
 const NEWEST = 2;
+/** Places on the map: the slider shows only once there are some. */
+const DRAWN: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function weekOf(body: unknown): FrontWeek {
   const parsed = parseFrontWeek(body);
@@ -27,7 +30,8 @@ function emptyDay(date: string): Record<string, unknown> {
 function front(week: FrontWeek, day: number | undefined, setDay = vi.fn<(day: number) => void>()): FrontLine {
   return {
     week,
-    shapes: undefined,
+    places: DRAWN,
+    loading: false,
     failed: false,
     notYet: false,
     retry: vi.fn<() => void>(),
@@ -97,6 +101,27 @@ describe(DaySlider, () => {
       return text;
     });
     expect(labels).toStrictEqual(["30 Dec", "31 Dec", "1 Jan"]);
+  });
+});
+
+/** The week is here, its places are not yet on the map. */
+function waiting(): FrontLine {
+  return { ...front(weekOf(fixtureBody), NEWEST), places: undefined, loading: true };
+}
+
+describe("daySlider, announced and waiting", () => {
+  afterEach(cleanup);
+
+  it("announces the day a step moves to, as the range itself is not focused", () => {
+    render(<Slider value={front(weekOf(fixtureBody), 1)} />);
+    const region = screen.getByRole("region", { name: "Front line days" });
+    const live = region.querySelector("[aria-live='polite']");
+    expect(live?.textContent).toBe("14 Dec");
+  });
+
+  it("is not there before the week's places are on the map", () => {
+    render(<Slider value={waiting()} />);
+    expect(screen.queryByRole("region", { name: "Front line days" })).toBeNull();
   });
 });
 

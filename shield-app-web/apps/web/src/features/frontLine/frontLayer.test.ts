@@ -8,6 +8,8 @@ import { parseFrontWeek } from "@/domain/frontLine.ts";
 
 import {
   addFrontLayers,
+  drawFront,
+  showDay,
   FRONT_BORDER,
   FRONT_CLICK_LAYERS,
   FRONT_CONTESTED,
@@ -158,27 +160,45 @@ describe(hatchImage, () => {
   });
 });
 
-type FrontTarget = Parameters<typeof addFrontLayers>[0];
+type Canvas = Parameters<typeof drawFront>[0];
 
-/** A map with the given layers already on it, recording where each new layer goes. */
-function fakeMap(
-  existing: readonly string[],
-): FrontTarget & { added: [string, string | undefined][]; images: string[] } {
+interface FakeMap extends Canvas {
+  added: [string, string | undefined][];
+  images: string[];
+  filters: Map<string, unknown>;
+  data: FeatureCollection[];
+}
+
+/** A map with the given layers already on it, recording what the layer does to it. */
+function fakeMap(existing: readonly string[]): FakeMap {
   const added: [string, string | undefined][] = [];
   const images: string[] = [];
+  const filters = new Map<string, unknown>();
+  const data: FeatureCollection[] = [];
   const sources = new Set<string>();
+  const layers = new Set<string>(existing);
   const present = {};
   return {
     added,
     images,
+    filters,
+    data,
     getSource: (id) => (sources.has(id) ? present : undefined),
     addSource: (id) => sources.add(id),
-    hasImage: () => false,
+    hasImage: (id) => images.includes(id),
     addImage: (id) => images.push(id),
-    getLayer: (id) => (existing.includes(id) ? present : undefined),
-    addLayer: (layer, before) => added.push([layer.id, before]),
+    getLayer: (id) => (layers.has(id) ? present : undefined),
+    addLayer: (layer, before) => {
+      layers.add(layer.id);
+      return added.push([layer.id, before]);
+    },
+    setFilter: (id, filter) => filters.set(id, filter),
+    setData: (collection) => data.push(collection),
   };
 }
+
+const PLACES: FeatureCollection = { type: "FeatureCollection", features: [square(709_717, "C")] };
+const LAST_DAY = 2;
 
 describe(addFrontLayers, () => {
   it("goes under a saved region and the hazards when they are already drawn", () => {
@@ -200,5 +220,45 @@ describe(addFrontLayers, () => {
     addFrontLayers(map, 2);
     expect(map.added).toHaveLength(frontLayers().length);
     expect(map.images).toHaveLength(1);
+  });
+});
+
+describe(drawFront, () => {
+  it("adds the layers, hands over the places, and shows the chosen day, not the first", () => {
+    const map = fakeMap(["area-fill"]);
+    drawFront(map, { places: PLACES, day: LAST_DAY, ratio: 1 });
+    expect(map.added).toHaveLength(frontLayers().length);
+    expect(map.data).toStrictEqual([PLACES]);
+    expect(map.filters.get(FRONT_HELD)).toStrictEqual(frontFilters(LAST_DAY)[FRONT_HELD]);
+    expect(map.filters.size).toBe(frontLayers().length);
+  });
+
+  it("empties the layer when there is nothing to draw, as when it is off", () => {
+    const map = fakeMap([]);
+    drawFront(map, { places: undefined, day: undefined, ratio: 1 });
+    expect(map.data).toStrictEqual([{ type: "FeatureCollection", features: [] }]);
+  });
+
+  it("adds back a layer that is missing even though the source is there", () => {
+    const map = fakeMap([]);
+    drawFront(map, { places: PLACES, day: 0, ratio: 1 });
+    const partial = fakeMap(
+      frontLayers()
+        .map((layer) => layer.id)
+        .filter((id) => id !== FRONT_BORDER),
+    );
+    partial.addSource("front-line", { type: "geojson", data: PLACES });
+    drawFront(partial, { places: PLACES, day: 0, ratio: 1 });
+    expect(partial.added.map(([id]) => id)).toStrictEqual([FRONT_BORDER]);
+  });
+});
+
+describe(showDay, () => {
+  it("sets every layer's filter for the day and nothing else", () => {
+    const map = fakeMap([]);
+    drawFront(map, { places: PLACES, day: 0, ratio: 1 });
+    showDay(map, 1);
+    expect(Object.fromEntries(map.filters)).toStrictEqual(frontFilters(1));
+    expect(map.data).toHaveLength(1);
   });
 });

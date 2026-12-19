@@ -87,7 +87,10 @@ function FullSlider(props: StepsProps): ReactElement {
       </div>
       <p className="flex items-baseline justify-between px-3 text-meta leading-tight">
         <span className="text-muted">{dayLabel(days[0]?.date ?? "")}</span>
-        <span className="font-mono text-ink">{chosen}</span>
+        {/* Read when a step button moves it: focus is on the button, not the range. */}
+        <span aria-live="polite" className="font-mono text-ink">
+          {chosen}
+        </span>
         <span className="text-muted">{dayLabel(days[last]?.date ?? "")}</span>
       </p>
     </>

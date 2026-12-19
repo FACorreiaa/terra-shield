@@ -14,17 +14,11 @@ function useOverlayLayers(
   onSelectAircraft: (hex: string) => void,
 ): (map: MapLibreMap, styleEpoch: number) => ReactNode {
   const { list } = useFlightsLayer();
-  const { shown, week, shapes, day } = useFrontLine();
+  const { shown, places, day } = useFrontLine();
   return useCallback(
     (live: MapLibreMap, styleEpoch: number): ReactNode => (
       <>
-        <FrontOnMap
-          map={live}
-          styleEpoch={styleEpoch}
-          week={shown ? week : undefined}
-          shapes={shown ? shapes : undefined}
-          day={day}
-        />
+        <FrontOnMap map={live} styleEpoch={styleEpoch} places={shown ? places : undefined} day={day} />
         <RegionOnMap map={live} styleEpoch={styleEpoch} />
         <FlightsOnMap
           map={live}
@@ -35,7 +29,7 @@ function useOverlayLayers(
         />
       </>
     ),
-    [shown, week, shapes, day, list, aircraftHex, onSelectAircraft],
+    [shown, places, day, list, aircraftHex, onSelectAircraft],
   );
 }
 

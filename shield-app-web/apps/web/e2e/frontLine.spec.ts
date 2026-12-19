@@ -114,6 +114,15 @@ test.describe("front line changes", () => {
     await expect.poll(() => served.weeks).toBeGreaterThan(before);
   });
 
+  test("while its cells load, the key says so and there is no slider yet", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page, { cells: "never" });
+    await page.goto("/map");
+    await toggle(page).click();
+    await expect(legend(page)).toContainText("Front line changes · loading…");
+    await expect(days(page)).toHaveCount(0);
+  });
+
   test("a stale source says no current data", async ({ page }) => {
     await noEvents(page);
     await serveFront(page, { stale: true });

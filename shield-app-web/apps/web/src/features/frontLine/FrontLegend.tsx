@@ -9,12 +9,15 @@ import type { FrontLine } from "./frontLineContext.ts";
 import { useFrontLine } from "./frontLineContext.ts";
 
 /** The legend's first line: the layer's name, or what is wrong with it. */
-function title({ failed, notYet, stale }: FrontLine): string {
+function title({ failed, notYet, loading, stale }: FrontLine): string {
   if (failed) {
     return "Front line changes didn’t load";
   }
   if (notYet) {
     return "Front line changes · no data yet";
+  }
+  if (loading) {
+    return "Front line changes · loading…";
   }
   if (stale) {
     return "Front line changes · no current data";

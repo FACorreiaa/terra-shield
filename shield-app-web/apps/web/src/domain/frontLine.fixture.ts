@@ -9,6 +9,8 @@
  */
 /** Moves to Russia on the last day. */
 const TO_RUSSIA_PLACE = 703_448;
+/** Held by Russia all week. */
+const HELD_PLACE = 709_717;
 /** Moves to Ukraine on the last day. */
 const TO_UKRAINE_PLACE = 704_508;
 
@@ -49,4 +51,33 @@ const fixtureBody = {
   holds: { "703448": "UCR", "709717": "RRR", "704508": "RRU", "712451": "CCC" },
 } as const;
 
-export { fixtureBody };
+/** The fixture cell's corners, near Donetsk. */
+const WEST = 37;
+const EAST = 37.1;
+const SOUTH = 48;
+const NORTH = 48.1;
+
+/** The cells file for the fixture: one cell, for the place held by Russia all week (709717). */
+const fixtureCells = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      id: HELD_PLACE,
+      properties: { name: "Held" },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [WEST, SOUTH],
+            [EAST, SOUTH],
+            [EAST, NORTH],
+            [WEST, SOUTH],
+          ],
+        ],
+      },
+    },
+  ],
+} as const;
+
+export { fixtureBody, fixtureCells };

@@ -94,11 +94,13 @@ interface FrontOptions {
   stale?: boolean;
   /** The week's answer: the week, not loaded yet (404 front_line_unavailable), or a failure. */
   answer?: "week" | "notYet" | "fails";
+  /** `never`: the cells file never arrives, so the layer stays loading. */
+  cells?: "served" | "never";
 }
 
 /** Routes `/v1/sources`, `/v1/front-line` and its shapes, and counts the layer's requests. */
 async function serveFront(page: Page, options: FrontOptions = {}): Promise<FrontServed> {
-  const { listed = true, stale = false, answer = "week" } = options;
+  const { listed = true, stale = false, answer = "week", cells = "served" } = options;
   const served: FrontServed = { weeks: 0, shapes: 0 };
   await page.route("**/v1/sources", (route) => route.fulfill({ json: { sources: listed ? [viina(stale)] : [] } }));
   await page.route("**/v1/front-line", (route) => {
@@ -111,9 +113,12 @@ async function serveFront(page: Page, options: FrontOptions = {}): Promise<Front
     }
     return route.fulfill({ json: week() });
   });
-  await page.route(`**${SHAPES_PATH}`, (route) => {
+  await page.route(`**${SHAPES_PATH}`, async (route) => {
     served.shapes += 1;
-    return route.fulfill({ json: SHAPES });
+    if (cells === "served") {
+      await route.fulfill({ json: SHAPES });
+    }
+    // Otherwise left unanswered: the request stays pending.
   });
   return served;
 }

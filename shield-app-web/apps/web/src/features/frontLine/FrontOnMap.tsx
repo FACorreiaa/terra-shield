@@ -1,56 +1,69 @@
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent, useMemo } from "react";
 
-import type { FrontWeek } from "@/domain/frontLine.ts";
-
-import { addFrontLayers, FRONT_SOURCE, frontFeatures, frontFilters } from "./frontLayer.ts";
+import type { FrontCanvas } from "./frontLayer.ts";
+import { drawFront, FRONT_SOURCE, showDay } from "./frontLayer.ts";
 
 interface FrontOnMapProps {
   map: MapLibreMap;
   /** Bumped each time the style (re)loads: the layers are added again. */
   styleEpoch: number;
-  /** What to draw: nothing while the layer is off, hidden by Replay, or still loading. */
-  week: FrontWeek | undefined;
-  shapes: FeatureCollection | undefined;
+  /** The week's places joined to their cells: none while the layer is off, hidden by Replay, or loading. */
+  places: FeatureCollection | undefined;
   day: number | undefined;
 }
 
-const NOTHING: FeatureCollection = { type: "FeatureCollection", features: [] };
+/** The part of a MapLibre map the layer uses, so the drawing itself is tested without one. */
+function frontCanvas(map: MapLibreMap): FrontCanvas {
+  return {
+    getSource: (id) => map.getSource(id),
+    addSource: (id, source) => map.addSource(id, source),
+    hasImage: (id) => map.hasImage(id),
+    addImage: (id, image, options) => {
+      map.addImage(id, image, options);
+    },
+    getLayer: (id) => map.getLayer(id),
+    addLayer: (layer, before) => map.addLayer(layer, before),
+    setFilter: (id, filter) => {
+      map.setFilter(id, filter);
+    },
+    setData: (data) => map.getSource<GeoJSONSource>(FRONT_SOURCE)?.setData(data),
+  };
+}
 
 /**
  * Front line changes (Ukraine) on the canvas: the week's places, coloured for the chosen day.
- * Renders nothing itself; the map draws it. New data only when the week or its shapes change; the
- * slider swaps filters.
+ * Renders nothing itself; the map draws it. New data only when the places or the style change; the
+ * slider only swaps filters.
  */
-function FrontOnMap({ map, styleEpoch, week, shapes, day }: FrontOnMapProps): undefined {
+function FrontOnMap({ map, styleEpoch, places, day }: FrontOnMapProps): undefined {
+  const canvas = useMemo(() => frontCanvas(map), [map]);
+  // The day as it is now, without redrawing the places each time it moves.
+  const draw = useEffectEvent((into: FrontCanvas, what: FeatureCollection | undefined) => {
+    drawFront(into, { places: what, day, ratio: Math.max(1, Math.round(globalThis.devicePixelRatio)) });
+  });
   useEffect(() => {
     if (styleEpoch === 0) {
       return;
     }
     try {
-      addFrontLayers(map, Math.max(1, Math.round(globalThis.devicePixelRatio)));
-      const data = week === undefined || shapes === undefined ? NOTHING : frontFeatures(week, shapes);
-      void map.getSource<GeoJSONSource>(FRONT_SOURCE)?.setData(data);
+      draw(canvas, places);
     } catch {
-      // A style swapped mid-way (the basemap's fallback) throws; its new epoch draws again.
+      // A style swapped mid-way (the basemap's fallback) throws; its new epoch draws again, adding what is missing.
     }
-  }, [map, styleEpoch, week, shapes]);
+  }, [canvas, styleEpoch, places]);
 
   useEffect(() => {
     if (styleEpoch === 0 || day === undefined) {
       return;
     }
     try {
-      for (const [id, filter] of Object.entries(frontFilters(day))) {
-        if (map.getLayer(id) !== undefined) {
-          map.setFilter(id, filter);
-        }
-      }
+      showDay(canvas, day);
     } catch {
       // As above: the next style's epoch sets them again.
     }
-  }, [map, styleEpoch, day]);
+  }, [canvas, styleEpoch, day]);
   return undefined;
 }
 

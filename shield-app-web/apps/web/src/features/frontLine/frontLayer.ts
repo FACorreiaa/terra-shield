@@ -172,27 +172,65 @@ interface FrontTarget {
   addLayer: (layer: FillLayerSpecification | LineLayerSpecification, before?: string) => unknown;
 }
 
+const NOTHING: FeatureCollection = { type: "FeatureCollection", features: [] };
+
+/** What the layer does to a map beyond adding itself: set its filters and its data. */
+interface FrontCanvas extends FrontTarget {
+  setFilter: (id: string, filter: FilterSpecification) => unknown;
+  /** The layer's GeoJSON source's data. */
+  setData: (data: FeatureCollection) => unknown;
+}
+
 /**
- * The hatch, the source and the layers, once per style, under whatever of a region or the hazards is
- * already drawn (they draw later otherwise, so on top). `ratio`: the screen's pixel ratio, for a sharp hatch.
+ * The hatch, the source and each layer, whichever is missing from this style, under whatever of a
+ * region or the hazards is already drawn (they draw later otherwise, so on top). Guarded one by one,
+ * so a style swap that interrupted it is completed next time. `ratio`: the screen's pixel ratio, for a sharp hatch.
  */
 function addFrontLayers(map: FrontTarget, ratio: number): void {
-  if (map.getSource(FRONT_SOURCE) !== undefined) {
-    return;
-  }
   if (!map.hasImage(HATCH_IMAGE)) {
     map.addImage(HATCH_IMAGE, hatchImage(colorTokens["front-contested"], ratio), { pixelRatio: ratio });
   }
-  map.addSource(FRONT_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  if (map.getSource(FRONT_SOURCE) === undefined) {
+    map.addSource(FRONT_SOURCE, { type: "geojson", data: NOTHING });
+  }
   const below = UNDER.find((id) => map.getLayer(id) !== undefined);
   for (const layer of frontLayers()) {
-    map.addLayer(layer, below);
+    if (map.getLayer(layer.id) === undefined) {
+      map.addLayer(layer, below);
+    }
   }
 }
 
-export type { FrontProperties };
+/** Every layer's filter for day `day`: moving the slider changes only these. */
+function showDay(map: FrontCanvas, day: number): void {
+  for (const [id, filter] of Object.entries(frontFilters(day))) {
+    if (map.getLayer(id) !== undefined) {
+      map.setFilter(id, filter);
+    }
+  }
+}
+
+/** The layer on a (re)loaded style or with new places: added, filled, and on the chosen day at once. */
+interface FrontDraw {
+  /** The week's places joined to their cells; none empties the layer. */
+  places: FeatureCollection | undefined;
+  day: number | undefined;
+  /** The screen's pixel ratio, for a sharp hatch. */
+  ratio: number;
+}
+
+function drawFront(map: FrontCanvas, { places, day, ratio }: FrontDraw): void {
+  addFrontLayers(map, ratio);
+  map.setData(places ?? NOTHING);
+  if (day !== undefined) {
+    showDay(map, day);
+  }
+}
+
+export type { FrontCanvas, FrontProperties };
 export {
   addFrontLayers,
+  drawFront,
   FRONT_BORDER,
   FRONT_CLICK_LAYERS,
   FRONT_CONTESTED,
@@ -207,4 +245,5 @@ export {
   frontFilters,
   frontLayers,
   hatchImage,
+  showDay,
 };
