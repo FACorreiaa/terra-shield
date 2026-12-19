@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,6 +14,8 @@ const get = vi.hoisted(() => {
 });
 
 const SHAPES = { type: "FeatureCollection", features: [] } as const;
+/** Long enough for a stubbed answer to reach the query. */
+const SETTLE_MS = 50;
 
 function path(call: readonly unknown[]): string {
   const [input] = call;
@@ -128,5 +130,32 @@ describe(useFrontData, () => {
     expect(result.current.failed).toBe(false);
     expect(result.current.week).toBeUndefined();
     expect(requested()).toStrictEqual(["/v1/front-line"]);
+  });
+
+  it("doesn't call a loaded layer failed when a later refetch fails", async () => {
+    expect.hasAssertions();
+    const answers: Answers = {
+      "/v1/front-line": () => Response.json(fixtureBody),
+      "/v1/front-line/shapes/3f9ac1.geojson": () => Response.json(SHAPES),
+    };
+    serve(answers);
+    const { result } = setup(true);
+    await waitFor(() => {
+      expect(result.current.shapes).toBeDefined();
+    });
+    answers["/v1/front-line"] = () => Response.json({}, { status: 502 });
+    result.current.retry();
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(3);
+    });
+    // Let the failed answer settle into the query before looking.
+    await act(async () => {
+      // oxlint-disable-next-line promise/avoid-new -- a timer is the only way to wait out the settle
+      await new Promise((resolve) => {
+        setTimeout(resolve, SETTLE_MS);
+      });
+    });
+    expect(result.current.failed).toBe(false);
+    expect(result.current.week?.days).toHaveLength(3);
   });
 });

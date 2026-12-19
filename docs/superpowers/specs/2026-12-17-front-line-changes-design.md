@@ -15,7 +15,7 @@ The point is a calm, honest daily answer to "what moved yesterday?", in the same
   - which places changed on that day, highlighted;
   - a 7-day slider to step through the last seven published days.
 - A one-line daily headline in the bottom sheet (desktop: in a card at the top left).
-- A detail view: the changed places by direction, how many sources agree for each, a rough area with a note on how it's made, and the licence notice.
+- A detail view: the changed places by direction, a rough area with a note on how it's made, and the licence notice.
 - The same feature on web, iPhone/iPad and Mac. Web is built first; Apple copies it.
 
 ## 3. Non-goals

@@ -20,7 +20,7 @@ const get = vi.hoisted(() => {
 
 const SHAPES = { type: "FeatureCollection", features: [] } as const;
 
-function source(id: string): Record<string, unknown> {
+function source(id: string, stale = false): Record<string, unknown> {
   return {
     id,
     name: id,
@@ -28,7 +28,7 @@ function source(id: string): Record<string, unknown> {
     license: "ODbL 1.0",
     attribution: "x",
     enabled: true,
-    stale: false,
+    stale,
     pollIntervalSeconds: 21_600,
   };
 }
@@ -38,10 +38,16 @@ function path(input: unknown): string {
   return new URL(url, "http://localhost").pathname;
 }
 
-function answer(at: string, sources: readonly string[], body: unknown): Response {
+interface Served {
+  sources: readonly string[];
+  body: unknown;
+  stale: boolean;
+}
+
+function answer(at: string, { sources, body, stale }: Served): Response {
   switch (at) {
     case "/v1/sources": {
-      return Response.json({ sources: sources.map((id) => source(id)) });
+      return Response.json({ sources: sources.map((id) => source(id, stale)) });
     }
     case "/v1/front-line": {
       return Response.json(body);
@@ -55,8 +61,8 @@ function answer(at: string, sources: readonly string[], body: unknown): Response
   }
 }
 
-function serve(sources: readonly string[], body: unknown = fixtureBody): void {
-  get.mockImplementation((input) => Promise.resolve(answer(path(input), sources, body)));
+function serve(sources: readonly string[], body: unknown = fixtureBody, stale = false): void {
+  get.mockImplementation((input) => Promise.resolve(answer(path(input), { sources, body, stale })));
 }
 
 function asked(wanted: string): boolean {
@@ -147,6 +153,38 @@ describe(FrontLineProvider, () => {
       result.current.setDay(0);
     });
     expect(result.current.day).toBe(0);
+  });
+
+  it("going back to the newest day follows the next new day again", async () => {
+    expect.hasAssertions();
+    serve(["viina"], { ...fixtureBody, days: fixtureBody.days.slice(0, 2), holds: {} });
+    setFront(true);
+    const { result } = setup();
+    await waitFor(() => {
+      expect(result.current.day).toBe(1);
+    });
+    act(() => {
+      result.current.setDay(0);
+    });
+    act(() => {
+      result.current.setDay(1);
+    });
+    serve(["viina"]);
+    act(() => {
+      result.current.retry();
+    });
+    await waitFor(() => {
+      expect(result.current.day).toBe(2);
+    });
+  });
+
+  it("passes on the server's stale flag", async () => {
+    expect.hasAssertions();
+    serve(["viina"], fixtureBody, true);
+    const { result } = setup();
+    await waitFor(() => {
+      expect(result.current.stale).toBe(true);
+    });
   });
 
   it("follows a new week to its newest day while none was chosen", async () => {

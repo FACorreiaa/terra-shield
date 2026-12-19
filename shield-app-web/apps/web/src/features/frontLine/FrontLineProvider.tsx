@@ -29,7 +29,9 @@ function dayIndex(week: FrontWeek | undefined, chosen: string | undefined): numb
  */
 function FrontLineProvider({ children }: { children: ReactNode }): ReactElement {
   const sources = useSources().data;
-  const available = sources !== undefined && listed(sources).some((source) => source.id === SOURCE_ID);
+  const viina = sources === undefined ? undefined : listed(sources).find((source) => source.id === SOURCE_ID);
+  const available = viina !== undefined;
+  const stale = viina?.stale === true;
   const { front: wanted } = useMapPrefs();
   const replaying = useReplay().at !== undefined;
   const shown = available && wanted && !replaying;
@@ -42,13 +44,15 @@ function FrontLineProvider({ children }: { children: ReactNode }): ReactElement 
   }, [wanted]);
   const setDay = useCallback(
     (index: number) => {
-      setChosen(week?.days[index]?.date);
+      // The newest day is no choice: it stays "newest", so the next published day takes over.
+      const newest = week === undefined ? -1 : week.days.length - 1;
+      setChosen(index === newest ? undefined : week?.days[index]?.date);
     },
     [week],
   );
   const value = useMemo<FrontLine>(
-    () => ({ ...data, available, shown, toggle, day, setDay }),
-    [data, available, shown, toggle, day, setDay],
+    () => ({ ...data, available, shown, toggle, stale, day, setDay }),
+    [data, available, shown, toggle, stale, day, setDay],
   );
   return <FrontLineContext value={value}>{children}</FrontLineContext>;
 }

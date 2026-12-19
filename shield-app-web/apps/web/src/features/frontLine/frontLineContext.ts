@@ -9,6 +9,8 @@ interface FrontLine extends FrontData {
   /** Available, switched on, and not replaying. */
   shown: boolean;
   toggle: () => void;
+  /** The server marks `viina` stale: the legend says "no current data", and `ageLine` may say VIINA went quiet. */
+  stale: boolean;
   /** The chosen day's index in `week.days`: the newest unless one was chosen; none in an empty week. */
   day: number | undefined;
   setDay: (day: number) => void;

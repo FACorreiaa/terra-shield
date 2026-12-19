@@ -126,6 +126,17 @@ describe(parseFrontWeek, () => {
     expect(parsed({ ...fixtureBody, days: [], holds: {} }).days).toStrictEqual([]);
   });
 
+  it("reads a null names credit as none, not as a broken answer", () => {
+    // A Go pointer field without omitempty sends JSON null; read from text, as the app reads it.
+    const text = JSON.stringify(fixtureBody).replace('"Place names: GeoNames (CC BY 4.0)"', "null");
+    const body: unknown = JSON.parse(text);
+    expect(parsed(body).attribution.namesCredit).toBeUndefined();
+  });
+
+  it("rejects an answer whose every holds row is the wrong length", () => {
+    expect(parseFrontWeek({ ...fixtureBody, holds: { "1": "UUURRRR", "2": "RRRRRRR" } })).toBeUndefined();
+  });
+
   it("has no names credit when the server sends none", () => {
     const { namesCredit: _dropped, ...attribution } = fixtureBody.attribution;
     expect(parsed({ ...fixtureBody, attribution }).attribution.namesCredit).toBeUndefined();
@@ -153,16 +164,20 @@ describe(changeCodes, () => {
 });
 
 describe(ageLine, () => {
-  // Callers pass useServerNow() (src/lib/serverClock.ts), never new Date().
-  it("says about a day behind until the newest day is over 3 days old", () => {
-    expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-18T23:00:00Z"))).toBe(FRONT_FIXED_LINE);
-    expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-19T00:00:00Z"))).toBe(
+  // `stale` is the server's flag for viina (/v1/sources): a wrong device clock alone can't trip the line.
+  it("says about a day behind while the server doesn't call viina stale", () => {
+    expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-25T00:00:00Z"), false)).toBe(FRONT_FIXED_LINE);
+  });
+
+  it("says VIINA has not published once the server calls it stale and the newest day is over 3 days old", () => {
+    expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-18T23:00:00Z"), true)).toBe(FRONT_FIXED_LINE);
+    expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-19T00:00:00Z"), true)).toBe(
       "Places, not exact front lines. VIINA has not published since 15 Dec.",
     );
   });
 
   it("keeps the fixed line for an empty week", () => {
-    expect(ageLine({ ...parsed(), days: [] }, new Date("2026-12-19T00:00:00Z"))).toBe(FRONT_FIXED_LINE);
+    expect(ageLine({ ...parsed(), days: [] }, new Date("2026-12-19T00:00:00Z"), true)).toBe(FRONT_FIXED_LINE);
   });
 });
 

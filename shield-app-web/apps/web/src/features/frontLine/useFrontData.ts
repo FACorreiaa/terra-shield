@@ -49,7 +49,8 @@ function useFrontData(shown: boolean): FrontData {
     week: week.data ?? undefined,
     shapes: shapes.data,
     notYet: week.data === null,
-    failed: week.isError || shapes.isError,
+    // A failed refetch keeps the last answer: only a query with nothing to show has failed.
+    failed: (week.isError && week.data === undefined) || (shapes.isError && shapes.data === undefined),
     retry,
   };
 }

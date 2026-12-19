@@ -71,7 +71,8 @@ const credit = z.object({
   citation: z.string(),
   sourceUrl: z.string(),
   uses: z.string(),
-  namesCredit: z.string().optional(),
+  // A Go pointer without omitempty sends null: that is "no credit", not a broken answer.
+  namesCredit: z.string().nullish(),
 });
 const envelope = z.object({
   version: z.string(),
@@ -102,12 +103,18 @@ function parseFrontWeek(body: unknown): FrontWeek | undefined {
     return undefined;
   }
   const { version, attribution, shapes, days, holds } = result.data;
+  const kept = readHolds(holds, days.length);
+  // One bad row is dropped; every row dropped means the codes and days disagree, and a map
+  // showing nothing held would be wrong rather than empty.
+  if (kept.size === 0 && Object.keys(holds).length > 0) {
+    return undefined;
+  }
   return {
     version,
     days: days.map(({ date, toRussia, toUkraine, areaKm2 }) => ({ date, changes: { toRussia, toUkraine }, areaKm2 })),
-    holds: readHolds(holds, days.length),
+    holds: kept,
     shapesUrl: shapes,
-    attribution: { ...attribution, namesCredit: attribution.namesCredit },
+    attribution: { ...attribution, namesCredit: attribution.namesCredit ?? undefined },
   };
 }
 
@@ -172,10 +179,14 @@ const MS_PER_DAY = 86_400_000;
 /** VIINA publishes about daily; past this many days without a new one, the line says so. */
 const SILENT_DAYS = 3;
 
-/** The always-visible line; `now` is the server's time, so a wrong device clock can't trip it. */
-function ageLine(week: FrontWeek, now: Date): string {
+/**
+ * The always-visible line. It says VIINA has gone quiet only when the server marks `viina` stale
+ * (/v1/sources) and the newest day is over 3 days before `now`: a wrong device clock alone, or a
+ * failed poll alone, can't make that claim.
+ */
+function ageLine(week: FrontWeek, now: Date, stale: boolean): string {
   const newest = week.days.at(-1);
-  if (newest === undefined) {
+  if (newest === undefined || !stale) {
     return FRONT_FIXED_LINE;
   }
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());

@@ -55,7 +55,7 @@ All paths below are relative to `shield-app-web/apps/web/` unless they start wit
    - A changed place missing from the shapes file is listed as "Unnamed place" without a map link.
    - Tested in Tasks 1 and 6.
 5. **Replay starts while the detail is open.** The detail closes, the layer hides, and the switch goes with the other layers' switches. When Replay ends, the layer comes back on the same day. Tested in Task 3 (layer and switch) and Task 6 (open detail).
-6. **A wrong device clock.** "VIINA has not published since …" must never appear just because the phone's clock runs ahead. `ageLine` takes the server's time (`useServerNow` from `src/lib/serverClock.ts`), never `new Date()`. Tested in Task 1 (pure input) and Task 3 (the legend passes `useServerNow()`).
+6. **A wrong device clock.** "VIINA has not published since …" must never appear just because the phone's clock runs ahead. `ageLine(week, now, stale)` says it only when the server marks `viina` stale (`useFrontLine().stale`, from `/v1/sources`) and the newest day is over 3 days old. (`useServerNow` alone is not enough: its skew is only learnt from Replay.) Tested in Task 1 and Task 2.
 
 ---
 
@@ -169,7 +169,7 @@ test("changeCodes marks each day's change", () => {
   // fixture place 703448 went U→C on day 1 and C→R on day 2
   expect(changeCodes(week, 703448)).toBe("-CR");
 });
-// callers pass useServerNow() (src/lib/serverClock.ts), never new Date()
+// third argument: the server's stale flag for viina (see Review Focus 6)
 test("ageLine: about a day behind, until the newest day is over 3 days old", () => {
   expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-18T23:00:00Z"))).toBe(FRONT_FIXED_LINE);
   expect(ageLine(weekEnding("2026-12-15"), new Date("2026-12-19T00:00:00Z")))
@@ -195,12 +195,12 @@ test("no war words in any copy", () => {
 **Files:**
 - Create:
   - `src/features/frontLine/frontApi.ts`
-  - `src/features/frontLine/useFrontLine.ts`
+  - `src/features/frontLine/useFrontData.ts` (the data hook; `useFrontLine` is the context hook in `frontLineContext.ts`)
   - `src/features/frontLine/frontLineContext.ts`
   - `src/features/frontLine/FrontLineProvider.tsx`
 - Modify:
   - `src/features/map/mapPrefs.ts`: add `front: z.boolean().default(false)`, keeping version 1 (the default keeps old saves valid), plus `setFront(on: boolean)`.
-  - `src/app/shell/MapProviders.tsx`: wrap the tree with `FrontLineProvider`, next to `FlightsProvider`.
+  - `src/app/shell/LiveMapProvider.tsx`: wrap the children of `FlightsProvider` with `FrontLineProvider`.
 - Test: `src/features/frontLine/useFrontLine.test.tsx`, `src/features/map/mapPrefs.test.ts` (add cases)
 
 **Interfaces:**
@@ -294,7 +294,7 @@ test("no war words in any copy", () => {
   - `front-contested` fill with `fill-pattern: "front-hatch"`
   - `front-changed` fill: `match` on the day's `c` → `frontToRussia` / `frontToUkraine`
   - `front-border` line, thin, place-border token
-  - `front-outline` line, 2 px: `match` on `c` → `R`/`U`/`C`, using the three change tokens
+  - `front-outline` line, 2 px: `match` on `c` → `R`/`U`, using the two change tokens
 - [ ] **Step 2: Write the failing e2e tests** in `e2e/frontLine.spec.ts`:
   - `"no switch while the server doesn't list viina"`
   - `"legend says 'Contested, or the two maps differ'"`
