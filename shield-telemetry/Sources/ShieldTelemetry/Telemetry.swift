@@ -56,7 +56,7 @@ public enum Telemetry {
         if postHogSetUp { PostHogSDK.shared.optOut() }
     }
 
-    /// Crashes, app hangs and errors only: no performance tracing, no screenshots or view
+    /// Crashes, app hangs and errors only: no sessions, no performance tracing, no screenshots or view
     /// hierarchy, no breadcrumbs (they would carry request URLs and screen names), and nothing
     /// about the person. Pattern: apps/aaru/aaru-ios/Aaru/CrashReporting.swift.
     private static func startCrashReports(dsn: String, environment: String) {
@@ -75,6 +75,9 @@ public enum Telemetry {
             options.attachViewHierarchy = false
             #endif
             options.enableAppHangTracking = true
+            // No session counts (release health): they would add a per-install ID to every
+            // launch, and the privacy page promises crash reports only (owner, 2026-12-19).
+            options.enableAutoSessionTracking = false
             options.beforeSend = { event in
                 event.user = nil
                 event.request = nil
