@@ -75,7 +75,7 @@ function FrontLegend({ front }: { front: FrontLine }): ReactElement {
           href={week.attribution.licenseUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-meta text-muted underline decoration-hairline-strong underline-offset-2 hover:text-ink"
+          className="text-micro text-muted underline decoration-hairline-strong underline-offset-2 hover:text-ink"
         >
           {week.attribution.notice}
         </a>
