@@ -1,5 +1,10 @@
 import type { Feature, FeatureCollection } from "geojson";
-import type { FillLayerSpecification, FilterSpecification, LineLayerSpecification } from "maplibre-gl";
+import type {
+  FillLayerSpecification,
+  FilterSpecification,
+  LineLayerSpecification,
+  GeoJSONSourceSpecification,
+} from "maplibre-gl";
 
 import { alphaTokens, colorTokens } from "@/design/tokens.gen.ts";
 import type { FrontWeek } from "@/domain/frontLine.ts";
@@ -122,6 +127,12 @@ function frontLayers(): (FillLayerSpecification | LineLayerSpecification)[] {
   ];
 }
 
+interface HatchImage {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
 const HATCH_SIZE = 8;
 const STRIPE_WIDTH = 2;
 const RGBA = 4;
@@ -132,7 +143,7 @@ const HEX_BYTE = 2;
 const CHANNEL_STARTS = [0, 1, 2].map((index) => 1 + index * HEX_BYTE);
 
 /** Diagonal stripes in a `#RRGGBB` token at the hatch's opacity: a tile MapLibre repeats. */
-function hatchImage(color: string, ratio: number): { width: number; height: number; data: Uint8Array } {
+function hatchImage(color: string, ratio: number): HatchImage {
   const size = HATCH_SIZE * ratio;
   const stripe = STRIPE_WIDTH * ratio;
   const rgb = CHANNEL_STARTS.map((start) => Number.parseInt(color.slice(start, start + HEX_BYTE), HEX_RADIX));
@@ -148,8 +159,40 @@ function hatchImage(color: string, ratio: number): { width: number; height: numb
   return { width: size, height: size, data };
 }
 
+/** Under a saved region's outline and every hazard: the places are context, the hazards the subject. */
+const UNDER = ["region-fill", "area-fill"] as const;
+
+/** What `addFrontLayers` uses of a map; a MapLibre map is one. */
+interface FrontTarget {
+  getSource: (id: string) => unknown;
+  addSource: (id: string, source: GeoJSONSourceSpecification) => unknown;
+  hasImage: (id: string) => boolean;
+  addImage: (id: string, image: HatchImage, options: { pixelRatio: number }) => unknown;
+  getLayer: (id: string) => unknown;
+  addLayer: (layer: FillLayerSpecification | LineLayerSpecification, before?: string) => unknown;
+}
+
+/**
+ * The hatch, the source and the layers, once per style, under whatever of a region or the hazards is
+ * already drawn (they draw later otherwise, so on top). `ratio`: the screen's pixel ratio, for a sharp hatch.
+ */
+function addFrontLayers(map: FrontTarget, ratio: number): void {
+  if (map.getSource(FRONT_SOURCE) !== undefined) {
+    return;
+  }
+  if (!map.hasImage(HATCH_IMAGE)) {
+    map.addImage(HATCH_IMAGE, hatchImage(colorTokens["front-contested"], ratio), { pixelRatio: ratio });
+  }
+  map.addSource(FRONT_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const below = UNDER.find((id) => map.getLayer(id) !== undefined);
+  for (const layer of frontLayers()) {
+    map.addLayer(layer, below);
+  }
+}
+
 export type { FrontProperties };
 export {
+  addFrontLayers,
   FRONT_BORDER,
   FRONT_CLICK_LAYERS,
   FRONT_CONTESTED,

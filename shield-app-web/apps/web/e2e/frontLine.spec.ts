@@ -168,3 +168,31 @@ test.describe("front line changes on a phone", () => {
     expect((key?.x ?? 0) + (key?.width ?? 0)).toBeLessThanOrEqual(controls?.x ?? 0);
   });
 });
+
+test.describe("front line changes on a short phone (iPhone SE)", () => {
+  test.use({ viewport: { width: 375, height: 568 }, hasTouch: true });
+
+  test("with its switch and slider in, every control stays above the sheet and can be pressed", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).tap();
+    await expect(days(page)).toBeVisible();
+    const zoomOut = page.locator("button[aria-label='Zoom out']");
+    await zoomOut.scrollIntoViewIfNeeded();
+    const handle = await page.getByRole("button", { name: /^Resize sheet/u }).boundingBox();
+    const box = await zoomOut.boundingBox();
+    expect((box?.y ?? Number.POSITIVE_INFINITY) + (box?.height ?? 0)).toBeLessThanOrEqual(handle?.y ?? 0);
+    // Full size, the column scrolling rather than squeezing them (44 px, DESIGN.md §14).
+    const heights = await page
+      .getByTestId("map-controls-scroller")
+      .getByRole("button")
+      .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().height)));
+    expect(heights.filter((height) => height < 44)).toStrictEqual([]);
+    const onTop = await zoomOut.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    expect(onTop).toBe(true);
+  });
+});

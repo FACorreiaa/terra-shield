@@ -7,6 +7,7 @@ import type { FrontWeek } from "@/domain/frontLine.ts";
 import { parseFrontWeek } from "@/domain/frontLine.ts";
 
 import {
+  addFrontLayers,
   FRONT_BORDER,
   FRONT_CLICK_LAYERS,
   FRONT_CONTESTED,
@@ -154,5 +155,50 @@ describe(hatchImage, () => {
 
   it("scales with the screen", () => {
     expect(hatchImage(colorTokens["front-contested"], 2).width).toBe(16);
+  });
+});
+
+type FrontTarget = Parameters<typeof addFrontLayers>[0];
+
+/** A map with the given layers already on it, recording where each new layer goes. */
+function fakeMap(
+  existing: readonly string[],
+): FrontTarget & { added: [string, string | undefined][]; images: string[] } {
+  const added: [string, string | undefined][] = [];
+  const images: string[] = [];
+  const sources = new Set<string>();
+  const present = {};
+  return {
+    added,
+    images,
+    getSource: (id) => (sources.has(id) ? present : undefined),
+    addSource: (id) => sources.add(id),
+    hasImage: () => false,
+    addImage: (id) => images.push(id),
+    getLayer: (id) => (existing.includes(id) ? present : undefined),
+    addLayer: (layer, before) => added.push([layer.id, before]),
+  };
+}
+
+describe(addFrontLayers, () => {
+  it("goes under a saved region and the hazards when they are already drawn", () => {
+    const map = fakeMap(["region-fill", "area-fill", "events"]);
+    addFrontLayers(map, 1);
+    expect(new Set(map.added.map(([, before]) => before))).toStrictEqual(new Set(["region-fill"]));
+  });
+
+  it("goes under the hazards' first layer with no region", () => {
+    const map = fakeMap(["area-fill", "events"]);
+    addFrontLayers(map, 1);
+    expect(map.added.map(([id]) => id)).toStrictEqual(frontLayers().map((layer) => layer.id));
+    expect(new Set(map.added.map(([, before]) => before))).toStrictEqual(new Set(["area-fill"]));
+  });
+
+  it("is added once per style", () => {
+    const map = fakeMap([]);
+    addFrontLayers(map, 2);
+    addFrontLayers(map, 2);
+    expect(map.added).toHaveLength(frontLayers().length);
+    expect(map.images).toHaveLength(1);
   });
 });

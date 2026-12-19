@@ -20,6 +20,19 @@ interface FrontData {
   retry: () => void;
 }
 
+function isWeek(value: unknown): value is FrontWeek {
+  return typeof value === "object" && value !== null && "version" in value && "shapesUrl" in value;
+}
+
+/**
+ * The old answer when the new one is the same VIINA release with the same shapes file: the same
+ * week, so the map isn't handed ~6,000 shapes again each hour. TanStack's own sharing can't see
+ * into the week's Map.
+ */
+function sameWeek(old: unknown, next: unknown): unknown {
+  return isWeek(old) && isWeek(next) && old.version === next.version && old.shapesUrl === next.shapesUrl ? old : next;
+}
+
 /** The week while the layer is on, then its shapes, which are kept for good under their address. */
 function useFrontData(shown: boolean): FrontData {
   const week = useQuery({
@@ -28,6 +41,7 @@ function useFrontData(shown: boolean): FrontData {
     enabled: shown,
     staleTime: WEEK_MS,
     refetchInterval: WEEK_MS,
+    structuralSharing: sameWeek,
   });
   const url = week.data?.shapesUrl;
   const shapes = useQuery({

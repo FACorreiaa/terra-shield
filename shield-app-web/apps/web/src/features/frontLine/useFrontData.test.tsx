@@ -158,4 +158,46 @@ describe(useFrontData, () => {
     expect(result.current.failed).toBe(false);
     expect(result.current.week?.days).toHaveLength(3);
   });
+
+  it("keeps the same week when a refetch brings the same version, so the map is not redrawn", async () => {
+    expect.hasAssertions();
+    serve({
+      "/v1/front-line": () => Response.json(fixtureBody),
+      "/v1/front-line/shapes/3f9ac1.geojson": () => Response.json(SHAPES),
+    });
+    const { result } = setup(true);
+    await waitFor(() => {
+      expect(result.current.shapes).toBeDefined();
+    });
+    const first = result.current.week;
+    result.current.retry();
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      // oxlint-disable-next-line promise/avoid-new -- a timer is the only way to wait out the settle
+      await new Promise((resolve) => {
+        setTimeout(resolve, SETTLE_MS);
+      });
+    });
+    expect(result.current.week).toBe(first);
+  });
+
+  it("takes the new week when its version changes", async () => {
+    expect.hasAssertions();
+    const answers: Answers = {
+      "/v1/front-line": () => Response.json(fixtureBody),
+      "/v1/front-line/shapes/3f9ac1.geojson": () => Response.json(SHAPES),
+    };
+    serve(answers);
+    const { result } = setup(true);
+    await waitFor(() => {
+      expect(result.current.shapes).toBeDefined();
+    });
+    answers["/v1/front-line"] = () => Response.json({ ...fixtureBody, version: "20261217053606977543" });
+    result.current.retry();
+    await waitFor(() => {
+      expect(result.current.week?.version).toBe("20261217053606977543");
+    });
+  });
 });
