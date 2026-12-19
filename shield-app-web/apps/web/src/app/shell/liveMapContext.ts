@@ -27,7 +27,11 @@ interface LiveMap {
   aircraftHex: string | undefined;
   /** Selects an aircraft, clearing the event, or clears it with `undefined`. */
   selectAircraft: (hex: string | undefined) => void;
-  /** An event or an aircraft is selected: the inspector and the sheet show its detail. */
+  /** The front line day whose changes are open (`YYYY-MM-DD`): never with an event or an aircraft. */
+  frontDate: string | undefined;
+  /** Opens a day's front line changes, clearing the event and the aircraft, or closes them with `undefined`. */
+  selectFront: (date: string | undefined) => void;
+  /** An event, an aircraft or a front line day is selected: the inspector and the sheet show its detail. */
   inspecting: boolean;
   /** The selected event: the map's copy, else the detail's, else as last seen once gone. */
   selected: HazardEvent | undefined;
@@ -88,5 +92,33 @@ function useLiveMap(): LiveMap {
   return value;
 }
 
+type Open = Pick<LiveMap, "selectedId" | "aircraftHex" | "frontDate">;
+type Closable = Open & Pick<LiveMap, "select" | "selectAircraft" | "selectFront">;
+
+/**
+ * What the detail shows, by one key: an event, an aircraft or a front line day. The phone sheet
+ * lifts from peek when it changes, so a tap on the map shows what it opened.
+ */
+function openSelection({ selectedId, aircraftHex, frontDate }: Open): string | undefined {
+  return selectedId ?? aircraftHex ?? (frontDate === undefined ? undefined : `front ${frontDate}`);
+}
+
+/** Esc: closes the open event, aircraft or front line day; false when none was open. */
+function closeSelection(live: Closable): boolean {
+  if (live.selectedId !== undefined) {
+    live.select(undefined);
+    return true;
+  }
+  if (live.aircraftHex !== undefined) {
+    live.selectAircraft(undefined);
+    return true;
+  }
+  if (live.frontDate !== undefined) {
+    live.selectFront(undefined);
+    return true;
+  }
+  return false;
+}
+
 export type { LiveMap };
-export { LiveMapContext, useLiveMap };
+export { closeSelection, LiveMapContext, openSelection, useLiveMap };

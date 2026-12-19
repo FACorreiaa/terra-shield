@@ -211,8 +211,10 @@ z8, no POIs). Attribution stays visible bottom-right.
 - **Known deviation:** clusters and the extreme halo are DOM elements (real buttons, CSS
   animation), so they draw above the canvas point markers rather than under them.
 
-**Layers, bottom to top:** basemap → event areas (polygons, by kind §5) → FIRMS
-detections → clusters → point markers → selection ring → user location (accent).
+**Layers, bottom to top:** basemap → front line changes (Ukraine, opt-in, §10.10) → event
+areas (polygons, by kind §5) → FIRMS detections → clusters → point markers → selection ring →
+user location (accent). The front line layer sits under everything that can be selected, so a
+hazard over a changed place always wins the tap.
 
 **Clusters:** a circle in `panel` with a 2 px ring in the **highest severity inside**, the count
 in `ink` mono, and a severity-coloured arc segment proportional to the share at that severity.
@@ -468,6 +470,42 @@ taps Locate.
   The conversation stays for this launch only; the app does not restore it.
 - **Accessibility:** VoiceOver reads an answer once it is finished, not each piece as it streams. Reduce
   Motion makes Ask's map moves jump instead of fly.
+
+### 10.10 Front line changes (Ukraine)
+*"Which places changed hands yesterday?" from VIINA's daily coding of two public maps. Spec:
+`docs/superpowers/specs/2026-12-17-front-line-changes-design.md`.*
+
+- **Data:** `GET /v1/front-line` (the last seven published days) and the shapes file it names,
+  fetched once per file. The layer exists only while `/v1/sources` lists `viina`; production keeps
+  it off until VIINA answers (spec §6.6), so no app release is needed to switch it on.
+- **Switch:** "Front line changes (Ukraine)" with the other layers; off by default, remembered, and
+  gone during Replay (spec §6.8).
+- **Map:** held by Russia on the chosen day in a faint `front-held` fill; contested, or the two maps
+  differ, hatched in `front-contested`; changed that day in a bright fill with a 2 px outline,
+  `front-to-russia` or `front-to-ukraine`; every drawn place keeps a thin `front-border` edge.
+  Places held by Ukraine have no fill.
+- **Key:** the four swatches ("Held by Russia", "Contested, or the two maps differ", "Changed to
+  Russia", "Changed to Ukraine"), the line "Places, not exact front lines. About one day behind.",
+  and the ODbL notice as a link.
+- **Day slider:** in the Replay bar's place (under the capsule on a phone, along the map's bottom on
+  desktop; one row with the phone's sheet up). Steps over published days, newest chosen. "A day
+  earlier", "A day later", the range named "Front line day", the group "Front line days".
+- **Headline:** "7 places changed hands" over "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA",
+  or "No places changed hands · as of 15 Dec, VIINA". Desktop: a card under the Summary card. Phone:
+  a row in the sheet's strip from half height up; at peek the sheet keeps its one line and the key
+  stays on the map.
+- **Detail** (inspector / sheet), from the headline or a press on a changed place: "Changed hands,
+  15 Dec"; the source line and "Built from DeepStateMap and UAControlMap"; "To Russia · 5" and
+  "To Ukraine · 2" with one row per place name (an empty group is left out; a place without a shape
+  reads "Unnamed place" and is not a button; a row press centres the map on it); "No places changed
+  hands" on a quiet day; "Rough area" rows ("To Russia ≈ 40 km²", "under 10 km²") with the area note
+  directly under them, only when some area changed; the revision note, the ODbL notice, "VIINA on
+  GitHub", and the place names credit when the answer carries one. Replay or switching the layer
+  off closes it; closing hands focus back to the headline.
+- **States (key title):** "Front line changes · no data yet" (the server hasn't loaded VIINA, or has
+  no days), "Front line changes · loading…" (no slider until places are drawn), "Front line changes
+  didn’t load" with Retry, announced once, "Front line changes · no current data" (source stale). A
+  join that matches none of the week's places counts as didn’t load, never as an empty map.
 
 ---
 

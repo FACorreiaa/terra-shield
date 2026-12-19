@@ -7,7 +7,7 @@ import { mapPrefs } from "@/features/map/mapPrefs.ts";
 import { fitWorld } from "@/features/map/useHazardMap.ts";
 
 import type { LiveMap } from "./liveMapContext.ts";
-import { useLiveMap } from "./liveMapContext.ts";
+import { closeSelection, useLiveMap } from "./liveMapContext.ts";
 import type { MapSearch } from "./mapSearchContext.ts";
 import { useMapSearch } from "./mapSearchContext.ts";
 import type { Section } from "./sections.ts";
@@ -80,21 +80,13 @@ const HANDLERS: Readonly<Record<Shortcut["action"], Handler>> = {
   },
   next: (context) => step(context, 1),
   previous: (context) => step(context, -1),
-  // Search, then the event, then the country or saved region (MapScreen.swift).
+  // Search, then the event, aircraft or front line day, then the country or saved region (MapScreen.swift).
   clear: ({ live, search, closePage }) => {
     if (search.active) {
       search.end();
       return true;
     }
-    if (live.selectedId !== undefined) {
-      live.select(undefined);
-      return true;
-    }
-    if (live.aircraftHex !== undefined) {
-      live.selectAircraft(undefined);
-      return true;
-    }
-    return closePage();
+    return closeSelection(live) || closePage();
   },
   source: ({ live: { selected, sources, detail } }) => {
     const source = selected === undefined ? undefined : sourceOf(selected, sources, detail);

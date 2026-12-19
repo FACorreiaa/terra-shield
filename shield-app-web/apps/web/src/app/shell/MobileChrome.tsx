@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { BottomSheet } from "./BottomSheet.tsx";
 import type { Insets } from "./insets.ts";
-import { useLiveMap } from "./liveMapContext.ts";
+import { openSelection, useLiveMap } from "./liveMapContext.ts";
 import { PhoneTopStack } from "./PhoneParts.tsx";
 import { SheetBody } from "./SheetBody.tsx";
 import type { Detent } from "./sheetDetents.ts";
@@ -24,9 +24,8 @@ interface MobileChromeProps {
  * to medium to show it; searching opens it to large.
  */
 function MobileChrome({ children, onInsets }: MobileChromeProps): ReactElement {
-  // An event or an aircraft: either lifts the sheet to show its detail.
-  const { selectedId: eventId, aircraftHex } = useLiveMap();
-  const selectedId = eventId ?? aircraftHex;
+  // An event, an aircraft or a front line day: each lifts the sheet to show its detail.
+  const selectedId = openSelection(useLiveMap());
   // A shared link opens with its event at half height, as a selection made here would.
   const [detent, setDetent] = useState<Detent>(selectedId === undefined ? "peek" : "medium");
   const [shownId, setShownId] = useState(selectedId);

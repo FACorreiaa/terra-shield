@@ -22,6 +22,7 @@ routes are those in `docs/ARCHITECTURE.md` §4. If a route changes there, update
 | Settings | From capsule | ⌘, window | `/settings` | (local) | MVP |
 | Ask (ADR 40) | Capsule button → takes over the sheet at medium | Toolbar button, ⌘K → inspector | Not built (web waits on the owner's queue) | `GET /v1/agent`, `POST /v1/agent/messages` (SSE), `DELETE /v1/agent/conversations/{id}` | MVP (last feature before release) |
 | Saved regions | Sheet header bookmark | Sidebar "Saved regions" | `/saved`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: none | **Phase 3, gated**; web built now |
+| Front line changes (Ukraine) | Map layer; headline in the sheet; detail as a sheet route | Map layer; card under the stat card; detail in the inspector | Same; off in production until VIINA answers | `GET /v1/front-line`, its shapes file | Opt-in layer |
 | Alert center | Sheet header bell | Sidebar "Alerts" | `/alerts`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: `/v1/stream` | **Phase 3, gated**; web built now |
 
 The iPhone has no tab bar: the map keeps the screen and everything else is a sheet route. The macOS sidebar order
@@ -113,7 +114,19 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      cluster members. Clusters carry no kind and sometimes no severity split, so those cells
      read "12+" or "–" instead of guessing. Cells are display-only until S3.3 gives them a filter.
    - `EventList` (`EventRow`s, most severe first, then newest) is the map's accessible
-     alternative. Clustered events are not listed; a footnote says how many.
+     alternative. Clustered events are not listed; a footnote says how many: "Tap a circle to
+     list them." ("Click" on the Mac), or "Zoom in to list them." in Replay.
+   - **Circle list (Apple, #173, 2026-12-19).** Tapping a live server circle opens the sheet at half
+     height (iPad and Mac: the sidebar's Monitor section, showing a hidden sidebar) with "N events
+     here", the countries ("A, B and C", or "… and N more"), "Zoom in here" and the rows, most severe
+     first. A row opens the event; "Zoom in here" frames the circle and closes the list; a filter or
+     section change closes it. Replay circles and conflict circles still zoom. Membership is worked
+     out on the client: fetch the circle's bbox padded by 0.0002° a side (clamped to ±180/±90) at
+     zoom 6 with the snapshot's own filters, then keep the events whose centroid falls in the circle
+     centroid's 64 px cell at the snapshot's zoom (the cell rule of the backend's cluster.go). The
+     pad matters: the API rounds the bbox to 4 decimals, so edge events fell out. A truncated answer
+     that leaves fewer than the circle's count reads "Showing the N most severe of M. Zoom in for
+     all." **Web still zooms on every circle** until the owner says it should follow.
    - iPhone (compact width): a sheet with three detents. Peek is `MapSearchField` over the
      compact `StatStrip` (≈ 96 pt, measured, so it follows Dynamic Type), medium is the full
      strip and the list or the selected event, large is the same with room for S3.5's detail.
@@ -963,6 +976,25 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
       the detail in the same panel with "‹ Ask". Still drafts: the `sparkles` glyph, ⌘K, the example questions.
 11. **Phase 3 (gate: 10 strangers).** `SavedRegionCard`, `RegionEditor`, `AlertRow`,
     `AlertPreferences`, after the accounts + push API exist.
+12. **Front line changes (Ukraine)** (DESIGN §10.10; spec `docs/superpowers/specs/2026-12-17-front-line-changes-design.md`;
+    plan `docs/superpowers/plans/2026-12-19-front-line-changes-web.md`). Web first, Apple copies the words and behaviour.
+    - **Web, merged:** F1 data and words (#169), F2 layer, key and day slider (#172), F3 headline and detail (this change).
+    - **Components:** `FrontLegend`, `FrontNotice`, `DaySlider`, `FrontHeadline`, `FrontDetail`, `FrontOnMap`.
+    - **Words, as shipped:** "Front line changes (Ukraine)"; "Places, not exact front lines. About one day
+      behind."; "Held by Russia"; "Contested, or the two maps differ"; "Changed to Russia"; "Changed to
+      Ukraine"; "Front line changes · no data yet"; "Front line changes · loading…"; "Front line changes
+      didn’t load" and "Retry"; "Front line changes · no current data"; "Places, not exact front
+      lines. VIINA has not published since 12 Dec." (stale, more than three days quiet); "Front line day", "Front line days", "A day earlier", "A day later"; "7 places changed
+      hands", "1 place changed hands", "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA", "No places changed
+      hands · as of 15 Dec, VIINA"; "Changed hands, 15 Dec"; "To Russia · 5", "To Ukraine · 2"; "Unnamed
+      place"; "No places changed hands"; "Rough area", "To Russia ≈ 40 km²", "under 10 km²"; the source line,
+      area note and revision note (DESIGN §10.10, spec §6.4–6.5); "Built from DeepStateMap and UAControlMap";
+      "VIINA on GitHub".
+    - **Web layout:** desktop card titled "Front line changes" under the Summary card; phone headline row in the
+      sheet's strip from half height; the slider shares the Replay bar's slot.
+    - **Web deviations, for the owner's check:** at peek the phone shows no headline (the sheet keeps its one
+      line; the key stays on the map); no "Not shown in Replay" entry (the controls have no place for one);
+      the colour tokens were added by the web session, not the design session.
 
 ---
 

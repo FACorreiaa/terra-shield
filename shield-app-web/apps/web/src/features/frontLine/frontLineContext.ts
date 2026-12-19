@@ -16,6 +16,9 @@ interface FrontLine extends FrontData {
   setDay: (day: number) => void;
 }
 
+/** Marks the headline that opens a day's detail, so closing the detail can hand focus back to it. */
+const FRONT_HEADLINE = "data-front-headline";
+
 const FrontLineContext = createContext<FrontLine | undefined>(undefined);
 
 function useFrontLine(): FrontLine {
@@ -27,4 +30,4 @@ function useFrontLine(): FrontLine {
 }
 
 export type { FrontLine };
-export { FrontLineContext, useFrontLine };
+export { FRONT_HEADLINE, FrontLineContext, useFrontLine };

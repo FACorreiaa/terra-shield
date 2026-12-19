@@ -15,6 +15,8 @@ interface LiveMapProps extends Omit<HazardMapProps, "layers" | "projection" | "s
   /** The selected aircraft (live flights), and selecting one by pointer. */
   aircraftHex: string | undefined;
   onSelectAircraft: (hex: string) => void;
+  /** Opens a front line day's changes: a press on a place that changed hands that day. */
+  onOpenFront: (date: string) => void;
 }
 
 /**
@@ -22,7 +24,7 @@ interface LiveMapProps extends Omit<HazardMapProps, "layers" | "projection" | "s
  * sit inside the shell's insets (`--map-inset-top`, `--map-inset-right`), clear of its chrome.
  */
 function LiveMap(props: LiveMapProps): ReactElement {
-  const { aircraftHex, onSelectAircraft, onMap, onViewChange, onSelect, ...shown } = props;
+  const { aircraftHex, onSelectAircraft, onOpenFront, onMap, onViewChange, onSelect, ...shown } = props;
   const [map, setMap] = useState<MapLibreMap>();
   const mapChanged = useCallback(
     (next: MapLibreMap | undefined) => {
@@ -34,7 +36,7 @@ function LiveMap(props: LiveMapProps): ReactElement {
   const { stale } = use(SourceLookupContext);
   const { projection } = useMapPrefs();
   const layers = useSwitches();
-  const overlays = useOverlayLayers(aircraftHex, onSelectAircraft);
+  const overlays = useOverlayLayers({ aircraftHex, onSelectAircraft, onOpenFront });
   return (
     <>
       <HazardMap

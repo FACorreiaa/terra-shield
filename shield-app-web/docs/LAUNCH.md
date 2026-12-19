@@ -96,6 +96,10 @@ work, and the policy blocks nothing.
       and its credit showed through the text. If a real iPhone does the same, the large detent
       becomes opaque.
 
+- [x] **Front line changes (Ukraine) stay off in production until VIINA answers** (spec §6.6). The web
+      shows the layer only while `/v1/sources` lists `viina`, and the backend keeps that source disabled in
+      production (`FRONT_LINE_ENABLED`), so switching it on needs no web release.
+
 ## 5. Backend and infra (backend session; BACKLOG S3.9a)
 
 Listed so nothing is forgotten; the backend session owns all of it, in `backend/` and

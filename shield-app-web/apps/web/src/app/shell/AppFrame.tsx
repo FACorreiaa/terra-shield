@@ -19,12 +19,12 @@ import { useSelectionUpkeep } from "./useDetailFocus.ts";
 function AppFrame({ children }: { children: ReactNode }): ReactElement {
   const wide = useIsWide();
   const { drawn, clusters, selectedId, selectedShape, setView, select, setMap } = useLiveMap();
-  const { aircraftHex, selectAircraft, inspecting } = useLiveMap();
+  const { aircraftHex, selectAircraft, frontDate, selectFront, inspecting } = useLiveMap();
   const { arrivals, started, arrived, detections, conflicts } = useLiveMap();
   const arrival = useMemo(() => ({ onStarted: started, onArrived: arrived }), [started, arrived]);
   const frame = useRef<HTMLDivElement>(null);
   const applyInsets = useInsets(frame);
-  useSelectionUpkeep(selectedId, aircraftHex);
+  useSelectionUpkeep(selectedId, aircraftHex, frontDate);
   const [inspectorWanted, setInspectorWanted] = useState(true);
   const toggleInspector = useCallback(() => {
     setInspectorWanted((was) => !was);
@@ -47,6 +47,7 @@ function AppFrame({ children }: { children: ReactNode }): ReactElement {
             onSelect={select}
             aircraftHex={aircraftHex}
             onSelectAircraft={selectAircraft}
+            onOpenFront={selectFront}
             onMap={setMap}
             arrivals={arrivals}
             arrival={arrival}

@@ -15,6 +15,8 @@ async function noEvents(page: Page): Promise<void> {
 const toggle = (page: Page): Locator => page.getByRole("button", { name: NAME, exact: true });
 const legend = (page: Page): Locator => page.locator("[data-front-legend]");
 const days = (page: Page): Locator => page.getByRole("slider", { name: "Front line day" });
+const card = (page: Page): Locator => page.getByRole("region", { name: "Front line changes" });
+const detailTitle = (page: Page): Locator => page.getByRole("heading", { level: 2, name: /^Changed hands/u });
 
 /** "15 Dec" for a UTC day `count` days back, as the slider reads it. */
 function label(count: number): string {
@@ -161,8 +163,95 @@ test.describe("front line changes", () => {
   });
 });
 
+test.describe("front line changes, headline and detail", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("the card under the summary opens the day's changes in the inspector, and closing hands focus back", async ({
+    page,
+  }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).click();
+    await expect(card(page)).toContainText("2 places changed hands");
+    await expect(card(page)).toContainText(`1 to Russia · 1 to Ukraine · as of ${label(1)}, VIINA`);
+
+    await card(page).getByRole("button").click();
+    await expect(detailTitle(page)).toHaveText(`Changed hands, ${label(1)}`);
+    await expect(page.getByRole("list", { name: "To Russia" })).toContainText("Place 703448");
+    await expect(page.getByText("To Russia ≈ 40 km²")).toBeVisible();
+    const results = await new AxeBuilder({ page }).include("[data-detail-scroller]").analyze();
+    const serious = results.violations.filter((each) => each.impact === "serious" || each.impact === "critical");
+    expect(serious.map((each) => each.id)).toStrictEqual([]);
+
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(detailTitle(page)).toHaveCount(0);
+    await expect(card(page).getByRole("button")).toBeFocused();
+  });
+
+  test("the key takes no presses beside it: the map there is still the map's", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).click();
+    const key = await legend(page).boundingBox();
+    const beside = { left: (key?.x ?? 0) + (key?.width ?? 0) + 40, top: (key?.y ?? 0) + (key?.height ?? 0) / 2 };
+    const hit = await page.evaluate(({ left, top }) => document.elementFromPoint(left, top)?.tagName, beside);
+    expect(hit).toBe("CANVAS");
+  });
+
+  test("the headline follows the slider to a quiet day", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).click();
+    await page.getByRole("button", { name: "A day earlier" }).click();
+    await expect(card(page)).toHaveText(`No places changed hands · as of ${label(2)}, VIINA`);
+  });
+
+  test("replay while the detail is open closes it", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.route("**/v1/replay?**", (route) =>
+      route.fulfill({
+        json: {
+          events: [],
+          clusters: [],
+          truncated: false,
+          generatedAt: new Date().toISOString(),
+          asOf: new Date().toISOString(),
+        },
+      }),
+    );
+    await page.goto("/map");
+    await toggle(page).click();
+    await card(page).getByRole("button").click();
+    await expect(detailTitle(page)).toBeVisible();
+    await page.getByRole("button", { name: "Replay", exact: true }).click();
+    await expect(detailTitle(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to live" }).click();
+    await expect(card(page)).toBeVisible();
+    await expect(detailTitle(page)).toHaveCount(0);
+  });
+});
+
 test.describe("front line changes on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("from half height, the headline row opens the day's changes in the sheet", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).tap();
+    const handle = page.getByRole("button", { name: /^Resize sheet/u });
+    const headline = page.getByRole("button", { name: /changed hands/u });
+    // At peek the sheet keeps its one line: no headline there.
+    await expect(headline).toHaveCount(0);
+    await handle.tap();
+    await expect(handle).toHaveAccessibleName(/half height/u);
+    await headline.tap();
+    await expect(page.getByRole("heading", { level: 2, name: `Changed hands, ${label(1)}` })).toBeVisible();
+  });
 
   test("the day slider sits in the time bar's place, and the key clear of the controls", async ({ page }) => {
     await noEvents(page);

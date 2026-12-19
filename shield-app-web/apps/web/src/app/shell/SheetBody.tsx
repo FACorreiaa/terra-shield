@@ -6,10 +6,10 @@ import { BackToAsk } from "@/features/ask/BackToAsk.tsx";
 
 import { useLiveMap } from "./liveMapContext.ts";
 import { useMapSearch } from "./mapSearchContext.ts";
-import { SheetStrip } from "./PhoneParts.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { SelectedDetail } from "./SelectedDetail.tsx";
 import { RestingDetent } from "./sheetDetents.ts";
+import { SheetStrip } from "./SheetStrip.tsx";
 import { usePage } from "./usePage.ts";
 
 /** The section, under the map's full strip from half height up; Countries has its own numbers. */
