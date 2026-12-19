@@ -1,6 +1,7 @@
-import { CloudFog, Crosshair, History, Plane, Thermometer } from "lucide-react";
+import { CloudFog, Crosshair, History, LandPlot, Plane, Thermometer } from "lucide-react";
 import { useMemo } from "react";
 
+import { FRONT_LAYER_NAME } from "@/domain/frontLine.ts";
 import {
   toggleShowsAsh,
   toggleShowsConflicts,
@@ -8,6 +9,7 @@ import {
   useSavedFilters,
 } from "@/features/filters/filterPrefs.ts";
 import { useFlightsLayer } from "@/features/flights/flightsContext.ts";
+import { useFrontLine } from "@/features/frontLine/frontLineContext.ts";
 import { useReplay } from "@/features/replay/replayContext.ts";
 
 import type { LayerSwitch } from "./LayerToggle.tsx";
@@ -16,10 +18,14 @@ const ACCENT_PRESSED = "bg-accent/14 text-accent hover:bg-accent/20";
 const REPLAY_PRESSED = "bg-warning/14 text-warning hover:bg-warning/20";
 const DETECTION_PRESSED = "bg-kind-detection/14 text-kind-detection hover:bg-kind-detection/20";
 
-/** The layers' switches, top to bottom as in the apps' control stack: flights, conflicts, ash, heat. */
+/**
+ * The layers' switches, top to bottom as in the apps' control stack: flights, front line changes
+ * (only while the server lists VIINA), conflicts, ash, heat.
+ */
 function useLayerSwitches(): readonly LayerSwitch[] {
   const { showsDetections, showsConflicts, showsAsh } = useSavedFilters();
   const { shown: showsFlights, toggle: toggleFlights } = useFlightsLayer();
+  const front = useFrontLine();
   return useMemo(
     () => [
       // Live flights (ADR 28): off at every load, never saved.
@@ -31,6 +37,19 @@ function useLayerSwitches(): readonly LayerSwitch[] {
         pressedClass: ACCENT_PRESSED,
         onToggle: toggleFlights,
       },
+      // Front line changes (Ukraine, spec §5): no switch at all until the server enables VIINA.
+      ...(front.available
+        ? [
+            {
+              id: "front",
+              label: FRONT_LAYER_NAME,
+              icon: LandPlot,
+              pressed: front.shown,
+              pressedClass: ACCENT_PRESSED,
+              onToggle: front.toggle,
+            },
+          ]
+        : []),
       // Armed conflicts (ADR 27): a layer beside hazards, off by default.
       {
         id: "conflicts",
@@ -59,7 +78,16 @@ function useLayerSwitches(): readonly LayerSwitch[] {
         onToggle: toggleShowsDetections,
       },
     ],
-    [showsFlights, toggleFlights, showsConflicts, showsAsh, showsDetections],
+    [
+      showsFlights,
+      toggleFlights,
+      front.available,
+      front.shown,
+      front.toggle,
+      showsConflicts,
+      showsAsh,
+      showsDetections,
+    ],
   );
 }
 

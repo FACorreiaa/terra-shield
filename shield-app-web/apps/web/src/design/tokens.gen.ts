@@ -54,6 +54,11 @@ export const colorTokens = {
   "warning": "#FFB54A",
   "danger": "#F35D62",
   "ok": "#4FD1A1",
+  "front-held": "#9C86D6",
+  "front-to-russia": "#C3A6FF",
+  "front-to-ukraine": "#3CCBB8",
+  "front-contested": "#C4CEDC",
+  "front-border": "#4A5B76",
 } as const;
 export const severityColors = {
   minor: "#8DA2BE",
@@ -75,6 +80,9 @@ export const alphaTokens = {
   scrim: 0.6,
   pressed: 0.85,
   matrixTint: 0.25,
+  frontHeld: 0.28,
+  frontChanged: 0.7,
+  frontContested: 0.6,
 } as const;
 
 /** Shadows: offset y, blur radius, colour and opacity (DESIGN.md §8). */

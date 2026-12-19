@@ -34,6 +34,9 @@ enum ShieldAlpha {
     static let scrim: Double = 0.6
     static let pressed: Double = 0.85
     static let matrixTint: Double = 0.25
+    static let frontHeld: Double = 0.28
+    static let frontChanged: Double = 0.7
+    static let frontContested: Double = 0.6
 }
 
 /// Motion (DESIGN.md §13). Callers fall back to a cross-fade under Reduce Motion.

@@ -19,6 +19,8 @@ const get = vi.hoisted(() => {
 });
 
 const SHAPES = { type: "FeatureCollection", features: [] } as const;
+/** The release before the fixture's: a new published day always comes with a new release. */
+const OLDER_RELEASE = "20261215053606977543";
 
 function source(id: string, stale = false): Record<string, unknown> {
   return {
@@ -157,7 +159,7 @@ describe(FrontLineProvider, () => {
 
   it("going back to the newest day follows the next new day again", async () => {
     expect.hasAssertions();
-    serve(["viina"], { ...fixtureBody, days: fixtureBody.days.slice(0, 2), holds: {} });
+    serve(["viina"], { ...fixtureBody, version: OLDER_RELEASE, days: fixtureBody.days.slice(0, 2), holds: {} });
     setFront(true);
     const { result } = setup();
     await waitFor(() => {
@@ -189,7 +191,7 @@ describe(FrontLineProvider, () => {
 
   it("follows a new week to its newest day while none was chosen", async () => {
     expect.hasAssertions();
-    serve(["viina"], { ...fixtureBody, days: fixtureBody.days.slice(0, 2), holds: {} });
+    serve(["viina"], { ...fixtureBody, version: OLDER_RELEASE, days: fixtureBody.days.slice(0, 2), holds: {} });
     setFront(true);
     const { result } = setup();
     await waitFor(() => {
