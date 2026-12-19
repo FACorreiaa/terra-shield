@@ -1,6 +1,6 @@
 # Front line changes (Ukraine): design
 
-Status: draft for the owner's approval, 2026-12-17. Written by the web session from the owner's choices in conversation on 2026-12-16 and 2026-12-17, and the backend session's source research (BACKLOG, war-front idea, #164).
+Status: approved by the owner, 2026-12-19 (drafted 2026-12-17). Three edits made while planning (6.2 slider place, 6.3 phone at peek, 6.8 Replay) wait for the owner's check. Written by the web session from the owner's choices in conversation on 2026-12-16 and 2026-12-17, and the backend session's source research (BACKLOG, war-front idea, #164).
 
 ## 1. Intent
 
@@ -68,12 +68,12 @@ The area is shown only in the detail view, rounded and marked as an estimate, al
 - Places held by Ukraine: no fill.
 - Places that changed on the chosen day: bright fill and outline, one colour for "to Russia" and one for "to Ukraine". A place that became contested is drawn hatched with a bright outline in a third, neutral colour that points to neither side. *(Web session's call.)*
 - Every shape keeps its own thin border, so neighbouring places never merge into one area with a smooth edge. *(Web session's call; follows the first anti-goal.)*
-- The 7-day slider, shown only while the layer is on, sits above the bottom sheet (phone) or at the bottom of the map (desktop), like the Replay bar. It steps over the last seven days that VIINA published, not calendar days. The newest day is selected by default.
+- The 7-day slider, shown only while the layer is on, sits in the Replay bar's place: under the status capsule (phone) or at the bottom of the map (desktop). Replay and this layer are never shown together, so they share the slot. *(Edit while planning, 2026-12-19, waiting for the owner's check.)* It steps over the last seven days that VIINA published, not calendar days. The newest day is selected by default.
 - A line always visible with the layer: **"Places, not exact front lines. About one day behind."**
 
 ### 6.3 Layout: headline in the bottom sheet (owner chose A, 2026-12-17)
 
-- Phone: the headline replaces nothing. It goes in the sheet's strip area as its own row while the layer is on, with the legend and the line from 6.2 under it. The mockup was shown to the owner on 2026-12-17.
+- Phone: the headline replaces nothing. It goes in the sheet's strip area as its own row while the layer is on, with the legend and the line from 6.2 under it. The mockup was shown to the owner on 2026-12-17. *Edit while planning, 2026-12-19, waiting for the owner's check:* the sheet's strip shows only from half height up, and at peek the sheet keeps its one compact line. So at peek the headline is hidden and the legend with the fixed line stays on the map, as the other layers' legends do; from half height up, the headline row sits in the sheet.
 - Desktop: the same text in a small card under the stat card, top left.
 - Tapping the headline, or a changed place on the map, opens the detail view (6.4) in the sheet (phone) or the inspector (desktop).
 
@@ -113,7 +113,7 @@ See 5. Until VIINA answers yes, the server keeps the source disabled in producti
 
 ### 6.8 Replay
 
-Not part of Replay. While Replay is on, the layer is hidden and its Layers entry reads "Not shown in Replay". Its own slider covers the past week. *(Web session's call; the owner can overrule.)*
+Not part of Replay. While Replay is on, the layer is hidden and its switch goes with the other layers' switches, as the map's controls already do for flights, conflicts, ash and heat. Its own slider covers the past week. *(Web session's call; the owner can overrule. Edit while planning, 2026-12-19, waiting for the owner's check: there is no "Not shown in Replay" entry, because the controls have no place for one.)*
 
 ## 7. Definitions
 
