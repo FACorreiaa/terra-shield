@@ -8,7 +8,6 @@ import { ReplayBar } from "@/features/replay/ReplayBar.tsx";
 import { ArrivalToast } from "./ArrivalToast.tsx";
 import { useLiveMap } from "./liveMapContext.ts";
 import { MapNotices } from "./MapNotices.tsx";
-import { MapStatStrip } from "./MapStatStrip.tsx";
 import { RestingDetent } from "./sheetDetents.ts";
 import { StatusCapsule } from "./StatusCapsule.tsx";
 
@@ -38,12 +37,4 @@ function PhoneTopStack(): ReactElement {
 }
 
 /** The full strip at the top of the sheet's body, from half height up (owner, 2026-11-19). */
-function SheetStrip(): ReactElement {
-  return (
-    <div className="border-b border-hairline px-4 pb-3">
-      <MapStatStrip />
-    </div>
-  );
-}
-
-export { PhoneTopStack, SheetStrip };
+export { PhoneTopStack };

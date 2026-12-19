@@ -27,7 +27,11 @@ interface LiveMap {
   aircraftHex: string | undefined;
   /** Selects an aircraft, clearing the event, or clears it with `undefined`. */
   selectAircraft: (hex: string | undefined) => void;
-  /** An event or an aircraft is selected: the inspector and the sheet show its detail. */
+  /** The front line day whose changes are open (`YYYY-MM-DD`): never with an event or an aircraft. */
+  frontDate: string | undefined;
+  /** Opens a day's front line changes, clearing the event and the aircraft, or closes them with `undefined`. */
+  selectFront: (date: string | undefined) => void;
+  /** An event, an aircraft or a front line day is selected: the inspector and the sheet show its detail. */
   inspecting: boolean;
   /** The selected event: the map's copy, else the detail's, else as last seen once gone. */
   selected: HazardEvent | undefined;

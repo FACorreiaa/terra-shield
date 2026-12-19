@@ -9,16 +9,31 @@ import { FrontOnMap } from "@/features/frontLine/FrontOnMap.tsx";
 import { RegionOnMap } from "@/features/regions/RegionOnMap.tsx";
 
 /** Front line changes, the saved region's outline and the live flights' canvas layers, for the hazard map to draw once it has a map. */
-function useOverlayLayers(
-  aircraftHex: string | undefined,
-  onSelectAircraft: (hex: string) => void,
-): (map: MapLibreMap, styleEpoch: number) => ReactNode {
+interface Overlays {
+  aircraftHex: string | undefined;
+  onSelectAircraft: (hex: string) => void;
+  onOpenFront: (date: string) => void;
+}
+
+function useOverlayLayers({
+  aircraftHex,
+  onSelectAircraft,
+  onOpenFront,
+}: Overlays): (map: MapLibreMap, styleEpoch: number) => ReactNode {
   const { list } = useFlightsLayer();
-  const { shown, places, day } = useFrontLine();
+  const { shown, places, day, week } = useFrontLine();
+  const date = day === undefined ? undefined : week?.days[day]?.date;
   return useCallback(
     (live: MapLibreMap, styleEpoch: number): ReactNode => (
       <>
-        <FrontOnMap map={live} styleEpoch={styleEpoch} places={shown ? places : undefined} day={day} />
+        <FrontOnMap
+          map={live}
+          styleEpoch={styleEpoch}
+          places={shown ? places : undefined}
+          day={day}
+          date={shown ? date : undefined}
+          onOpen={onOpenFront}
+        />
         <RegionOnMap map={live} styleEpoch={styleEpoch} />
         <FlightsOnMap
           map={live}
@@ -29,7 +44,7 @@ function useOverlayLayers(
         />
       </>
     ),
-    [shown, places, day, list, aircraftHex, onSelectAircraft],
+    [shown, places, day, date, list, aircraftHex, onSelectAircraft, onOpenFront],
   );
 }
 

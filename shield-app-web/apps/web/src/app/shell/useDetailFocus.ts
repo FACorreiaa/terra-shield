@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+import { FRONT_LAYER_NAME } from "@/domain/frontLine.ts";
+import { FRONT_HEADLINE } from "@/features/frontLine/frontLineContext.ts";
+
 import { useShowOnArrival } from "./useShowOnMap.ts";
 
 /** The detail's title: focusable from script, so focus has somewhere to land when the list goes. */
@@ -69,27 +72,44 @@ function useFocusReturn(selectedId: string | undefined): void {
 }
 
 /**
- * Closing an aircraft's report where focus went with it returns focus to the flights switch: the
- * aircraft itself is drawn on the canvas, with nothing to focus.
+ * Closing a detail of something drawn on the canvas (an aircraft, a front line day), where focus
+ * went with it, returns focus to the control that leads back to it: the canvas has nothing to focus.
  */
-function useAircraftFocusReturn(aircraftHex: string | undefined): void {
-  const previous = useRef(aircraftHex);
+function useFocusReturnTo(shown: string | undefined, target: () => HTMLElement | null): void {
+  const previous = useRef(shown);
   useEffect(() => {
     const closed = previous.current;
-    previous.current = aircraftHex;
-    if (aircraftHex === undefined && closed !== undefined && focusLost()) {
+    previous.current = shown;
+    if (shown === undefined && closed !== undefined && focusLost()) {
       requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>("button[aria-label='Live flights']")?.focus();
+        target()?.focus();
       });
     }
-  }, [aircraftHex]);
+  }, [shown, target]);
+}
+
+function flightsSwitch(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("button[aria-label='Live flights']");
+}
+
+/** The headline that opened the day, else the layer's switch when the headline has gone with the layer. */
+function frontReturn(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`[${FRONT_HEADLINE}]`) ??
+    document.querySelector<HTMLElement>(`button[aria-label='${FRONT_LAYER_NAME}']`)
+  );
 }
 
 /** What the frame does as the selection comes and goes: frames an arrival, gives focus back on close. */
-function useSelectionUpkeep(selectedId: string | undefined, aircraftHex: string | undefined): void {
+function useSelectionUpkeep(
+  selectedId: string | undefined,
+  aircraftHex: string | undefined,
+  frontDate: string | undefined,
+): void {
   useShowOnArrival();
   useFocusReturn(selectedId);
-  useAircraftFocusReturn(aircraftHex);
+  useFocusReturnTo(aircraftHex, flightsSwitch);
+  useFocusReturnTo(frontDate, frontReturn);
 }
 
 export { DETAIL_HEADING, focusLost, focusRow, useFocusOnOpen, useSelectionUpkeep, useTopOnReplace };
