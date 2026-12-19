@@ -60,7 +60,8 @@
     - 2026-12-19: owner chose both, knowing the privacy page's "no tracking" must change. PostHog: a new organisation "Aegis Terra" (owner's choice; the free plan allows one project per organisation), project "Aegis Terra", EU region, IP addresses dropped. Sentry: project `aegis-terra-apple` in `fernando-lda`. Keys reach only Beta and Release builds, from the repo secrets `POSTHOG_PROJECT_TOKEN` and `SENTRY_DSN` through fastlane (`shield-telemetry`); Debug, tests and pull requests send nothing.
     - Apple only for now: crash reports, and PostHog's app lifecycle events (installed, opened, backgrounded) to count the installs that use the app. No screen views, taps, searches, Ask text or places.
     - Owner approved the privacy wording (2026-12-19) and a Settings switch, on by default: "Send crash reports and app-open counts" stops both at once and links to /privacy.
-    - Left: the owner approves the privacy wording (web `/privacy` names both, in the web session's change) before this merges, since a merge to main ships a beta; the App Store privacy label (S4.1: crash data, product interaction, device ID; none linked to the person, none used to track); dSYM upload, which needs a Sentry auth token from the owner.
+    - 2026-12-19 done: #174 (both, with the Settings switch) and web #175 (/privacy) merged. Sentry project `aegis-terra-apple` made with the Sentry CLI (owner's handoff); a test error from a local Beta build arrived and was resolved. Secrets `SENTRY_DSN` and `SENTRY_AUTH_TOKEN` (org token "Aegis Terra CI", `org:ci`): the release lanes upload each build's dSYMs. Sentry's session counts are off, as the page promises crash reports only.
+    - Left: the App Store privacy label (S4.1: crash data, product interaction, device ID; none linked to the person, none used to track).
 
 ### M4 — Ship to strangers
 - [ ] S4.1 Store metadata, privacy label (no account; crash data and usage counts not linked to the person, S3.10), screenshots

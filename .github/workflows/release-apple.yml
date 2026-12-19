@@ -97,6 +97,7 @@ jobs:
           # Crash reports and app-open counts (S3.10); each is off in a build without its key.
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   release:
     if: github.event_name == 'workflow_dispatch'
@@ -131,3 +132,4 @@ jobs:
           REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

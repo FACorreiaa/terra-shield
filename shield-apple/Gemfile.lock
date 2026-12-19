@@ -114,6 +114,8 @@ GEM
       xcodeproj (>= 1.13.0, < 2.0.0)
       xcpretty (~> 0.4.1)
       xcpretty-travis-formatter (>= 0.0.3, < 2.0.0)
+    fastlane-plugin-sentry (2.8.0)
+      os (~> 1.1, >= 1.1.4)
     fastlane-sirp (1.1.0)
     gh_inspector (1.1.3)
     google-apis-androidpublisher_v3 (0.113.0)
@@ -276,6 +278,7 @@ PLATFORMS
 
 DEPENDENCIES
   fastlane (~> 2.228)
+  fastlane-plugin-sentry (= 2.8.0)
   ostruct
 
 CHECKSUMS
@@ -314,6 +317,7 @@ CHECKSUMS
   faraday-retry (2.4.0) sha256=7b79c48fb7e56526faf247b12d94a680071ff40c9fda7cf1ec1549439ad11ebe
   fastimage (2.4.3) sha256=304457e3c35bfdaefda3f1dacab2222a96b230b8ce6977b6b54748c1cc7ec539
   fastlane (2.243.0) sha256=33a17d4eb216a40f6b4ec85986e62e5bce5074b85ec51998b1085e1a8701c0a7
+  fastlane-plugin-sentry (2.8.0) sha256=6e54758f74d3c74744844e9e6aa03e8ea23bbbb239cf20ac740273ddea6dc7fb
   fastlane-sirp (1.1.0) sha256=10bc94f9682efd8e1badfb31452a76dd8981f1f3a33717c765fde6d75b54d847
   gh_inspector (1.1.3) sha256=04cca7171b87164e053aa43147971d3b7f500fcb58177698886b48a9fc4a1939
   google-apis-androidpublisher_v3 (0.113.0) sha256=fac40abd295217141d2cdc71375a919557a49fdf55946afb6934f1cd712f9f7f

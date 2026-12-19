@@ -21,6 +21,8 @@
 #   SENTRY_DSN, POSTHOG_PROJECT_TOKEN                   crash reports and app-open counts
 #                                                       (optional: each is off in a build
 #                                                       without its key; S3.10)
+#   SENTRY_AUTH_TOKEN                                   uploads each build's debug symbols, so
+#                                                       crash reports show code lines (optional)
 
 require "shellwords"
 
@@ -175,6 +177,7 @@ platform :ios do
       output_directory: "fastlane/build/#{platform}",
       xcargs: telemetry_xcargs
     )
+    upload_dsyms
 
     next if options[:testflight] == false
 
@@ -186,6 +189,24 @@ platform :ios do
       skip_waiting_for_build_processing: macos, # wait once, on the iOS upload
       distribute_external: false
     )
+  end
+
+  # Debug symbols for Sentry (aegis-terra-apple), only when CI has SENTRY_AUTH_TOKEN, so crash
+  # reports show code lines instead of addresses. A failed upload never fails the build: the
+  # crash still arrives, just unsymbolicated. Pattern: apps/aaru/aaru-ios/fastlane/Fastfile.
+  private_lane :upload_dsyms do
+    next if ENV["SENTRY_AUTH_TOKEN"].to_s.empty?
+
+    begin
+      sentry_debug_files_upload(
+        auth_token: ENV["SENTRY_AUTH_TOKEN"],
+        org_slug: "fernando-lda",
+        project_slug: "aegis-terra-apple",
+        path: lane_context[SharedValues::DSYM_OUTPUT_PATH]
+      )
+    rescue StandardError => e
+      UI.important("Sentry dSYM upload failed: #{e.message}")
+    end
   end
 
   # Local development uses automatic signing; an archive pins the app's match profile for its
