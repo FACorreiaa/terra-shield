@@ -92,5 +92,33 @@ function useLiveMap(): LiveMap {
   return value;
 }
 
+type Open = Pick<LiveMap, "selectedId" | "aircraftHex" | "frontDate">;
+type Closable = Open & Pick<LiveMap, "select" | "selectAircraft" | "selectFront">;
+
+/**
+ * What the detail shows, by one key: an event, an aircraft or a front line day. The phone sheet
+ * lifts from peek when it changes, so a tap on the map shows what it opened.
+ */
+function openSelection({ selectedId, aircraftHex, frontDate }: Open): string | undefined {
+  return selectedId ?? aircraftHex ?? (frontDate === undefined ? undefined : `front ${frontDate}`);
+}
+
+/** Esc: closes the open event, aircraft or front line day; false when none was open. */
+function closeSelection(live: Closable): boolean {
+  if (live.selectedId !== undefined) {
+    live.select(undefined);
+    return true;
+  }
+  if (live.aircraftHex !== undefined) {
+    live.selectAircraft(undefined);
+    return true;
+  }
+  if (live.frontDate !== undefined) {
+    live.selectFront(undefined);
+    return true;
+  }
+  return false;
+}
+
 export type { LiveMap };
-export { LiveMapContext, useLiveMap };
+export { closeSelection, LiveMapContext, openSelection, useLiveMap };

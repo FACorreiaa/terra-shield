@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { use, useCallback, useEffect } from "react";
 
 import type { GeoBox } from "@/domain/geo.ts";
+import { dayInWeek } from "@/features/frontLine/frontDay.ts";
 import { FrontDetail } from "@/features/frontLine/FrontDetail.tsx";
 import { useFrontLine } from "@/features/frontLine/frontLineContext.ts";
 import { fitBox } from "@/features/map/fitBox.ts";
@@ -21,7 +22,8 @@ function SelectedFront({ date }: { date: string }): ReactElement | undefined {
   const { map, selectFront } = useLiveMap();
   const { shown, week } = useFrontLine();
   const setDetent = use(SheetDetentSetter);
-  const gone = week !== undefined && !week.days.some((day) => day.date === date);
+  // Also gone when a refetch drops the week: the detail would be blank with no way to close it.
+  const gone = !dayInWeek(week, date);
   useEffect(() => {
     if (!shown || gone) {
       selectFront(undefined);
