@@ -22,7 +22,16 @@ function title({ failed, notYet, stale }: FrontLine): string {
   return FRONT_LAYER_NAME;
 }
 
-const SWATCH = "inline-block size-3 shrink-0 rounded-[2px] border border-front-border";
+const SWATCH = "inline-block size-3 shrink-0 rounded-[2px] border";
+// Each swatch is a place as the map draws it: the layer's colour tokens at the layer's alpha tokens.
+const HELD =
+  "border-front-border bg-[color-mix(in_srgb,var(--color-front-held)_calc(var(--alpha-front-held)*100%),transparent)]";
+const CONTESTED =
+  "border-front-border bg-[repeating-linear-gradient(45deg,var(--color-front-contested)_0_1.5px,transparent_1.5px_4px)]";
+const TO_RUSSIA =
+  "border-front-to-russia bg-[color-mix(in_srgb,var(--color-front-to-russia)_calc(var(--alpha-front-changed)*100%),transparent)]";
+const TO_UKRAINE =
+  "border-front-to-ukraine bg-[color-mix(in_srgb,var(--color-front-to-ukraine)_calc(var(--alpha-front-changed)*100%),transparent)]";
 
 function Swatch({ className, label }: { className: string; label: string }): ReactElement {
   return (
@@ -61,13 +70,10 @@ function FrontLegend({ front }: { front: FrontLine }): ReactElement {
         </button>
       ) : undefined}
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-meta text-muted">
-        <Swatch className="bg-front-held/40" label="Held by Russia" />
-        <Swatch
-          className="bg-[repeating-linear-gradient(45deg,var(--color-front-contested)_0_1.5px,transparent_1.5px_4px)]"
-          label={FRONT_CONTESTED_LABEL}
-        />
-        <Swatch className="bg-front-to-russia" label="Changed to Russia" />
-        <Swatch className="bg-front-to-ukraine" label="Changed to Ukraine" />
+        <Swatch className={HELD} label="Held by Russia" />
+        <Swatch className={CONTESTED} label={FRONT_CONTESTED_LABEL} />
+        <Swatch className={TO_RUSSIA} label="Changed to Russia" />
+        <Swatch className={TO_UKRAINE} label="Changed to Ukraine" />
       </ul>
       <span className="text-meta text-muted">{line}</span>
       {week === undefined ? undefined : (
