@@ -27,6 +27,9 @@ struct MapSheet: View {
     var selectPlace: (MapSearch.Place) -> Void
     var selectCountry: (Country) -> Void
     var closeCountry: () -> Void
+    /// A tapped circle's list: the name for a country code, and framing the circle on the map.
+    var countryName: (String) -> String
+    var zoomTo: (GeoBox) -> Void
     /// The selected event in full (DESIGN.md §10.3), built by the map screen.
     var eventDetail: (HazardEvent) -> EventDetailView
     /// The height the peek needs for the search field and compact strip; grows with Dynamic Type.
@@ -79,6 +82,10 @@ struct MapSheet: View {
                     .transition(.identity)
                 }
                 .transition(.opacity)
+            } else if let area = model.openArea, !search.isActive {
+                ClusterAreaView(area: area, model: model, countryName: countryName,
+                                zoomIn: { zoomTo(area.box) }, close: model.closeArea, selectEvent: selectEvent)
+                    .transition(.opacity)
             } else if let country, !search.isActive {
                 CountryView(overview: country, model: model, close: closeCountry, selectEvent: selectEvent)
                     .transition(.opacity)
@@ -107,6 +114,7 @@ struct MapSheet: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heightChanged($0) }
         .animation(ShieldMotion.spring, value: model.selectedEventID)
         .animation(ShieldMotion.standard, value: country?.iso2)
+        .animation(ShieldMotion.standard, value: model.openArea.map(ObjectIdentifier.init))
         .animation(ShieldMotion.standard, value: search.isActive)
         .sheet(isPresented: $showsSources) { sourcesSheet }
         .sheet(isPresented: $showsSettings) {
