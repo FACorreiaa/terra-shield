@@ -3,16 +3,57 @@ import PostHog
 import Sentry
 
 /// Starts crash reports (Sentry) and app-open counts (PostHog), each only when the build carries
-/// its key (`TelemetrySettings`). Call once, at launch.
+/// its key (`TelemetrySettings`) and the person has not turned them off in Settings.
 ///
 /// Neither knows who the person is. There are no accounts, nothing is identified, and nothing
 /// the person types, searches, asks or looks at on the map is sent.
 public enum Telemetry {
+    /// The person's choice in Settings (on unless turned off), in `UserDefaults.standard`.
+    public static let enabledKey = "telemetry.enabled"
+
+    /// The build's keys, kept so the Settings switch can turn both back on.
+    @MainActor private static var settings = TelemetrySettings.off
+    @MainActor private static var crashReportsOn = false
+    @MainActor private static var postHogSetUp = false
+
+    /// Whether the person allows both (Settings). On until they turn it off.
+    public static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// Call once, at launch, with the build's keys. Starts what the keys and the person allow.
     @MainActor public static func start(_ settings: TelemetrySettings) {
-        if let dsn = settings.sentryDSN { startCrashReports(dsn: dsn, environment: settings.environment) }
-        if let token = settings.postHogToken {
-            startUsageCounts(token: token, host: settings.postHogHost)
+        self.settings = settings
+        if isEnabled { turnOn() }
+    }
+
+    /// The Settings switch: stops both at once, or starts them again (and stores the choice).
+    @MainActor public static func setEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: enabledKey)
+        enabled ? turnOn() : turnOff()
+    }
+
+    @MainActor private static func turnOn() {
+        if let dsn = settings.sentryDSN, !crashReportsOn {
+            startCrashReports(dsn: dsn, environment: settings.environment)
+            crashReportsOn = true
         }
+        if let token = settings.postHogToken {
+            if !postHogSetUp {
+                startUsageCounts(token: token, host: settings.postHogHost)
+                postHogSetUp = true
+            }
+            // PostHog keeps an opt-out across launches; the switch is the one that counts.
+            PostHogSDK.shared.optIn()
+        }
+    }
+
+    @MainActor private static func turnOff() {
+        if crashReportsOn {
+            SentrySDK.close()
+            crashReportsOn = false
+        }
+        if postHogSetUp { PostHogSDK.shared.optOut() }
     }
 
     /// Crashes, app hangs and errors only: no performance tracing, no screenshots or view

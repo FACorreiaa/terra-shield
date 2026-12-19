@@ -59,6 +59,7 @@
 - [ ] S3.10 Sentry + PostHog: **new Shield projects** in the existing organisations, with their own DSN and key (ADR 24), never Khepri's
     - 2026-12-19: owner chose both, knowing the privacy page's "no tracking" must change. PostHog: a new organisation "Aegis Terra" (owner's choice; the free plan allows one project per organisation), project "Aegis Terra", EU region, IP addresses dropped. Sentry: project `aegis-terra-apple` in `fernando-lda`. Keys reach only Beta and Release builds, from the repo secrets `POSTHOG_PROJECT_TOKEN` and `SENTRY_DSN` through fastlane (`shield-telemetry`); Debug, tests and pull requests send nothing.
     - Apple only for now: crash reports, and PostHog's app lifecycle events (installed, opened, backgrounded) to count the installs that use the app. No screen views, taps, searches, Ask text or places.
+    - Owner approved the privacy wording (2026-12-19) and a Settings switch, on by default: "Send crash reports and app-open counts" stops both at once and links to /privacy.
     - Left: the owner approves the privacy wording (web `/privacy` names both, in the web session's change) before this merges, since a merge to main ships a beta; the App Store privacy label (S4.1: crash data, product interaction, device ID; none linked to the person, none used to track); dSYM upload, which needs a Sentry auth token from the owner.
 
 ### M4 — Ship to strangers
