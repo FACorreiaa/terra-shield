@@ -13,6 +13,11 @@
   --color-warning: #FFB54A;
   --color-danger: #F35D62;
   --color-ok: #4FD1A1;
+  --color-front-held: #9C86D6;
+  --color-front-to-russia: #C3A6FF;
+  --color-front-to-ukraine: #3CCBB8;
+  --color-front-contested: #C4CEDC;
+  --color-front-border: #4A5B76;
   --color-severity-minor: #8DA2BE;
   --color-severity-moderate: #FFB54A;
   --color-severity-severe: #FF8540;
@@ -67,6 +72,9 @@
   --alpha-scrim: 0.6;
   --alpha-pressed: 0.85;
   --alpha-matrix-tint: 0.25;
+  --alpha-front-held: 0.28;
+  --alpha-front-changed: 0.7;
+  --alpha-front-contested: 0.6;
   --motion-fast: 150ms;
   --motion-standard: 240ms;
   --motion-arrive: 400ms;

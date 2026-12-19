@@ -45,6 +45,10 @@ async function stubApiDefaults(target: Routable): Promise<void> {
   await target.route("**/v1/replay?**", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   // Never the preview's proxy: its API would spend the live flights feed's daily quota.
   await target.route("**/v1/aircraft?**", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+  // Front line changes: not loaded yet, as the server answers while the layer is off.
+  await target.route("**/v1/front-line", (route) =>
+    route.fulfill({ status: 404, json: { error: "unavailable", code: "front_line_unavailable" } }),
+  );
   await target.route("**/v1/countries/*/summary", (route) =>
     route.fulfill({ status: 503, json: { error: "unavailable" } }),
   );
