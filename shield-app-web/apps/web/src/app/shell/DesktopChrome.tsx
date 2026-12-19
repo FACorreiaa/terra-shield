@@ -1,9 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useLayoutEffect } from "react";
 
-import { REPLAY_BAR_HEIGHT } from "@/features/replay/ReplayBar.tsx";
-import { useReplay } from "@/features/replay/replayContext.ts";
-
 import { DesktopReplay } from "./DesktopReplay.tsx";
 import type { Insets } from "./insets.ts";
 import { MAP_CONTROLS, INSPECTOR_WIDTH, MAP_GAP, SIDEBAR_WIDTH_CLASS } from "./insets.ts";
@@ -12,6 +9,7 @@ import { SectionNav } from "./SectionNav.tsx";
 import { SelectedDetail } from "./SelectedDetail.tsx";
 import { SidebarBody } from "./SidebarBody.tsx";
 import { SourcesNavRow } from "./SourcesNavRow.tsx";
+import { useSlotHeight } from "./useSlotHeight.ts";
 
 interface DesktopChromeProps {
   /** The open section's body (the route), shown under the navigation. */
@@ -38,16 +36,16 @@ function Inspector(): ReactElement {
  * The map itself is drawn by the frame, so it survives a change of shell.
  */
 function DesktopChrome({ children, inspectorOpen, onInsets }: DesktopChromeProps): ReactElement {
-  const replaying = useReplay().at !== undefined;
+  const slot = useSlotHeight(false);
   useLayoutEffect(() => {
     onInsets({
       top: 0,
       right: inspectorOpen ? INSPECTOR_WIDTH + 2 * MAP_GAP : 0,
-      bottom: replaying ? REPLAY_BAR_HEIGHT + MAP_GAP : 0,
+      bottom: slot === 0 ? 0 : slot + MAP_GAP,
       left: 0,
       controls: MAP_CONTROLS,
     });
-  }, [inspectorOpen, replaying, onInsets]);
+  }, [inspectorOpen, slot, onInsets]);
 
   return (
     <>

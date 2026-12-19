@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures.ts";
-import { serveFront } from "./frontLineStubs.ts";
+import { daysAgo, serveFront } from "./frontLineStubs.ts";
 
 const NAME = "Front line changes (Ukraine)";
 
@@ -14,6 +14,16 @@ async function noEvents(page: Page): Promise<void> {
 
 const toggle = (page: Page): Locator => page.getByRole("button", { name: NAME, exact: true });
 const legend = (page: Page): Locator => page.locator("[data-front-legend]");
+const days = (page: Page): Locator => page.getByRole("slider", { name: "Front line day" });
+
+/** "15 Dec" for a UTC day `count` days back, as the slider reads it. */
+function label(count: number): string {
+  return new Date(`${daysAgo(count)}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
 
 test.describe("front line changes", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -110,5 +120,51 @@ test.describe("front line changes", () => {
     await page.goto("/map");
     await toggle(page).click();
     await expect(legend(page)).toContainText("Front line changes · no current data");
+  });
+
+  test("the day slider steps published days by key and button, and asks for nothing new", async ({ page }) => {
+    await noEvents(page);
+    const served = await serveFront(page);
+    await page.goto("/map");
+    await expect(days(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(days(page)).toHaveAttribute("aria-valuetext", label(1));
+    await expect.poll(() => served.shapes).toBe(1);
+    const asked = served.weeks + served.shapes;
+
+    await days(page).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(days(page)).toHaveAttribute("aria-valuetext", label(2));
+    await page.keyboard.press("Home");
+    await expect(days(page)).toHaveAttribute("aria-valuetext", label(3));
+    await expect(page.getByRole("button", { name: "A day earlier" })).toBeDisabled();
+    await page.getByRole("button", { name: "A day later" }).click();
+    await expect(days(page)).toHaveAttribute("aria-valuetext", label(2));
+    // The button kept focus; back on the slider, End goes to the newest day.
+    await days(page).focus();
+    await page.keyboard.press("End");
+    await expect(days(page)).toHaveAttribute("aria-valuetext", label(1));
+    expect(served.weeks + served.shapes).toBe(asked);
+
+    // The slider and the time bar share a slot: Replay takes it.
+    await page.getByRole("button", { name: "Replay", exact: true }).click();
+    await expect(days(page)).toHaveCount(0);
+  });
+});
+
+test.describe("front line changes on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the day slider sits in the time bar's place, and the key clear of the controls", async ({ page }) => {
+    await noEvents(page);
+    await serveFront(page);
+    await page.goto("/map");
+    await toggle(page).tap();
+    await expect(days(page)).toBeVisible();
+    const slider = await page.getByRole("region", { name: "Front line days" }).boundingBox();
+    const key = await legend(page).boundingBox();
+    const controls = await toggle(page).boundingBox();
+    expect(slider?.y ?? 0).toBeLessThan(key?.y ?? 0);
+    expect((key?.x ?? 0) + (key?.width ?? 0)).toBeLessThanOrEqual(controls?.x ?? 0);
   });
 });
