@@ -20,9 +20,53 @@ function Part({ title, children }: { title: string; children: ReactNode }): Reac
   );
 }
 
+/** What the API sees, including the daily visitor count (ADR 42). */
+function ServerPrivacy(): ReactElement {
+  return (
+    <>
+      <p>
+        To draw the map, your browser asks our server for the events in the area you are looking at, with your filters.
+        The server answers the same way for everyone; it doesn’t know who you are.
+      </p>
+      <p>
+        Like any website, it sees your network address. It uses the address only to keep one visitor from overloading
+        the service, and doesn’t store it.
+      </p>
+      <p>
+        To know how many people use Aegis Terra, the server counts the browsers that use the site each day. It combines
+        your network address and your browser’s description with a random key that changes every day, and keeps the
+        result only until the day ends. After that it keeps only the day’s total. Your network address is never stored,
+        and the count can’t be traced back to you or linked to your visits on other days. It uses no cookies and nothing
+        in your browser’s storage.
+      </p>
+    </>
+  );
+}
+
+/** The Apple apps' crash reports and app-open counts (S3.10), word for word as the owner approved them on 2026-12-19. */
+function AppsPrivacy(): ReactElement {
+  return (
+    <>
+      <p>The apps send two kinds of information, neither linked to you.</p>
+      <p>
+        Crash reports, through Sentry: what went wrong in the app, your device model and system version. No screenshots,
+        nothing you typed or looked at.
+      </p>
+      <p>
+        App-open counts, through PostHog, in the EU: that the app was installed, opened or closed, with the app version,
+        device model, system version, language, region, time zone and screen size, and a random number made on your
+        device that changes if you reinstall. It tells us how many people use the app. No location, no IP address,
+        nothing about what you look at, search or ask.
+      </p>
+      <p>You can turn both off in the app’s Settings.</p>
+    </>
+  );
+}
+
 /**
  * What the web app keeps and what leaves the browser (`/privacy`), in the site's own words: no
- * accounts, no tracking. It says only what the code does; a provider added later (Ask's, analytics)
+ * accounts, nothing collected that can identify you. It also covers the Apple apps' crash reports
+ * and app-open counts (S3.10, wording approved by the owner 2026-12-19). It says only what the code does; a provider added later (Ask's, analytics)
  * is named here in the same change that turns it on (ADR 40). The daily visitor count is the API's
  * (ADR 42): browsers counted once a day under a salt that dies with the day, never an address.
  */
@@ -34,9 +78,10 @@ function PrivacyPage(): ReactElement {
         <div className="flex flex-col gap-2">
           <h1 className="text-title text-ink">Privacy</h1>
           <p className="text-body text-ink">
-            Aegis Terra has no accounts, no tracking and no ads. What you save stays in this browser.
+            Aegis Terra has no accounts and no ads, and nothing it collects can identify you. What you save stays on
+            your device.
           </p>
-          <p className="text-meta text-muted">Last updated 16 December 2026.</p>
+          <p className="text-meta text-muted">Last updated 19 December 2026.</p>
         </div>
         <Part title="Kept in this browser">
           <p>
@@ -53,21 +98,7 @@ function PrivacyPage(): ReactElement {
           </p>
         </Part>
         <Part title="What our server sees">
-          <p>
-            To draw the map, your browser asks our server for the events in the area you are looking at, with your
-            filters. The server answers the same way for everyone; it doesn’t know who you are.
-          </p>
-          <p>
-            Like any website, it sees your network address. It uses the address only to keep one visitor from
-            overloading the service, and doesn’t store it.
-          </p>
-          <p>
-            To know how many people use Aegis Terra, the server counts the browsers that use the site each day. It
-            combines your network address and your browser’s description with a random key that changes every day, and
-            keeps the result only until the day ends. After that it keeps only the day’s total. Your network address is
-            never stored, and the count can’t be traced back to you or linked to your visits on other days. It uses no
-            cookies and nothing in your browser’s storage.
-          </p>
+          <ServerPrivacy />
         </Part>
         <Part title="Others who see your requests">
           <p>
@@ -89,6 +120,9 @@ function PrivacyPage(): ReactElement {
             from that tab, and only if you switch notifications on. Nothing about your regions is sent to us or to a
             push service.
           </p>
+        </Part>
+        <Part title="In the iPhone, iPad and Mac apps">
+          <AppsPrivacy />
         </Part>
         <Part title="Hazard data">
           <p>
