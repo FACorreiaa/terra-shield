@@ -66,6 +66,7 @@ type viinaServer struct {
 	tess     []byte
 	mediaHit int
 	pointer  string // override the pointer body
+	noETag   bool   // serve the cells without an ETag
 }
 
 func newViina(t *testing.T, csv string) *viinaServer {
@@ -91,6 +92,10 @@ func newViina(t *testing.T, csv string) *viinaServer {
 			v.mediaHit++
 			_, _ = w.Write(v.zip)
 		case "/raw/gn_UA_tess.geojson":
+			if v.noETag {
+				_, _ = w.Write(v.tess)
+				return
+			}
 			w.Header().Set("ETag", `"tess-1"`)
 			if r.Header.Get("If-None-Match") == `"tess-1"` {
 				w.WriteHeader(http.StatusNotModified)
@@ -203,6 +208,42 @@ func TestPollRefusesAFileThatDoesNotMatchItsOID(t *testing.T) {
 	s := source(v, repo, time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC))
 	if _, err := s.Poll(context.Background(), domain.Validators{}); err == nil || repo.saved != nil {
 		t.Fatalf("a mismatched download must not be stored: %v", err)
+	}
+}
+
+// Without an ETag on the cells, their content is compared, so an unchanged
+// release is still not downloaded again.
+func TestPollWithoutAnETagDownloadsOnce(t *testing.T) {
+	v := newViina(t, controlCSV())
+	v.noETag = true
+	repo := &fakeRepo{}
+	s := source(v, repo, time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC))
+	for range 3 {
+		if _, err := s.Poll(context.Background(), domain.Validators{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v.mediaHit != 1 || repo.replaced != 1 || !strings.HasPrefix(repo.saved.PlacesETag, hashKey) {
+		t.Fatalf("media %d replaced %d key %q", v.mediaHit, repo.replaced, repo.saved.PlacesETag)
+	}
+}
+
+// A release that cannot be read is downloaded once, not on every retry.
+func TestPollDoesNotDownloadABrokenReleaseAgain(t *testing.T) {
+	v := newViina(t, "geonameid,date,status\n1,20261218,UA\n")
+	repo := &fakeRepo{}
+	s := source(v, repo, time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC))
+	for range 3 {
+		if _, err := s.Poll(context.Background(), domain.Validators{}); !errors.Is(err, errHeader) {
+			t.Fatalf("want the header error, got %v", err)
+		}
+	}
+	if v.mediaHit != 1 || repo.saved != nil {
+		t.Fatalf("media %d", v.mediaHit)
+	}
+	newViinaZip(t, v, controlCSV()) // VIINA fixes it
+	if _, err := s.Poll(context.Background(), domain.Validators{}); err != nil || v.mediaHit != 2 {
+		t.Fatalf("a new release is read: %v media %d", err, v.mediaHit)
 	}
 }
 

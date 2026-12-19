@@ -23,14 +23,15 @@ func table(t *testing.T, from int, rows ...string) *Table {
 	return &tb
 }
 
-func TestParseControlKeepsTheWindowAndSkipsBrokenIDs(t *testing.T) {
+func TestParseControlKeepsTheWindowAndReadsFloatIDs(t *testing.T) {
 	tb := table(t, 20261210,
 		row("1", "20261209", "UA", "UA"), // before the cut-off
 		row("1", "20261210", "UA", "UA"),
-		row("7e+05", "20261210", "UA", "UA"), // a real 2026 row
+		row("7e+05", "20261210", "UA", "UA"), // a real 2026 row: place 700000
+		row("1.5", "20261210", "UA", "UA"),   // not a whole number: skipped
 		row("2", "20261211", "CONTESTED", ""),
 	)
-	want := []reading{{1, 20261210, ukraine, ukraine}, {2, 20261211, contested, none}}
+	want := []reading{{1, 20261210, ukraine, ukraine}, {700000, 20261210, ukraine, ukraine}, {2, 20261211, contested, none}}
 	if !reflect.DeepEqual(tb.readings, want) || tb.Skipped != 1 || tb.Version != "20261218053606977543" {
 		t.Fatalf("got %+v skipped %d version %q", tb.readings, tb.Skipped, tb.Version)
 	}
@@ -122,6 +123,28 @@ func TestComputeKeepsSevenDaysAndAMoveOnTheFirst(t *testing.T) {
 	}
 	if !reflect.DeepEqual(c.Places(), []int64{9}) {
 		t.Errorf("a place that changed is shaped even when it no longer holds: %v", c.Places())
+	}
+}
+
+// Both maps saying contested, then the side they said before, is no
+// change: the place never left that side.
+func TestComputeContestedIsNotAMove(t *testing.T) {
+	c, err := Compute(table(t, 0,
+		row("5", "20261210", "RU", "RU"),
+		row("5", "20261211", "CONTESTED", "CONTESTED"),
+		row("5", "20261212", "RU", "RU"),
+		row("6", "20261210", "UA", "UA"),
+		row("6", "20261211", "CONTESTED", "CONTESTED"),
+		row("6", "20261212", "RU", "RU"),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Days[1].ToRussia; !reflect.DeepEqual(got, []int64{6}) {
+		t.Errorf("to Russia on the 12th: %v, want only place 6", got)
+	}
+	if c.Holds[5] != "CR" || c.Holds[6] != "CR" {
+		t.Errorf("holds %v", c.Holds)
 	}
 }
 

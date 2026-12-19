@@ -73,7 +73,7 @@ func serve(ctx context.Context, cfg config.Base, logger *slog.Logger) error {
 			Stream: hub, Aircraft: flights, Bases: c.repos.Bases, Historic: c.repos.Historic,
 			Agent: ask, AgentLimits: askLimits, Tools: reg, Version: cfg.Version(), RequestTimeout: cfg.RequestTimeout, Logger: logger,
 			Visitors: counter, MetricsSecret: cfg.MetricsSecret,
-			FrontLine: c.repos.FrontLine, FrontLineOn: cfg.FrontLineOn(),
+			FrontLine: c.repos.FrontLine, FrontLineOn: cfg.FrontLineEnabled,
 		}),
 	)
 	if err != nil {

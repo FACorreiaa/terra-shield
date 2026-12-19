@@ -59,7 +59,7 @@ func (c *container) sources() []ingest.Source {
 		bases,
 		historic,
 		// VIINA's yearly control file is a 36 MB download from Git LFS.
-		viina.New(fetch.New(fetch.Options{UserAgent: c.userAgent(), MaxBody: 128 << 20, Timeout: 5 * time.Minute}), c.repos.FrontLine, c.cfg.FrontLineOn()),
+		viina.New(fetch.New(fetch.Options{UserAgent: c.userAgent(), MaxBody: 128 << 20, Timeout: 5 * time.Minute}), c.repos.FrontLine, c.cfg.FrontLineEnabled),
 	}
 }
 

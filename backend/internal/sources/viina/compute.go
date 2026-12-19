@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -87,9 +88,9 @@ func ParseControl(r io.Reader, from int, t *Table) error {
 		if len(f[colDate]) != 8 || bytes.Compare(f[colDate], fromKey) < 0 {
 			continue
 		}
-		id, err := strconv.ParseInt(string(f[colPlace]), 10, 64)
-		if err != nil {
-			t.Skipped++ // one row in 2026 reads "7e+05"
+		id, ok := placeID(f[colPlace])
+		if !ok {
+			t.Skipped++
 			continue
 		}
 		d, err := strconv.Atoi(string(f[colDate]))
@@ -101,6 +102,20 @@ func ParseControl(r io.Reader, from int, t *Table) error {
 		}
 		t.readings = append(t.readings, reading{place: id, date: d, dsm: code(f[colDSM]), ucm: code(f[colUCM])})
 	}
+}
+
+// placeID reads a GeoNames id. One place in 2026 is written "7e+05"
+// (700000, which the tessellation has), so a whole number in float form is
+// accepted too.
+func placeID(b []byte) (int64, bool) {
+	if id, err := strconv.ParseInt(string(b), 10, 64); err == nil {
+		return id, id > 0
+	}
+	v, err := strconv.ParseFloat(string(b), 64)
+	if err != nil || v != math.Trunc(v) || v <= 0 || v > 1<<53 {
+		return 0, false
+	}
+	return int64(v), true
 }
 
 func joinHeader() string {
@@ -262,7 +277,7 @@ func Compute(t *Table) (*Changes, error) {
 		notUkraine := false
 		for i, a := range agreed {
 			if i >= first {
-				if a != none && last != none && a != last {
+				if (a == russia || a == ukraine) && last != none && a != last {
 					d := &c.Days[i-first]
 					switch a {
 					case russia:
@@ -278,7 +293,7 @@ func Compute(t *Table) (*Changes, error) {
 				holds = append(holds, h)
 				notUkraine = notUkraine || h != ukraine
 			}
-			if a != none {
+			if a == russia || a == ukraine { // both saying contested moves nothing
 				last = a
 			}
 		}

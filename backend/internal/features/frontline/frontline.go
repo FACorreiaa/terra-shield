@@ -84,7 +84,7 @@ type response struct {
 
 func (f *Feature) get(c *echo.Context) error {
 	if !f.on {
-		return httpx.NotFound("the front line layer is off")
+		return unavailable("the front line layer is off")
 	}
 	if f.repo == nil {
 		return httpx.Abort(http.StatusServiceUnavailable, "database not configured")
@@ -94,7 +94,7 @@ func (f *Feature) get(c *echo.Context) error {
 		return err
 	}
 	if !ok {
-		return httpx.NotFound("the front line has not loaded yet")
+		return unavailable("the front line has not loaded yet")
 	}
 	body, err := json.Marshal(response{
 		Version: fl.Version, NewestDate: fl.Newest.Format(time.DateOnly), UpdatedAt: fl.UpdatedAt,
@@ -108,11 +108,18 @@ func (f *Feature) get(c *echo.Context) error {
 	return httpx.Cached(c, echo.MIMEApplicationJSON, body, httpx.ETag(body), maxAge)
 }
 
+// unavailable is a 404 a client reads as "not yet", not as a bad URL.
+func unavailable(reason string) *httpx.Error {
+	e := httpx.NotFound(reason)
+	e.Code = "front_line_unavailable"
+	return e
+}
+
 var shapesFile = regexp.MustCompile(`^[0-9a-f]{64}\.geojson$`)
 
 func (f *Feature) shapes(c *echo.Context) error {
 	if !f.on {
-		return httpx.NotFound("the front line layer is off")
+		return unavailable("the front line layer is off")
 	}
 	if f.repo == nil {
 		return httpx.Abort(http.StatusServiceUnavailable, "database not configured")

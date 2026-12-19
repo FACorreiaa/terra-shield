@@ -90,8 +90,13 @@ func TestOffOrEmptyIsNotFound(t *testing.T) {
 		f    *Feature
 	}{{"off", New(fakeRepo{stored()}, false)}, {"not loaded", New(fakeRepo{}, true)}} {
 		for _, p := range []string{"/v1/front-line", "/v1/front-line/shapes/" + hash + ".geojson"} {
-			if w := get(t, c.f, p, ""); w.Code != http.StatusNotFound {
-				t.Errorf("%s %s: %d", c.name, p, w.Code)
+			// Before a first load no hash exists, so a shapes URL is simply not found.
+			want := `"code":"front_line_unavailable"`
+			if c.name == "not loaded" && strings.Contains(p, "shapes") {
+				want = `"code":"not_found"`
+			}
+			if w := get(t, c.f, p, ""); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), want) {
+				t.Errorf("%s %s: %d %s", c.name, p, w.Code, w.Body)
 			}
 		}
 	}

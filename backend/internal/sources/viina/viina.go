@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"shield/internal/domain"
@@ -62,10 +63,15 @@ type Source struct {
 	raw     string // base of the repository's files (Git LFS pointers)
 	media   string // base of the LFS objects
 	now     func() time.Time
+
+	mu        sync.Mutex
+	failedKey string // the release and cells whose content failed to read
+	failedErr error
 }
 
-// New builds the source. enabled is false in production until VIINA
-// confirms the license (ADR 43).
+// New builds the source. enabled is false unless FRONT_LINE_ENABLED is set:
+// in production until VIINA confirms the license, and everywhere else so a
+// development worker does not spend VIINA's LFS bandwidth (ADR 43).
 func New(c *fetch.Client, r Repository, enabled bool) *Source {
 	return &Source{
 		client: c, store: r, enabled: enabled,
@@ -149,26 +155,37 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		return ingest.Result{}, err
 	}
 	var sent domain.Validators
-	if ok && count > 0 {
+	if ok && count > 0 && !strings.HasPrefix(held.PlacesETag, hashKey) {
 		sent.ETag = held.PlacesETag
 	}
 	places, err := s.client.Get(ctx, s.raw+placesFile, sent)
 	if err != nil {
 		return ingest.Result{}, err
 	}
-	placesETag := places.Validators.ETag
-	if places.NotModified {
-		placesETag = held.PlacesETag
+	placesKey := held.PlacesETag
+	if !places.NotModified {
+		placesKey = places.Validators.ETag
+		if placesKey == "" { // no ETag: compare the content instead
+			sum := sha256.Sum256(places.Body)
+			placesKey = hashKey + hex.EncodeToString(sum[:])
+		}
 	}
+	placesSame := ok && count > 0 && placesKey == held.PlacesETag
 
-	if ok && places.NotModified && key == held.ControlOID {
+	if placesSame && key == held.ControlOID {
 		return ingest.Result{NotModified: true, SourceUpdatedAt: held.Newest}, fresh(held.Newest, now)
 	}
+	// A release that failed to read is not downloaded again until VIINA
+	// publishes another: a retry would only spend VIINA's LFS bandwidth.
+	attempt := key + " " + placesKey
+	if err := s.failedBefore(attempt); err != nil {
+		return ingest.Result{}, err
+	}
 
-	if !places.NotModified {
+	if !placesSame {
 		cells, err := ParsePlaces(places.Body)
 		if err != nil {
-			return ingest.Result{}, err
+			return ingest.Result{}, s.fail(attempt, err)
 		}
 		if err := s.store.ReplacePlaces(ctx, cells); err != nil {
 			return ingest.Result{}, err
@@ -179,22 +196,48 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 	fromKey := from.Year()*10000 + int(from.Month())*100 + from.Day()
 	for _, r := range rels {
 		if err := s.read(ctx, r, fromKey, t); err != nil {
-			return ingest.Result{}, err
+			var se *fetch.StatusError
+			if errors.As(err, &se) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return ingest.Result{}, err // the network, not the content: retry
+			}
+			return ingest.Result{}, s.fail(attempt, err)
 		}
 	}
 	c, err := Compute(t)
 	if err != nil {
-		return ingest.Result{}, err
+		return ingest.Result{}, s.fail(attempt, err)
 	}
 	f, err := s.build(ctx, c)
 	if err != nil {
 		return ingest.Result{}, err
 	}
-	f.ControlOID, f.PlacesETag, f.UpdatedAt = key, placesETag, now
+	f.ControlOID, f.PlacesETag, f.UpdatedAt = key, placesKey, now
 	if err := s.store.Save(ctx, f); err != nil {
 		return ingest.Result{}, err
 	}
 	return ingest.Result{Upserted: len(c.Places()), SourceUpdatedAt: c.Newest}, fresh(c.Newest, now)
+}
+
+// hashKey marks a stored places key that is the content's SHA-256, for a
+// server that sends no ETag.
+const hashKey = "sha256:"
+
+// fail remembers that attempt's content could not be read.
+func (s *Source) fail(attempt string, err error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failedKey, s.failedErr = attempt, err
+	return err
+}
+
+// failedBefore is the error attempt's content gave last time, if any.
+func (s *Source) failedBefore(attempt string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failedKey == attempt {
+		return fmt.Errorf("%w (not downloaded again until VIINA publishes a new release)", s.failedErr)
+	}
+	return nil
 }
 
 var errOld = errors.New("viina: no new day published")
