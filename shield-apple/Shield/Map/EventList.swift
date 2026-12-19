@@ -172,13 +172,19 @@ struct EventList: View {
                  isSelected: model.selectedEventID == event.id)
     }
 
+    #if os(macOS)
+    private static let chooseCircle = "Click a circle"
+    #else
+    private static let chooseCircle = "Tap a circle"
+    #endif
+
     private func footnote(clustered: Int, listed: Int, truncated: Bool) -> some View {
         var lines: [String] = []
         if clustered > 0 {
             let events = clustered == 1 ? "1 event is" : "\(clustered) events are"
-            lines.append(listed == 0
-                ? "\(events) grouped on the map. Zoom in to list them."
-                : "\(events) also grouped on the map. Zoom in to list them.")
+            // A circle lists its events when chosen (owner, 2026-12-19); replay's circles zoom in.
+            let how = model.isReplaying ? "Zoom in to list them." : "\(Self.chooseCircle) to list them."
+            lines.append(listed == 0 ? "\(events) grouped on the map. \(how)" : "\(events) also grouped on the map. \(how)")
         }
         if truncated { lines.append("Showing the most severe events here. Zoom in to see them all.") }
         return Text(lines.joined(separator: "\n"))

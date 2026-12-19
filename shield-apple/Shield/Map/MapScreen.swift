@@ -95,6 +95,21 @@ struct MapScreen: View {
                         ?? askCountry.country?.mapBox(for: []) else { return }
                 focus = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast)
             }
+            // A tapped circle's list takes the country's place, and opens the sheet halfway, with
+            // the circle still in view above it.
+            .onChange(of: model.openArea.map(ObjectIdentifier.init)) { _, opened in
+                guard opened != nil else { return }
+                search.end()
+                if country != nil { country = nil }
+                // Mac and iPad list it in the sidebar's Monitor section: show that column.
+                if isSplit {
+                    section = .monitor
+                    if columnVisibility == .detailOnly { columnVisibility = .all }
+                }
+                #if os(iOS)
+                if !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
+                #endif
+            }
             // The map refreshed, changed or not: an overview older than a minute follows it.
             .onChange(of: model.lastSuccess) {
                 Task { await country?.refresh(ifOlderThan: 60) }
@@ -251,6 +266,10 @@ struct MapScreen: View {
                     model.selectedAircraftHex = nil
                     model.selectedBaseID = nil
                     model.selectedHistoricID = nil
+                    return .handled
+                }
+                if model.openArea != nil {
+                    model.closeArea()
                     return .handled
                 }
                 guard country != nil else { return .ignored }
@@ -467,7 +486,15 @@ struct MapScreen: View {
             .padding(.top, ShieldSpace.s3)
         // The sample badge is the map's own (always in view), not repeated here. The
         // strip steps aside while searching, and for a country's overview.
-        if let country, !search.isActive {
+        if let area = model.openArea, !search.isActive {
+            Rectangle()
+                .fill(Color.ink.opacity(ShieldAlpha.hairline))
+                .frame(height: 1)
+                .padding(.top, ShieldSpace.s3)
+            ClusterAreaView(area: area, model: model, countryName: countryName,
+                            zoomIn: { zoom(to: area.box) }, close: model.closeArea,
+                            selectEvent: { model.select($0); revealInspector() })
+        } else if let country, !search.isActive {
             Rectangle()
                 .fill(Color.ink.opacity(ShieldAlpha.hairline))
                 .frame(height: 1)
@@ -482,7 +509,7 @@ struct MapScreen: View {
         } else {
             Spacer().frame(height: ShieldSpace.s3)
         }
-        if country == nil || search.isActive {
+        if (country == nil && model.openArea == nil) || search.isActive {
             Rectangle()
                 .fill(Color.ink.opacity(ShieldAlpha.hairline))
                 .frame(height: 1)
@@ -503,7 +530,7 @@ struct MapScreen: View {
                                  sidebarSearchFocused = false
                                  open(country)
                              })
-        } else if country == nil {
+        } else if country == nil, model.openArea == nil {
             EventList(model: model, zoomOut: fitWorld)
         }
     }
@@ -539,6 +566,7 @@ struct MapScreen: View {
         search.end()
         sidebarSearchFocused = false
         if country != nil { closeCountry() }
+        model.closeArea()
         section = target
         if target == .countries { Task { await loadCountries(refresh: true) } }
     }
@@ -669,6 +697,8 @@ struct MapScreen: View {
                  selectPlace: { place in Task { await go(to: place) } },
                  selectCountry: { open($0) },
                  closeCountry: closeCountry,
+                 countryName: countryName,
+                 zoomTo: zoom(to:),
                  eventDetail: eventDetail,
                  peekHeightChanged: setPeekHeight,
                  heightChanged: { sheetHeight = $0.rounded(.up) })
@@ -685,6 +715,26 @@ struct MapScreen: View {
     #endif
 
     private func fitWorld() { fitWorldRequest += 1 }
+
+    /// Frames a circle's events, and puts its list away: zoomed in, the circle splits and the map
+    /// is what the reader asked to see. Events in one place make a box of no size: the map then
+    /// shows about a degree around them, enough for their markers to stand apart.
+    private func zoom(to box: GeoBox) {
+        model.closeArea()
+        #if os(iOS)
+        // The sheet goes down first, so the circle is framed in the map it leaves in view.
+        if !isSplit { withAnimation(ShieldMotion.spring) { detent = .height(peekHeight) } }
+        #endif
+        var region = MKCoordinateRegion(box)
+        region.span.latitudeDelta = max(region.span.latitudeDelta * 1.4, 1)
+        region.span.longitudeDelta = max(region.span.longitudeDelta * 1.4, 1)
+        Task {
+            #if os(iOS)
+            if !isSplit { try? await Task.sleep(for: .milliseconds(400)) }
+            #endif
+            focus = MapFocus(region: region, animated: !reduceMotionForToast)
+        }
+    }
 
     private var filterChips: some View {
         FilterChips(query: model.shownQuery,
@@ -710,6 +760,7 @@ struct MapScreen: View {
         guard let overview = CountryOverview(iso2: iso2 ?? known?.iso2 ?? "", known: known,
                                              provider: model.provider) else { return }
         model.selectedEventID = nil
+        model.closeArea()
         search.end()
         country = overview
         #if os(iOS)

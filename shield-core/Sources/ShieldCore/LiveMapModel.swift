@@ -24,6 +24,13 @@ public final class LiveMapModel {
     /// What the map and the list show: the live events, or in replay (ADR 39) the frame's.
     public var snapshot: MapSnapshot? { isReplaying ? replayFrame?.snapshot : liveSnapshot }
     private var liveSnapshot: MapSnapshot?
+    /// The zoom and filters `liveSnapshot` was asked with, which decide what its clusters hold
+    /// (ADR 9). A circle's list asks again with both.
+    private var liveSnapshotZoom = MapViewport.world.zoom
+    private var liveSnapshotQuery = EventQuery()
+    /// The circle whose events the sheet lists, once tapped (`open(_:)`); nil for the map's list.
+    public private(set) var openArea: ClusterArea?
+    @ObservationIgnored private var clusterTask: Task<Void, Never>?
     public private(set) var detections: DetectionLayer = .empty
     /// Detections were asked for and could not be loaded.
     public private(set) var detectionsFailed = false
@@ -79,6 +86,8 @@ public final class LiveMapModel {
             if q.types.isEmpty || q.kinds.isEmpty { q = oldValue }
             if q != query { query = q } // no observer re-entry: didSet doesn't fire for this
             guard query != oldValue, !restoring else { return }
+            // An open circle's list is of the old filters; the circles are about to change.
+            closeArea()
             save()
             reload()
         }
@@ -832,6 +841,8 @@ public final class LiveMapModel {
         switch eventResult {
         case .success(let snapshot):
             liveSnapshot = snapshot
+            liveSnapshotZoom = viewport.zoom
+            liveSnapshotQuery = query
             liveIsBehind = false
             lastSuccess = now()
             serverClock = (snapshot.generatedAt, now())
@@ -950,6 +961,33 @@ public final class LiveMapModel {
     /// The present the bar measures from: the server's, when this device's clock is known to be wrong.
     public var replayNow: Date { now().addingTimeInterval(clockOffset) }
 
+    /// Lists a server cluster's events in the sheet. False in replay, where the circle is of then
+    /// and the list would be of now: the map zooms in to it instead.
+    @discardableResult
+    public func open(_ cluster: EventCluster) -> Bool {
+        guard !isReplaying else { return false }
+        show(ClusterArea(cluster: cluster, zoom: liveSnapshotZoom, query: liveSnapshotQuery, provider: provider))
+        return true
+    }
+
+    /// Lists the events of a cluster the map made of its own markers (from zoom 6).
+    public func open(clustered events: [HazardEvent]) {
+        show(ClusterArea(events: events))
+    }
+
+    public func closeArea() {
+        clusterTask?.cancel()
+        clusterTask = nil
+        openArea = nil
+    }
+
+    private func show(_ area: ClusterArea) {
+        clusterTask?.cancel()
+        selectedEventID = nil
+        openArea = area
+        clusterTask = Task { await area.load() }
+    }
+
     /// Shows the past: the last 7 days at the newest frame, or where a paused replay stood.
     public func startReplay() {
         guard !isReplaying, provider.supportsReplay else { return }
@@ -1011,6 +1049,8 @@ public final class LiveMapModel {
     }
 
     private func enterReplay() {
+        // The list is of now; the frames are of then.
+        closeArea()
         heldLayers = HeldLayers(self)
         isReplaying = true
         liveIsBehind = true
