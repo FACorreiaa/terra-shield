@@ -9,13 +9,16 @@ import type { Projection } from "./basemapStyle.ts";
 /** How a person likes the map, kept across visits and shared between tabs (`shield.map` v1). */
 interface MapPrefs {
   readonly projection: Projection;
+  /** Front line changes (Ukraine): kept on across visits once switched on; it asks no rate-limited feed. */
+  readonly front: boolean;
 }
 
 const KEY = "shield.map";
 const VERSION = 1;
-const schema = z.object({ projection: z.enum(["globe", "mercator"]) });
+// `front` came later: its default keeps a version 1 save without it valid.
+const schema = z.object({ projection: z.enum(["globe", "mercator"]), front: z.boolean().default(false) });
 /** The globe is the default (plan W2); the owner's call is only that both exist. */
-const DEFAULTS: MapPrefs = { projection: "globe" };
+const DEFAULTS: MapPrefs = { projection: "globe", front: false };
 
 const listeners = new Set<() => void>();
 /** The last value read, so `useSyncExternalStore` sees the same object until it changes. */
@@ -37,6 +40,15 @@ function setProjection(projection: Projection): void {
     return;
   }
   cache.prefs = { ...mapPrefs(), projection };
+  writeStored(KEY, VERSION, cache.prefs);
+  notify();
+}
+
+function setFront(front: boolean): void {
+  if (mapPrefs().front === front) {
+    return;
+  }
+  cache.prefs = { ...mapPrefs(), front };
   writeStored(KEY, VERSION, cache.prefs);
   notify();
 }
@@ -71,4 +83,4 @@ function resetMapPrefsForTests(): void {
 }
 
 export type { MapPrefs };
-export { clearMapPrefs, mapPrefs, resetMapPrefsForTests, setProjection, subscribeMapPrefs, useMapPrefs };
+export { clearMapPrefs, mapPrefs, resetMapPrefsForTests, setFront, setProjection, subscribeMapPrefs, useMapPrefs };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { mapPrefs, resetMapPrefsForTests, setProjection, subscribeMapPrefs } from "./mapPrefs.ts";
+import { mapPrefs, resetMapPrefsForTests, setFront, setProjection, subscribeMapPrefs } from "./mapPrefs.ts";
 
 const KEY = "shield.map";
 /** The stored blob's one-letter version field (`lib/storage`). */
@@ -56,7 +56,9 @@ describe("map prefs", () => {
       stop();
       expect(calls(listener)).toBe(1);
       expect(mapPrefs().projection).toBe("mercator");
-      expect(localStorage.getItem(KEY)).toBe(stored(1, "mercator"));
+      expect(localStorage.getItem(KEY)).toBe(
+        JSON.stringify({ [VERSION_FIELD]: 1, data: { projection: "mercator", front: false } }),
+      );
     });
 
     it("does nothing when the choice is unchanged", () => {
@@ -77,6 +79,20 @@ describe("map prefs", () => {
       stop();
       expect(calls(listener)).toBe(1);
       expect(mapPrefs().projection).toBe("mercator");
+    });
+  });
+
+  describe(setFront, () => {
+    it("keeps the front line layer off until switched on", () => {
+      expect(mapPrefs().front).toBe(false);
+      setFront(true);
+      resetMapPrefsForTests();
+      expect(mapPrefs().front).toBe(true);
+    });
+
+    it("still reads an old save that has no front line choice", () => {
+      localStorage.setItem(KEY, stored(1, "mercator"));
+      expect(mapPrefs()).toStrictEqual({ projection: "mercator", front: false });
     });
   });
 });
