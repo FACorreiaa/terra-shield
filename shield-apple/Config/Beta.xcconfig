@@ -6,3 +6,7 @@ APP_DISPLAY_NAME = Aegis Terra Beta
 APP_ICON_NAME = AppIcon
 // The production API (S3.9a, live since 2026-12-13). `$()` keeps `//` from starting a comment.
 API_BASE_URL = https:/$()/shield-api.facorreia.com
+
+// Crash reports and app-open counts (S3.10, shield-telemetry): which builds they came from. The
+// keys (SENTRY_DSN, POSTHOG_PROJECT_TOKEN) come from CI secrets through fastlane, never a file.
+TELEMETRY_ENVIRONMENT = beta

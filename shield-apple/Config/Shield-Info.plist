@@ -4,6 +4,14 @@
 <dict>
 	<key>ShieldAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
+	<key>ShieldSentryDSN</key>
+	<string>$(SENTRY_DSN)</string>
+	<key>ShieldPostHogToken</key>
+	<string>$(POSTHOG_PROJECT_TOKEN)</string>
+	<key>ShieldPostHogHost</key>
+	<string>$(POSTHOG_HOST)</string>
+	<key>ShieldTelemetryEnvironment</key>
+	<string>$(TELEMETRY_ENVIRONMENT)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

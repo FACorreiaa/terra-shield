@@ -57,9 +57,13 @@
     - 2026-12-19: all repo secrets set (`seed_signing` ran 2026-12-16, 4 profiles). First beta: Aegis Terra Beta 0.1.0 (2), iOS and macOS, uploaded by `release-apple.yml` from main and installed by the owner through TestFlight. Internal group "Internal" (access to all builds), so every green main push reaches it.
     - Left: a required reviewer on the `app-store` environment; the `release` lane is untested until the first App Store submission (S4).
 - [ ] S3.10 Sentry + PostHog: **new Shield projects** in the existing organisations, with their own DSN and key (ADR 24), never Khepri's
+    - 2026-12-19: owner chose both, knowing the privacy page's "no tracking" must change. PostHog: a new organisation "Aegis Terra" (owner's choice; the free plan allows one project per organisation), project "Aegis Terra", EU region, IP addresses dropped. Sentry: project `aegis-terra-apple` in `fernando-lda`. Keys reach only Beta and Release builds, from the repo secrets `POSTHOG_PROJECT_TOKEN` and `SENTRY_DSN` through fastlane (`shield-telemetry`); Debug, tests and pull requests send nothing.
+    - Apple only for now: crash reports, and PostHog's app lifecycle events (installed, opened, backgrounded) to count the installs that use the app. No screen views, taps, searches, Ask text or places.
+    - Owner approved the privacy wording (2026-12-19) and a Settings switch, on by default: "Send crash reports and app-open counts" stops both at once and links to /privacy.
+    - Left: the owner approves the privacy wording (web `/privacy` names both, in the web session's change) before this merges, since a merge to main ships a beta; the App Store privacy label (S4.1: crash data, product interaction, device ID; none linked to the person, none used to track); dSYM upload, which needs a Sentry auth token from the owner.
 
 ### M4 — Ship to strangers
-- [ ] S4.1 Store metadata, privacy label (no account, no tracking), screenshots
+- [ ] S4.1 Store metadata, privacy label (no account; crash data and usage counts not linked to the person, S3.10), screenshots
 - [ ] S4.2 External TestFlight → App Store (universal purchase)
 - [ ] S4.3 Strangers-count tracked in demand-hour. **Gate: 10 strangers before Phase 2+ polish.**
 

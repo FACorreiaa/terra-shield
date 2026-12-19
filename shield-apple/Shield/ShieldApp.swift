@@ -1,5 +1,6 @@
 import ShieldAPI
 import ShieldCore
+import ShieldTelemetry
 import SwiftUI
 
 @main
@@ -11,6 +12,13 @@ struct ShieldApp: App {
     @State private var ask: AskController?
 
     init() {
+        #if !DEBUG
+        // Crash reports and app-open counts, in TestFlight and App Store builds that carry their
+        // keys (S3.10, docs/privacy: none of it identifies the person). Never in Debug, so local
+        // and UI-test runs, which use Debug, send nothing.
+        Telemetry.start(TelemetrySettings(info: Bundle.main.infoDictionary ?? [:],
+                                          process: ProcessInfo.processInfo.environment))
+        #endif
         let model = Self.makeModel()
         _model = State(initialValue: model)
         _ask = State(initialValue: Self.makeAsk(map: model))
