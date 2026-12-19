@@ -69,11 +69,15 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         let clusters = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cluster,'"))
         XCTAssertTrue(clusters.firstMatch.waitForExistence(timeout: 30))
         // Zoomed in through clusters until a single event shows (one MapKit hides under a cluster
-        // stays in the tree with no frame, and isn't hittable).
+        // stays in the tree with no frame, and isn't hittable). A tap lists a circle's events;
+        // the list's own button zooms in.
         var found = visible(singleEvents(app))
         for _ in 0..<5 where found == nil {
             guard let cluster = visible(clusters) else { break }
             cluster.tap()
+            let zoomIn = app.buttons["Zoom in here"]
+            XCTAssertTrue(zoomIn.waitForExistence(timeout: 10), "a tapped circle listed nothing")
+            zoomIn.tap()
             sleep(3)
             found = visible(singleEvents(app))
         }
@@ -103,6 +107,30 @@ final class MapMarkerAccessibilityTests: XCTestCase {
         let selected = app.buttons.matching(NSPredicate(format: "label CONTAINS ', updated ' AND selected == true")).firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 10), "no event selected after a tap")
         XCTAssertGreaterThanOrEqual(selected.frame.width, Self.minimumTarget)
+    }
+
+    /// A tapped circle lists its events in the sheet instead of zooming in (owner, 2026-12-19), and
+    /// a row opens its event.
+    func testACircleListsItsEvents() throws {
+        let app = launch(["SHIELD_REGION": "50,10,30,40"])
+        let clusters = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cluster,'"))
+        XCTAssertTrue(clusters.firstMatch.waitForExistence(timeout: 30), "no cluster over Europe")
+        let screen = app.windows.firstMatch.frame
+        let upper = CGRect(x: 30, y: 120, width: screen.width - 100, height: screen.height * 0.45 - 120)
+        guard let cluster = clusters.allElementsBoundByIndex.first(where: {
+            $0.isHittable && upper.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+        }) else { throw XCTSkip("no circle in the upper map") }
+        cluster.tap()
+        let title = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' here'")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "no list for the circle")
+        let rows = app.scrollViews["clusterList"].buttons.matching(NSPredicate(format: "label CONTAINS ', source '"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "the circle's list is empty")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "circle list"
+        shot.lifetime = .keepAlways
+        add(shot)
+        rows.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10), "a row opened no event")
     }
 
     /// Beside the Filters button there is only map: a touch there reaches it. The chips' scroll view

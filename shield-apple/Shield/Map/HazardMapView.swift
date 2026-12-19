@@ -667,10 +667,17 @@ struct HazardMapView {
                 model.selectedHistoricID = a.site.id
             case let a as ServerClusterAnnotation:
                 mapView.deselectAnnotation(a, animated: false)
-                zoom(to: a.cluster.box, on: mapView)
+                // A tap lists the circle's events in the sheet (owner, 2026-12-19). Conflicts
+                // come from their own request, and replay's circles are of then: those zoom in.
+                if a.isConflict || !model.open(a.cluster) { zoom(to: a.cluster.box, on: mapView) }
             case let a as MKClusterAnnotation:
                 mapView.deselectAnnotation(a, animated: false)
-                mapView.showAnnotations(a.memberAnnotations, animated: true)
+                let events = a.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event }
+                if !model.isReplaying, events.count == a.memberAnnotations.count {
+                    model.open(clustered: events)
+                } else {
+                    mapView.showAnnotations(a.memberAnnotations, animated: true)
+                }
             default:
                 break
             }
