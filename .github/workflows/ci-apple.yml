@@ -11,6 +11,7 @@ on:
       - "shield-apple/**"
       - "shield-core/**"
       - "shield-api/**"
+      - "shield-telemetry/**"
       - "backend/api/openapi.yaml"
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
@@ -22,6 +23,7 @@ on:
       - "shield-apple/**"
       - "shield-core/**"
       - "shield-api/**"
+      - "shield-telemetry/**"
       - "backend/api/openapi.yaml"
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
@@ -64,6 +66,9 @@ jobs:
           xcode-version: latest-stable
       - name: swift test
         run: swift test --package-path shield-core
+      # Crash-report and app-open-count settings (S3.10): which builds turn each on.
+      - name: swift test (shield-telemetry)
+        run: swift test --package-path shield-telemetry
 
   api:
     name: shield-api (generated client is current, tests)

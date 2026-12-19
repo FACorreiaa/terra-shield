@@ -18,6 +18,11 @@
 #   MATCH_PASSWORD, MATCH_GIT_BASIC_AUTHORIZATION       the match repo (see Matchfile)
 #   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL,
 #   REVIEW_PHONE                                        App Review's contact (optional)
+#   SENTRY_DSN, POSTHOG_PROJECT_TOKEN                   crash reports and app-open counts
+#                                                       (optional: each is off in a build
+#                                                       without its key; S3.10)
+
+require "shellwords"
 
 default_platform(:ios)
 
@@ -36,6 +41,17 @@ end
 # The Mac App Store takes a signed .pkg, so a Mac build needs the installer certificate too.
 def installer_cert_types(platform)
   platform == "macos" ? ["mac_installer_distribution"] : nil
+end
+
+# Crash-report and app-open-count keys as build settings, which Config/Shield-Info.plist copies
+# into the app. On the command line, not in an xcconfig: an xcconfig would cut a URL at `//`.
+# Both are client keys that ship inside the app; they come from CI secrets, never from a file.
+def telemetry_xcargs
+  %w[SENTRY_DSN POSTHOG_PROJECT_TOKEN]
+    .reject { |key| ENV[key].to_s.strip.empty? }
+    .map { |key| "#{key}=#{Shellwords.escape(ENV[key].strip)}" }
+    .join(" ")
+    .then { |args| args.empty? ? nil : args }
 end
 
 # Who App Review can reach. The app has no accounts, so there is no demo sign-in. Nil while any
@@ -156,7 +172,8 @@ platform :ios do
       sdk: macos ? "macosx" : nil,
       export_method: "app-store",
       installer_cert_name: macos ? "3rd Party Mac Developer Installer" : nil,
-      output_directory: "fastlane/build/#{platform}"
+      output_directory: "fastlane/build/#{platform}",
+      xcargs: telemetry_xcargs
     )
 
     next if options[:testflight] == false

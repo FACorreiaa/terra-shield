@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5A1E1D0000000000000A0014 /* ShieldCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0015 /* ShieldCore */; };
 		5A1E1D0000000000000A0017 /* ShieldAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0018 /* ShieldAPI */; };
+		5A1E1D0000000000000A0080 /* ShieldTelemetry in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0081 /* ShieldTelemetry */; };
 		5A1E1D0000000000000A006C /* ShieldWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A1E1D0000000000000A0060 /* ShieldWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A1E1D0000000000000A006E /* ShieldCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0070 /* ShieldCore */; };
 		5A1E1D0000000000000A006F /* ShieldAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1E1D0000000000000A0071 /* ShieldAPI */; };
@@ -126,6 +127,7 @@
 			files = (
 				5A1E1D0000000000000A0014 /* ShieldCore in Frameworks */,
 				5A1E1D0000000000000A0017 /* ShieldAPI in Frameworks */,
+				5A1E1D0000000000000A0080 /* ShieldTelemetry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,6 +216,7 @@
 			packageProductDependencies = (
 				5A1E1D0000000000000A0015 /* ShieldCore */,
 				5A1E1D0000000000000A0018 /* ShieldAPI */,
+				5A1E1D0000000000000A0081 /* ShieldTelemetry */,
 			);
 			productName = Shield;
 			productReference = 5A1E1D0000000000000A0006 /* Shield.app */;
@@ -323,6 +326,7 @@
 			packageReferences = (
 				5A1E1D0000000000000A0016 /* XCLocalSwiftPackageReference "shield-core" */,
 				5A1E1D0000000000000A0019 /* XCLocalSwiftPackageReference "shield-api" */,
+				5A1E1D0000000000000A0082 /* XCLocalSwiftPackageReference "shield-telemetry" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5A1E1D0000000000000A0004 /* Products */;
@@ -933,6 +937,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../shield-api";
 		};
+		5A1E1D0000000000000A0082 /* XCLocalSwiftPackageReference "shield-telemetry" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../shield-telemetry";
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -951,6 +959,10 @@
 		5A1E1D0000000000000A0071 /* ShieldAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ShieldAPI;
+		};
+		5A1E1D0000000000000A0081 /* ShieldTelemetry */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShieldTelemetry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

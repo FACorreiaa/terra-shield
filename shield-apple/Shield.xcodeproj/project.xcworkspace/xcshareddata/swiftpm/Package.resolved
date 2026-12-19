@@ -1,6 +1,24 @@
 {
-  "originHash" : "0294ceda5e91d1547d5bbb63b9d4ee8e74a03e54bc95eb70eb44543be58d6b61",
+  "originHash" : "72e303bc29f2892a5c452cf03e9e49e6ac7cf20a838be3415fbb662718db5309",
   "pins" : [
+    {
+      "identity" : "posthog-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PostHog/posthog-ios",
+      "state" : {
+        "revision" : "184d0c359a8c78fd7ef18ee528fa74a3a9d3579d",
+        "version" : "4.6.1"
+      }
+    },
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa",
+      "state" : {
+        "revision" : "a7327a15685df1013bca6ed516bdb9ee44dcb186",
+        "version" : "9.37.1"
+      }
+    },
     {
       "identity" : "swift-collections",
       "kind" : "remoteSourceControl",
