@@ -4,28 +4,21 @@ import { utcDay } from "./freshness.ts";
 
 /**
  * Front line changes (Ukraine): VIINA's daily control of populated places, as words and codes.
- * Spec: docs/superpowers/specs/2026-12-17-front-line-changes-design.md. Only "changed hands",
+ * Spec: docs/superpowers/specs/2026-12-17-front-line-changes-design.md (basis: §6.0). Only "changed hands",
  * "to Russia", "to Ukraine" and "contested"; never a word that takes a side or overclaims.
  */
 
 /** Who held a place on a day: Russia, contested, or Ukraine. */
 type Hold = "R" | "C" | "U";
-type Direction = "toRussia" | "toUkraine" | "nowContested";
-
-interface ChangedPlace {
-  readonly id: number;
-  /** How many of VIINA's per-source columns agree with its vote that day. */
-  readonly agree: number;
-  /** How many of those columns had a value that day (5, or fewer). */
-  readonly of: number;
-}
+/** Both maps only ever move a place between Russia and Ukraine (2026 data), so there is no "now contested". */
+type Direction = "toRussia" | "toUkraine";
 
 /** One published day: a date VIINA published, never a calendar day it skipped. */
 interface FrontDay {
   /** `YYYY-MM-DD`: a date, not an instant. */
   readonly date: string;
-  readonly version: string;
-  readonly changes: Readonly<Record<Direction, readonly ChangedPlace[]>>;
+  /** Place ids that changed that day: both DeepStateMap and UAControlMap moved (spec §6.0). */
+  readonly changes: Readonly<Record<Direction, readonly number[]>>;
   readonly areaKm2: { readonly toRussia: number; readonly toUkraine: number };
 }
 
@@ -34,11 +27,15 @@ interface FrontAttribution {
   readonly licenseUrl: string;
   readonly citation: string;
   readonly sourceUrl: string;
+  /** "Built from DeepStateMap and UAControlMap": the two maps VIINA coded (spec §6.0). */
+  readonly uses: string;
   /** Only when the place names come from GeoNames (CC BY), which needs its own credit. */
   readonly namesCredit: string | undefined;
 }
 
 interface FrontWeek {
+  /** VIINA's release the window was computed from. */
+  readonly version: string;
   /** Oldest first, at most seven. */
   readonly days: readonly FrontDay[];
   /** One character per day, aligned with `days`; a place not here was held by Ukraine every day. */
@@ -53,24 +50,19 @@ const FRONT_FIXED_LINE = `${PLACES_NOT_LINES} About one day behind.`;
 const FRONT_AREA_NOTE =
   "Area is the land closest to each place that changed, not ground held. Rural places cover more land, so one village can count for tens of km².";
 const FRONT_SOURCE_LINE =
-  "Daily control estimates by place, from VIINA (Georgetown University), which combines Wikipedia, DeepStateMap, ISW and UAControlMap maps with its own news reports. About one day behind. Places, not exact front lines.";
+  "Daily control by place, from the DeepStateMap and UAControlMap maps as coded by VIINA (Georgetown University). A place counts as changed only when both maps show it. About one day behind. Places, not exact front lines.";
+/** The hatched swatch: a place the two maps disagree on is drawn as contested (spec §6.2). */
+const FRONT_CONTESTED_LABEL = "Contested, or the two maps differ";
 const FRONT_REVISION_NOTE =
   "VIINA's sources sometimes correct earlier days, so a change can be a correction rather than a move on the ground.";
 
-const place = z.object({
-  id: z.number().int(),
-  agree: z.number().int().nonnegative(),
-  of: z.number().int().positive(),
-});
-const places = z.array(place);
+const places = z.array(z.number().int());
 const publishedDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const area = z.object({ toRussia: z.number(), toUkraine: z.number() });
 const dayRow = z.object({
   date: publishedDate,
-  version: z.string(),
   toRussia: places,
   toUkraine: places,
-  nowContested: places,
   areaKm2: area,
 });
 const credit = z.object({
@@ -78,9 +70,11 @@ const credit = z.object({
   licenseUrl: z.string(),
   citation: z.string(),
   sourceUrl: z.string(),
+  uses: z.string(),
   namesCredit: z.string().optional(),
 });
 const envelope = z.object({
+  version: z.string(),
   attribution: credit,
   shapes: z.string(),
   days: z.array(dayRow),
@@ -107,14 +101,10 @@ function parseFrontWeek(body: unknown): FrontWeek | undefined {
   if (!result.success) {
     return undefined;
   }
-  const { attribution, shapes, days, holds } = result.data;
+  const { version, attribution, shapes, days, holds } = result.data;
   return {
-    days: days.map(({ date, version, toRussia, toUkraine, nowContested, areaKm2 }) => ({
-      date,
-      version,
-      changes: { toRussia, toUkraine, nowContested },
-      areaKm2,
-    })),
+    version,
+    days: days.map(({ date, toRussia, toUkraine, areaKm2 }) => ({ date, changes: { toRussia, toUkraine }, areaKm2 })),
     holds: readHolds(holds, days.length),
     shapesUrl: shapes,
     attribution: { ...attribution, namesCredit: attribution.namesCredit },
@@ -126,14 +116,14 @@ function holdOn(week: FrontWeek, id: number, day: number): Hold {
   return code === "R" || code === "C" ? code : "U";
 }
 
-const CHANGE_CODE: Readonly<Record<Direction, string>> = { toRussia: "R", toUkraine: "U", nowContested: "C" };
-const DIRECTIONS: readonly Direction[] = ["toRussia", "toUkraine", "nowContested"];
+const CHANGE_CODE: Readonly<Record<Direction, string>> = { toRussia: "R", toUkraine: "U" };
+const DIRECTIONS: readonly Direction[] = ["toRussia", "toUkraine"];
 
-/** One character per day: R (to Russia), U (to Ukraine), C (now contested) or - (no change). */
+/** One character per day: R (to Russia), U (to Ukraine) or - (no change). */
 function changeCodes(week: FrontWeek, id: number): string {
   return week.days
     .map((each) => {
-      const direction = DIRECTIONS.find((key) => each.changes[key].some((changed) => changed.id === id));
+      const direction = DIRECTIONS.find((key) => each.changes[key].includes(id));
       return direction === undefined ? "-" : CHANGE_CODE[direction];
     })
     .join("");
@@ -152,19 +142,16 @@ function placesWord(count: number): string {
 function headline(day: FrontDay): { title: string; detail: string | undefined } {
   const toRussia = day.changes.toRussia.length;
   const toUkraine = day.changes.toUkraine.length;
-  const contested = day.changes.nowContested.length;
   const asOf = `as of ${dayLabel(day.date)}, VIINA`;
+  const changed = toRussia + toUkraine;
+  if (changed === 0) {
+    return { title: `No places changed hands · ${asOf}`, detail: undefined };
+  }
   const parts = [
     toRussia > 0 ? `${toRussia} to Russia` : undefined,
     toUkraine > 0 ? `${toUkraine} to Ukraine` : undefined,
-    contested > 0 ? `${contested} now contested` : undefined,
   ].filter((part) => part !== undefined);
-  const changed = toRussia + toUkraine;
-  if (changed === 0 && contested === 0) {
-    return { title: `No places changed hands · ${asOf}`, detail: undefined };
-  }
-  const title = changed === 0 ? "No places changed hands" : `${placesWord(changed)} changed hands`;
-  return { title, detail: [...parts, asOf].join(" · ") };
+  return { title: `${placesWord(changed)} changed hands`, detail: [...parts, asOf].join(" · ") };
 }
 
 const AREA_STEP = 10;
@@ -179,10 +166,6 @@ function areaWords(km2: number): string | undefined {
     return `under ${AREA_STEP} km²`;
   }
   return `≈ ${areaFormat.format(Math.round(km2 / AREA_STEP) * AREA_STEP)} km²`;
-}
-
-function agreementWords({ agree, of }: ChangedPlace): string {
-  return `${agree} of ${of} ${of === 1 ? "source" : "sources"}`;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -202,15 +185,15 @@ function ageLine(week: FrontWeek, now: Date): string {
     : FRONT_FIXED_LINE;
 }
 
-export type { ChangedPlace, Direction, FrontAttribution, FrontDay, FrontWeek, Hold };
+export type { Direction, FrontAttribution, FrontDay, FrontWeek, Hold };
 export {
   FRONT_AREA_NOTE,
+  FRONT_CONTESTED_LABEL,
   FRONT_FIXED_LINE,
   FRONT_LAYER_NAME,
   FRONT_REVISION_NOTE,
   FRONT_SOURCE_LINE,
   ageLine,
-  agreementWords,
   areaWords,
   changeCodes,
   dayLabel,

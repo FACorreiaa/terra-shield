@@ -1,6 +1,6 @@
 # Front line changes (Ukraine): design
 
-Status: approved by the owner, 2026-12-19 (drafted 2026-12-17). Three edits made while planning (6.2 slider place, 6.3 phone at peek, 6.8 Replay) wait for the owner's check. Written by the web session from the owner's choices in conversation on 2026-12-16 and 2026-12-17, and the backend session's source research (BACKLOG, war-front idea, #164).
+Status: approved by the owner, 2026-12-19 (drafted 2026-12-17); basis changed to two maps by the owner the same day (6.0). Three edits made while planning (6.2 slider place, 6.3 phone at peek, 6.8 Replay) wait for the owner's check. Written by the web session from the owner's choices in conversation on 2026-12-16 and 2026-12-17, and the backend session's source research (BACKLOG, war-front idea, #164).
 
 ## 1. Intent
 
@@ -38,7 +38,7 @@ The point is a calm, honest daily answer to "what moved yesterday?", in the same
 ## 5. Constraints
 
 - **Licence: ODbL 1.0** (VIINA 2.0, Yuri Zhukov and Natalie Ayers, Georgetown University). Owed on every view that shows the data: "Contains information from VIINA, which is made available here under the Open Database License (ODbL)", with a link to the licence. VIINA's README says its own "How to Cite" text overrides the ODbL's citation rules: "Zhukov, Yuri and Natalie Ayers (2023). VIINA 2.0: Violent Incident Information from News Articles on the 2022 Russian Invasion of Ukraine. Washington, DC: Georgetown University." It goes on the Sources screen and in the detail view's link. Any derived database we publish must also be ODbL (share-alike). The daily changes our API serves are such a derived database, so the API response carries the ODbL notice and licence link too.
-- **Licence question for VIINA.** VIINA's `status` is a majority vote over columns taken from Wikipedia maps, DeepStateMap, ISW and UAControlMap. DeepStateMap's licence forbids copies that match its objects. **Owner decision (2026-12-17): ask VIINA in writing now, build in parallel, and keep the layer switched off in production until VIINA says yes.** The draft letter is `~/Documents/Shield/permission-requests/07-viina.md` (outside the repo; the owner sends it).
+- **Licence question for VIINA and DeepState.** Under the basis the owner chose on 2026-12-19 (see 6.0), the layer uses VIINA's coding of two maps, DeepStateMap and UAControlMap. DeepStateMap's licence forbids copies that match its objects. **Owner decision (2026-12-17, kept 2026-12-19): ask in writing now, build in parallel, and keep the layer switched off in production until VIINA, and DeepState if VIINA says it is needed, say yes.** The draft letters are `~/Documents/Shield/permission-requests/07-viina.md` and `08-deepstate.md` (outside the repo; the owner sends them).
 - **Switch-on without app releases.** Production must be able to turn the layer on and off from the server alone. Clients show the Layers entry only when the server says the source is enabled, so Apple needs no new release on the day VIINA answers.
 - **Data access.** VIINA's files are in Git LFS. Checked 2026-12-17:
   - `Data/control_latest_2026.zip` is about 36 MB and holds the whole year, one row per place per day. The raw URL returns only the LFS pointer.
@@ -52,21 +52,31 @@ The point is a calm, honest daily answer to "what moved yesterday?", in the same
 
 ## 6. Owner decisions, as made
 
+### 6.0 Basis: two maps, not VIINA's vote (owner chose A, 2026-12-19)
+
+The backend session measured VIINA's 2026 file (release 20261218, 33,141 places) on 2026-12-19:
+- VIINA's majority vote `status` changed 1,025 times between 1 Sep and 18 Dec, and 92% of those changes flipped back within 14 days. In the last 7 days, every place that changed did so more than once.
+- The noise comes from the two Wikipedia-based columns (about 96% of their changes flip back).
+- DeepStateMap's column changed 79 times with no flip-backs; UAControlMap's changed 82 times with 11.
+- ISW's column has been empty since 30 June 2026.
+
+**Owner decision: a place changed hands when DeepStateMap and UAControlMap, as coded by VIINA, both moved.** VIINA's own vote and the Wikipedia and ISW columns are not used. Options not chosen: B, VIINA's vote with flapping places marked "disputed between sources" (nearly every change would read disputed); C, park the feature.
+
 ### 6.1 Headline: places, area only in the detail (owner chose C, 2026-12-16)
 
 The headline counts places, never area:
 
 > **7 places changed hands**
-> 5 to Russia · 2 to Ukraine · 3 now contested · as of 15 Dec, VIINA
+> 5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA
 
 The area is shown only in the detail view, rounded and marked as an estimate, always with its note (6.5).
 
 ### 6.2 Map: who holds what, plus the day's changes, plus a 7-day slider (owner chose C, 2026-12-17)
 
 - Places held by Russia on the chosen day: faint fill. This includes places held since before 2022 (Crimea, parts of Donetsk and Luhansk), shaded the same way. The legend says "Held by Russia": control on that day, not a claim about whose land it is. *(Owner chose this, 2026-12-17.)*
-- Contested places: hatched.
+- Contested places: hatched. A place the two maps disagree on is drawn the same way; the legend says "Contested, or the two maps differ" (under 1% of places on 18 Dec). *(Web session's call, 2026-12-19.)*
 - Places held by Ukraine: no fill.
-- Places that changed on the chosen day: bright fill and outline, one colour for "to Russia" and one for "to Ukraine". A place that became contested is drawn hatched with a bright outline in a third, neutral colour that points to neither side. *(Web session's call.)*
+- Places that changed on the chosen day: bright fill and outline, one colour for "to Russia" and one for "to Ukraine". *(A third, neutral outline for "now contested" was dropped on 2026-12-19: neither map ever moved a place to or from contested in 2026, so the group would always be empty. A place on its way between the two maps shows as hatched until the second map moves.)*
 - Every shape keeps its own thin border, so neighbouring places never merge into one area with a smooth edge. *(Web session's call; follows the first anti-goal.)*
 - The 7-day slider, shown only while the layer is on, sits in the Replay bar's place: under the status capsule (phone) or at the bottom of the map (desktop). Replay and this layer are never shown together, so they share the slot. *(Edit while planning, 2026-12-19, waiting for the owner's check.)* It steps over the last seven days that VIINA published, not calendar days. The newest day is selected by default.
 - A line always visible with the layer: **"Places, not exact front lines. About one day behind."**
@@ -80,8 +90,8 @@ The area is shown only in the detail view, rounded and marked as an estimate, al
 ### 6.4 Detail view
 
 - Title: "Changed hands, 15 Dec".
-- Source line: "Daily control estimates by place, from VIINA (Georgetown University), which combines Wikipedia, DeepStateMap, ISW and UAControlMap maps with its own news reports. About one day behind. Places, not exact front lines."
-- Groups, each with a count in its heading: "To Russia · 5", "To Ukraine · 2", "Now contested · 3". Each row: place name, then agreement, for example "4 of 5 sources".
+- Source line: "Daily control by place, from the DeepStateMap and UAControlMap maps as coded by VIINA (Georgetown University). A place counts as changed only when both maps show it. About one day behind. Places, not exact front lines."
+- Groups, each with a count in its heading: "To Russia · 5", "To Ukraine · 2". Each row: the place name. *(No per-row agreement count since 6.0: every change has both maps by definition.)*
 - "Rough area": "To Russia ≈ 40 km²", "To Ukraine ≈ 12 km²", then the note (6.5).
 - A short revision note: "VIINA's sources sometimes correct earlier days, so a change can be a correction rather than a move on the ground."
 - The ODbL notice with its link, and a link to VIINA's page.
@@ -101,14 +111,14 @@ See 5. Until VIINA answers yes, the server keeps the source disabled in producti
 
 - **Backend (backend session owns):**
   - A new source, `viina`, polled a few times a day. It skips the download when the LFS oid hasn't changed.
-  - It stores each place's status per day (`status` plus the per-source columns needed for the agreement count) and VIINA's release version.
-  - It derives, per day, the changed places and their direction, the agreement count and the area per direction.
+  - It stores each place's DeepStateMap and UAControlMap values per day, and VIINA's release version.
+  - It derives, per day, the changed places and their direction, and the area per direction.
   - It stores the shapes (simplified) and their names.
   - A new ADR and a `docs/sources-licensing.md` entry.
 - **API (shape for the backend to settle; this is the contract the clients need):**
-  - One request returns the last 7 published days: for each day, its date and VIINA version; per place, its status on each day; the changed place ids by direction; the agreement counts for changed places; the area per direction; plus the attribution text and the shapes file's address.
+  - One request returns the last 7 published days: for each day, its date and VIINA version; per place, its status on each day; the changed place ids by direction; the area per direction; plus the attribution text and the shapes file's address.
   - The shapes come from a separate, content-addressed address, cached for good. The day list says which shapes file goes with it, so clients refetch only when it changes.
-  - The shapes file holds only places that are not held by Ukraine on at least one of the 7 days (that covers every changed place, all held and contested places, and nothing else). Budget: **at most 3 MB gzipped**, loaded only when the layer is turned on.
+  - The shapes file holds only places that are not held by Ukraine on at least one of the 7 days (plus every changed place, including one that moved to Ukraine on the first day and stayed). Budget: **at most 3 MB gzipped**, loaded only when the layer is turned on.
 - **Clients:** colour the shapes from the day's statuses, so moving the slider changes only colours, with no new download.
 
 ### 6.8 Replay
@@ -118,10 +128,11 @@ Not part of Replay. While Replay is on, the layer is hidden and its switch goes 
 ## 7. Definitions
 
 - **Day:** a date VIINA published a row for. "Previous day" means the previous published date, not the previous calendar day.
-- **Changed hands:** `status` was UA or CONTESTED and became RU ("to Russia"), or was RU or CONTESTED and became UA ("to Ukraine"). "7 places changed hands" counts both directions.
-- **Now contested:** `status` was UA or RU and became CONTESTED. Counted separately from "changed hands".
-- **Agreement:** the number of per-source columns that day whose value equals `status`, out of the number of sources that have a value that day. For example "4 of 5 sources", or "3 of 4 sources" on a day with one source missing.
-- **Agreement sources:** VIINA has five per-source columns: Wikipedia maps, Wikipedia maps checked against VIINA's own news reports, DeepStateMap, ISW and UAControlMap. So the count is out of 5, or fewer on days a source is missing.
+- **Status of a place on a day:** RU when DeepStateMap and UAControlMap both say RU, UA when both say UA, and CONTESTED when either says CONTESTED or they disagree. *(Settled by the backend against the data, 2026-12-19.)*
+- **Changed hands:** the status was UA or CONTESTED and became RU ("to Russia"), or was RU or CONTESTED and became UA ("to Ukraine"). A move on one map alone is not a change; it counts on the day the second map agrees. "7 places changed hands" counts both directions.
+- **Now contested:** dropped on 2026-12-19 (see 6.2). A place with both maps saying CONTESTED reads as contested on the map; no change is counted.
+- **The day a change counts:** both maps agree on the new value that day, and the last day they agreed before it they said something else. A place the two maps have never agreed on in the lookback never counts as a change.
+- **Agreement:** dropped on 2026-12-19 with 6.0; a change needs both maps.
 - **Corrections:** each new VIINA file replaces earlier values. The whole 7-day window, headline counts and areas included, is recomputed from the newest file, so the app always shows VIINA's current view of each day, never a superseded one. The detail view's revision note (6.4) covers this. *(Web session's call.)*
 - **Data age:** a poll that finds an unchanged file still counts as a success, so the usual stale rule never fires if VIINA stops publishing. The backend therefore also marks `viina` stale when its newest published day is more than 3 days old. Then the legend reads "Front line changes · no current data", and the always-visible line reads "VIINA has not published since 12 Dec." instead of "About one day behind." *(Web session's call; the backend chooses how to compute it.)*
 - **Stale:** when `GET /v1/sources` marks `viina` stale (the server's rule: last success older than 3 poll intervals), the legend reads "Front line changes · no current data", the wording agreed with Apple on 2026-12-17 for every scheduled layer. The headline keeps its "as of" date, so the age is always visible.
@@ -129,7 +140,7 @@ Not part of Replay. While Replay is on, the layer is hidden and its switch goes 
 
 ## 8. Colours and look
 
-The design session adds tokens: `frontHeld`, `frontContested` (hatch), `frontToRussia`, `frontToUkraine`, `frontNowContested` (the neutral outline), plus the thin place border. They must be distinct from the severity palette and from the conflicts layer, and pass contrast on the dark basemap. The colours in the mockup were placeholders. The hatch pattern is generated from tokens at runtime, like the marker images. No hex values in components.
+The design session adds tokens: `frontHeld`, `frontContested` (hatch), `frontToRussia`, `frontToUkraine`, plus the thin place border. They must be distinct from the severity palette and from the conflicts layer, and pass contrast on the dark basemap. The colours in the mockup were placeholders. The hatch pattern is generated from tokens at runtime, like the marker images. No hex values in components.
 
 ## 9. Ownership and order
 
@@ -167,5 +178,6 @@ The design session adds tokens: `frontHeld`, `frontContested` (hatch), `frontToR
 - **VIINA says no, or attaches conditions.** The build is lost or reshaped. Accepted by the owner (6.6).
 - **One academic repository.** If VIINA stops, the layer goes stale and says so (7, Data age).
 - **Corrections read as moves.** Mitigated by the revision note (6.4) and the "changed hands" wording.
-- **Contested places swing day to day.** Visible as noise in the headline. Accepted; agreement counts help readers judge.
+- **Contested places swing day to day.** Much less with two stable maps (6.0). Accepted.
+- **Two proprietary maps.** The layer now rests on DeepStateMap and UAControlMap. DeepState may refuse; then the owner decides again.
 - **Git LFS bandwidth.** Mitigated by the oid check (5).

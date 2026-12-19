@@ -14,8 +14,26 @@ class FrontLineError extends Error {
   public override readonly name = "FrontLineError";
 }
 
-async function fetchFrontWeek(signal: AbortSignal): Promise<FrontWeek> {
+const NOT_FOUND = 404;
+/** The server answers 404 with this code until its first load of VIINA: not yet, rather than failed. */
+const UNAVAILABLE = "front_line_unavailable";
+
+async function unavailable(response: Response): Promise<boolean> {
+  if (response.status !== NOT_FOUND) {
+    return false;
+  }
+  const body: unknown = await response.json().catch(() => undefined);
+  return typeof body === "object" && body !== null && "code" in body && body.code === UNAVAILABLE;
+}
+
+/** The week, or null while the server has not loaded VIINA yet. */
+async function fetchFrontWeek(signal: AbortSignal): Promise<FrontWeek | null> {
   const response = await fetch(apiUrl(FRONT_PATH), { signal });
+  if (await unavailable(response)) {
+    // TanStack Query keeps no `undefined` result; null is "nothing yet".
+    // oxlint-disable-next-line unicorn/no-null
+    return null;
+  }
   if (!response.ok) {
     throw new FrontLineError(`The front line answered ${response.status}`);
   }

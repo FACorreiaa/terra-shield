@@ -117,4 +117,16 @@ describe(useFrontData, () => {
     });
     expect(result.current.week).toBeUndefined();
   });
+
+  it("says not yet, rather than failed, before the server's first load", async () => {
+    expect.hasAssertions();
+    serve({ "/v1/front-line": () => Response.json({ code: "front_line_unavailable" }, { status: 404 }) });
+    const { result } = setup(true);
+    await waitFor(() => {
+      expect(result.current.notYet).toBe(true);
+    });
+    expect(result.current.failed).toBe(false);
+    expect(result.current.week).toBeUndefined();
+    expect(requested()).toStrictEqual(["/v1/front-line"]);
+  });
 });

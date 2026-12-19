@@ -15,21 +15,21 @@
 export PATH="$PWD/../../node_modules/.bin:$PWD/node_modules/.bin:$PATH" PLAYWRIGHT_BROWSERS_PATH=/Volumes/PortableSSD/ms-playwright
 ```
 
-**Spec:** `docs/superpowers/specs/2026-12-17-front-line-changes-design.md` (approved by the owner 2026-12-19). Section numbers below (§6.2 etc.) refer to it.
+**Spec:** `docs/superpowers/specs/2026-12-17-front-line-changes-design.md` (approved by the owner 2026-12-19; basis changed to two maps, §6.0, the same day). Section numbers below (§6.2 etc.) refer to it.
 
 All paths below are relative to `shield-app-web/apps/web/` unless they start with `docs/`.
 
 ## Global Constraints
 
-- **Words:** only "changed hands", "to Russia", "to Ukraine", "contested", "now contested". Never "conquered", "captured", "liberated", "lost", "advance", "quiet", "no fighting".
+- **Words:** only "changed hands", "to Russia", "to Ukraine", "contested". Never "conquered", "captured", "liberated", "lost", "advance", "quiet", "no fighting".
 - **Fixed line,** always visible while the layer is on: "Places, not exact front lines. About one day behind."
-- **Headline:** "7 places changed hands" / "5 to Russia · 2 to Ukraine · 3 now contested · as of 15 Dec, VIINA".
+- **Headline:** "7 places changed hands" / "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA".
   - With no changes: "No places changed hands · as of 15 Dec, VIINA".
   - It counts places only; area never appears in it.
 - **Area,** only in the detail view: "≈ N km²", rounded to the nearest 10; "under 10 km²" below 10. It is always followed directly by this note: "Area is the land closest to each place that changed, not ground held. Rural places cover more land, so one village can count for tens of km²."
 - **ODbL notice** on every view that shows the data: "Contains information from VIINA, which is made available here under the Open Database License (ODbL)", linked to `https://opendatacommons.org/licenses/odbl/1-0/`.
 - **Stale legend:** "Front line changes · no current data" (agreed with Apple 2026-12-17).
-- **No hex in components.** Colours come only from `tokens.gen.ts`: `frontHeld`, `frontContested`, `frontToRussia`, `frontToUkraine`, `frontNowContested`, and the place border. The hatch is drawn from tokens at runtime.
+- **No hex in components.** Colours come only from `tokens.gen.ts`: `frontHeld`, `frontContested`, `frontToRussia`, `frontToUkraine`, and the place border. The hatch is drawn from tokens at runtime.
 - **Never hand-edit** `tokens.gen.*`, `schema.gen.ts` or `routeTree.gen.ts`.
 - **No network in tests.** Tests never call VIINA or GitHub. Playwright stubs `/v1/front-line*` and `/v1/sources`.
 - **Hit targets** ≥ 44 px. Mobile first. No exclamation marks or emoji. New copy goes into VIEWS.md.
@@ -69,28 +69,21 @@ All paths below are relative to `shield-app-web/apps/web/` unless they start wit
 
   The existing `SourceRow` then shows the citation on Sources with no web change. If they change a name in the contract, Task 1's zod schema follows theirs.
 
+**Superseded on 2026-12-19 by the backend's final contract** (basis A, spec §6.0); its definitive form is in `backend/api/openapi.yaml` once merged:
+
 ```
-GET /v1/front-line            → 200, Cache-Control: max-age=3600
-{
-  "attribution": { "notice": "Contains information from VIINA, …(ODbL)", "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
-                   "citation": "Zhukov, Yuri and Natalie Ayers (2023). …", "sourceUrl": "https://github.com/zhukovyuri/VIINA",
-                   "namesCredit": "Place names: GeoNames (CC BY 4.0)" },   // optional: only if names come from GeoNames (spec §11)
-  "shapes": "/v1/front-line/shapes/3f9a…c1.geojson",
-  "days": [                                   // oldest → newest, 0..7 entries, published dates only.
-                                              // The oldest day's changes are against the published day BEFORE the window,
-                                              // so the server reads 8 days to send 7 (two files across a year boundary).
-    { "date": "2026-12-15", "version": "…",
-      "toRussia":     [ { "id": 703448, "agree": 4, "of": 5 } ],
-      "toUkraine":    [ … ],
-      "nowContested": [ … ],
-      "areaKm2": { "toRussia": 41.3, "toUkraine": 12.0 } } ],
-  "holds": { "703448": "UUUUUCR" }            // one char per day, aligned with days: R, C or U.
-                                              // Only places not held by Ukraine on ≥1 day; absent = U every day.
-}
-GET /v1/front-line/shapes/{hash}.geojson → 200, Cache-Control: public, max-age=31536000, immutable
-FeatureCollection; each Feature: id = geonameid (number), properties { "name": "Pokrovsk" }, simplified Polygon/MultiPolygon.
-≤ 3 MB gzipped. Same id set as "holds".
+GET /v1/front-line → 200, Cache-Control: max-age=3600, ETag
+  { version, newestDate, basis,
+    attribution: { notice, licenseUrl, citation, sourceUrl, uses, namesCredit },
+    shapes: "/v1/front-line/shapes/<sha256>.geojson",
+    days: [ { date, toRussia: [id], toUkraine: [id], areaKm2: { toRussia, toUkraine } } ],   // oldest first, ≤ 7
+    holds: { "<id>": "UUURRRR" } }        // R/U both maps agree; C either says contested or they differ
+→ 404 { code: "front_line_unavailable" } until the server's first load (always, in production while off).
+GET /v1/front-line/shapes/{sha256}.geojson → immutable FeatureCollection; shapes ⊇ holds keys ∪ changed ids.
+/v1/sources lists viina everywhere, enabled:false in production: gate on `enabled` (`listed`). stale once the newest day is > 3 days old.
 ```
+
+The committed tests follow this final contract.
 
 - [ ] **Ask the design session (`aegis-terra-ui-design-docs`) for the tokens in spec §8.** They add them to `design/tokens.json` and regenerate. Task 3 waits for them; Tasks 1–2 don't.
 - [ ] **Update spec §6.2 and §6.8** in the same PR as this plan (web session's calls, made while planning):
@@ -111,9 +104,10 @@ FeatureCollection; each Feature: id = geonameid (number), properties { "name": "
 **Interfaces:**
 - Produces:
   - `type Hold = "R" | "C" | "U"`
-  - `type Direction = "toRussia" | "toUkraine" | "nowContested"`
-  - `interface ChangedPlace { id: number; agree: number; of: number }`
-  - `interface FrontDay { date: string; version: string; changes: Record<Direction, readonly ChangedPlace[]>; areaKm2: { toRussia: number; toUkraine: number } }`
+  - `type Direction = "toRussia" | "toUkraine"` (no "now contested": final contract, 2026-12-19)
+  - (`ChangedPlace` and agreement counts dropped with basis A, 2026-12-19: every change has both maps.)
+  - `FrontWeek` also has `version` (VIINA release) and `attribution.uses`; `FrontDay` has no version.
+  - `interface FrontDay { date: string; changes: Record<Direction, readonly number[]>; areaKm2: { toRussia: number; toUkraine: number } }`
   - `interface FrontAttribution { notice: string; licenseUrl: string; citation: string; sourceUrl: string; namesCredit: string | undefined }`
   - `interface FrontWeek { days: readonly FrontDay[]; holds: ReadonlyMap<number, string>; shapesUrl: string; attribution: FrontAttribution }`
   - `parseFrontWeek(body: unknown): FrontWeek | undefined`. Zod; returns `undefined` only when the envelope is wrong. Bad `holds` entries are dropped one by one.
@@ -122,7 +116,7 @@ FeatureCollection; each Feature: id = geonameid (number), properties { "name": "
   - `dayLabel(date: string): string`
   - `headline(day: FrontDay): { title: string; detail: string | undefined }`
   - `areaWords(km2: number): string | undefined`
-  - `agreementWords(place: ChangedPlace): string`
+  - (`agreementWords` dropped with basis A.)
   - `ageLine(week: FrontWeek, now: Date): string`
   - Constants `FRONT_FIXED_LINE`, `FRONT_AREA_NOTE`, `FRONT_SOURCE_LINE`, `FRONT_REVISION_NOTE`, `FRONT_LAYER_NAME = "Front line changes (Ukraine)"`
 
@@ -135,19 +129,17 @@ test("dayLabel reads the published date, whatever the zone", () => {
   expect(dayLabel("2026-12-15")).toBe("15 Dec");
   expect(dayLabel("2027-01-01")).toBe("1 Jan");
 });
-test("headline counts places in both directions, contested apart", () => {
-  expect(headline(day({ toRussia: 5, toUkraine: 2, nowContested: 3 }, "2026-12-15")))
-    .toEqual({ title: "7 places changed hands", detail: "5 to Russia · 2 to Ukraine · 3 now contested · as of 15 Dec, VIINA" });
+test("headline counts places in both directions", () => {
+  expect(headline(day({ toRussia: 5, toUkraine: 2 }, "2026-12-15")))
+    .toEqual({ title: "7 places changed hands", detail: "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA" });
 });
 test("headline: one place is singular, zero parts are left out", () => {
-  expect(headline(day({ toRussia: 1, toUkraine: 0, nowContested: 0 }, "2026-12-15")))
+  expect(headline(day({ toRussia: 1, toUkraine: 0 }, "2026-12-15")))
     .toEqual({ title: "1 place changed hands", detail: "1 to Russia · as of 15 Dec, VIINA" });
 });
 test("headline with no changes", () => {
-  expect(headline(day({ toRussia: 0, toUkraine: 0, nowContested: 0 }, "2026-12-15")))
+  expect(headline(day({ toRussia: 0, toUkraine: 0 }, "2026-12-15")))
     .toEqual({ title: "No places changed hands · as of 15 Dec, VIINA", detail: undefined });
-  expect(headline(day({ toRussia: 0, toUkraine: 0, nowContested: 2 }, "2026-12-15")))
-    .toEqual({ title: "No places changed hands", detail: "2 now contested · as of 15 Dec, VIINA" });
 });
 test("areaWords rounds to 10 and never shows a bare small number", () => {
   expect(areaWords(0)).toBeUndefined();
@@ -156,9 +148,9 @@ test("areaWords rounds to 10 and never shows a bare small number", () => {
   expect(areaWords(41.3)).toBe("≈ 40 km²");
   expect(areaWords(1234)).toBe("≈ 1,230 km²");
 });
-test("agreementWords", () => {
-  expect(agreementWords({ id: 1, agree: 4, of: 5 })).toBe("4 of 5 sources");
-  expect(agreementWords({ id: 1, agree: 1, of: 1 })).toBe("1 of 1 source");
+test("agreement counts are gone with basis A", () => {
+  // no agreementWords export (spec 6.0)
+  expect(FRONT_SOURCE_LINE).toContain("A place counts as changed only when both maps show it.");
 });
 test("parseFrontWeek drops a bad holds row, keeps the rest", () => {
   const week = parseFrontWeek({ ...fixtureBody, holds: { "1": "RRR", "2": "RR", "3": "RXR" } });
@@ -305,6 +297,7 @@ test("no war words in any copy", () => {
   - `front-outline` line, 2 px: `match` on `c` → `R`/`U`/`C`, using the three change tokens
 - [ ] **Step 2: Write the failing e2e tests** in `e2e/frontLine.spec.ts`:
   - `"no switch while the server doesn't list viina"`
+  - `"legend says 'Contested, or the two maps differ'"`
   - `"switch on: legend shows the fixed line"`. Expect the text "Places, not exact front lines. About one day behind." and "Contains information from VIINA".
   - `"shapes 500: legend says it didn't load, Retry refetches"`
   - `"replay hides the layer and its switch, and it comes back on the same day"` (Review Focus 5)
@@ -315,7 +308,7 @@ test("no war words in any copy", () => {
   - It sets `setFilter` on each layer when `day` changes, and never calls `setData`, which happens only when the week or the shapes change.
   - `hatchImage` draws diagonal stripes 2 px wide every 6 px in `frontContested` onto an `OffscreenCanvas`, falling back to a canvas. It is added with `pixelRatio`.
   - `FrontLegend` shows, in order:
-    1. the swatches "Held by Russia", "Contested", "Changed to Russia", "Changed to Ukraine", "Now contested";
+    1. the swatches "Held by Russia", "Contested, or the two maps differ", "Changed to Russia", "Changed to Ukraine";
     2. `ageLine`;
     3. the ODbL notice link.
 
@@ -398,14 +391,15 @@ test("no war words in any copy", () => {
 
 **Interfaces:**
 - Consumes:
-  - from Task 1: `areaWords`, `agreementWords`, `dayLabel` and the copy constants
+  - from Task 1: `areaWords`, `dayLabel` and the copy constants
   - `fitBox` from `src/features/map/fitBox.ts`, for centring
 - Produces: `FrontDetail({ date, onClose })`
 
 - [ ] **Step 1: Write the failing tests:**
   - `"title is 'Changed hands, 15 Dec'"`
-  - `"groups with counts: 'To Russia · 5', 'To Ukraine · 2', 'Now contested · 3', and an empty group is left out"`
-  - `"each row: name then '4 of 5 sources'"`
+  - `"groups with counts: 'To Russia · 5', 'To Ukraine · 2', and an empty group is left out"`
+  - `"each row: the place name, with no agreement count"`
+  - `"source line and 'Built from DeepStateMap and UAControlMap'"`
   - `"rough area rows, then the area note directly under them"`. Assert that the note is the next sibling of the last area row.
   - `"no area rows when both directions are 0, and no note either"`
   - `"revision note, ODbL notice link, VIINA link present"`

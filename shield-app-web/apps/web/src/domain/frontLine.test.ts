@@ -4,11 +4,11 @@ import { fixtureBody } from "./frontLine.fixture.ts";
 import type { FrontDay, FrontWeek } from "./frontLine.ts";
 import {
   FRONT_AREA_NOTE,
+  FRONT_CONTESTED_LABEL,
   FRONT_FIXED_LINE,
   FRONT_REVISION_NOTE,
   FRONT_SOURCE_LINE,
   ageLine,
-  agreementWords,
   areaWords,
   changeCodes,
   dayLabel,
@@ -25,25 +25,20 @@ function parsed(body: unknown = fixtureBody): FrontWeek {
   return week;
 }
 
-function places(count: number): { id: number; agree: number; of: number }[] {
-  return Array.from({ length: count }, (_unused, index) => ({ id: index + 1, agree: 5, of: 5 }));
+function places(count: number): number[] {
+  return Array.from({ length: count }, (_unused, index) => index + 1);
 }
 
-function day(counts: { toRussia: number; toUkraine: number; nowContested: number }, date: string): FrontDay {
+function day(counts: { toRussia: number; toUkraine: number }, date: string): FrontDay {
   return {
     date,
-    version: date,
-    changes: {
-      toRussia: places(counts.toRussia),
-      toUkraine: places(counts.toUkraine),
-      nowContested: places(counts.nowContested),
-    },
+    changes: { toRussia: places(counts.toRussia), toUkraine: places(counts.toUkraine) },
     areaKm2: { toRussia: 0, toUkraine: 0 },
   };
 }
 
 function weekEnding(date: string): FrontWeek {
-  return { ...parsed(), days: [day({ toRussia: 0, toUkraine: 0, nowContested: 0 }, date)] };
+  return { ...parsed(), days: [day({ toRussia: 0, toUkraine: 0 }, date)] };
 }
 
 describe(dayLabel, () => {
@@ -56,28 +51,24 @@ describe(dayLabel, () => {
 });
 
 describe(headline, () => {
-  it("counts places in both directions, contested apart", () => {
-    expect(headline(day({ toRussia: 5, toUkraine: 2, nowContested: 3 }, "2026-12-15"))).toStrictEqual({
+  it("counts places in both directions", () => {
+    expect(headline(day({ toRussia: 5, toUkraine: 2 }, "2026-12-15"))).toStrictEqual({
       title: "7 places changed hands",
-      detail: "5 to Russia · 2 to Ukraine · 3 now contested · as of 15 Dec, VIINA",
+      detail: "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA",
     });
   });
 
-  it("says one place in the singular and leaves out the parts that are zero", () => {
-    expect(headline(day({ toRussia: 1, toUkraine: 0, nowContested: 0 }, "2026-12-15"))).toStrictEqual({
+  it("says one place in the singular and leaves out a direction that is zero", () => {
+    expect(headline(day({ toRussia: 1, toUkraine: 0 }, "2026-12-15"))).toStrictEqual({
       title: "1 place changed hands",
       detail: "1 to Russia · as of 15 Dec, VIINA",
     });
   });
 
   it("says no places changed hands, never that it was quiet", () => {
-    expect(headline(day({ toRussia: 0, toUkraine: 0, nowContested: 0 }, "2026-12-15"))).toStrictEqual({
+    expect(headline(day({ toRussia: 0, toUkraine: 0 }, "2026-12-15"))).toStrictEqual({
       title: "No places changed hands · as of 15 Dec, VIINA",
       detail: undefined,
-    });
-    expect(headline(day({ toRussia: 0, toUkraine: 0, nowContested: 2 }, "2026-12-15"))).toStrictEqual({
-      title: "No places changed hands",
-      detail: "2 now contested · as of 15 Dec, VIINA",
     });
   });
 });
@@ -92,10 +83,17 @@ describe(areaWords, () => {
   });
 });
 
-describe(agreementWords, () => {
-  it("counts the sources that agree out of those with a value", () => {
-    expect(agreementWords({ id: 1, agree: 4, of: 5 })).toBe("4 of 5 sources");
-    expect(agreementWords({ id: 1, agree: 1, of: 1 })).toBe("1 of 1 source");
+describe("front line source line", () => {
+  it("names the two maps and the rule, not VIINA's vote", () => {
+    expect(FRONT_SOURCE_LINE).toBe(
+      "Daily control by place, from the DeepStateMap and UAControlMap maps as coded by VIINA (Georgetown University). A place counts as changed only when both maps show it. About one day behind. Places, not exact front lines.",
+    );
+  });
+});
+
+describe("front line legend", () => {
+  it("says a hatched place may be one the maps differ on", () => {
+    expect(FRONT_CONTESTED_LABEL).toBe("Contested, or the two maps differ");
   });
 });
 
@@ -104,8 +102,14 @@ describe(parseFrontWeek, () => {
     const week = parsed();
     expect(week.days.map((each) => each.date)).toStrictEqual(["2026-12-13", "2026-12-14", "2026-12-15"]);
     expect(week.shapesUrl).toBe("/v1/front-line/shapes/3f9ac1.geojson");
-    expect(week.attribution.namesCredit).toBeUndefined();
-    expect(week.days[2]?.changes.toRussia).toStrictEqual([{ id: 703_448, agree: 4, of: 5 }]);
+    expect(week.attribution.namesCredit).toBe("Place names: GeoNames (CC BY 4.0)");
+    expect(week.days[2]?.changes.toRussia).toStrictEqual([703_448]);
+  });
+
+  it("reads the release and the maps it was built from", () => {
+    const week = parsed();
+    expect(week.attribution.uses).toBe("Built from DeepStateMap and UAControlMap");
+    expect(week.version).toBe("20261216053606977543");
   });
 
   it("drops a bad holds row and keeps the rest", () => {
@@ -122,9 +126,9 @@ describe(parseFrontWeek, () => {
     expect(parsed({ ...fixtureBody, days: [], holds: {} }).days).toStrictEqual([]);
   });
 
-  it("keeps the names credit when the server sends one", () => {
-    const body = { ...fixtureBody, attribution: { ...fixtureBody.attribution, namesCredit: "Place names: GeoNames" } };
-    expect(parsed(body).attribution.namesCredit).toBe("Place names: GeoNames");
+  it("has no names credit when the server sends none", () => {
+    const { namesCredit: _dropped, ...attribution } = fixtureBody.attribution;
+    expect(parsed({ ...fixtureBody, attribution }).attribution.namesCredit).toBeUndefined();
   });
 });
 
@@ -141,7 +145,8 @@ describe(holdOn, () => {
 describe(changeCodes, () => {
   it("marks each day's change from the day's lists", () => {
     const week = parsed();
-    expect(changeCodes(week, 703_448)).toBe("-CR");
+    // Day 1's C is a hold, not a change: only one map had moved (spec §6.0).
+    expect(changeCodes(week, 703_448)).toBe("--R");
     expect(changeCodes(week, 704_508)).toBe("--U");
     expect(changeCodes(week, 709_717)).toBe("---");
   });

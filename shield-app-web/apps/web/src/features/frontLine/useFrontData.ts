@@ -15,6 +15,8 @@ interface FrontData {
   shapes: FeatureCollection | undefined;
   /** The week or its shapes didn't load. */
   failed: boolean;
+  /** The server hasn't loaded VIINA yet: "no data yet", not a failure. */
+  notYet: boolean;
   retry: () => void;
 }
 
@@ -44,8 +46,9 @@ function useFrontData(shown: boolean): FrontData {
     }
   }, [refetchWeek, refetchShapes, shapesFailed]);
   return {
-    week: week.data,
+    week: week.data ?? undefined,
     shapes: shapes.data,
+    notYet: week.data === null,
     failed: week.isError || shapes.isError,
     retry,
   };

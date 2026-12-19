@@ -1,43 +1,48 @@
 /**
- * A `GET /v1/front-line` answer in the shape proposed to the backend on 2026-12-19
- * (docs/superpowers/plans/2026-12-19-front-line-changes-web.md). Three published days, four places.
- * The ids are GeoNames ids of real places in Donetsk oblast; the statuses are made up for the tests.
+ * A `GET /v1/front-line` answer in the shape the backend settled on 2026-12-19
+ * (docs/superpowers/plans/2026-12-19-front-line-changes-web.md), basis A (spec §6.0): changes are place
+ * ids where DeepStateMap and UAControlMap both moved. Three published days, four places.
+ * The ids are shaped like GeoNames ids; places and statuses are made up for the tests.
  *
- * Place 703448 goes U → C → R; 709717 is held by Russia all week; 704508 goes R → U on day 2;
+ * Place 703448 goes U → C → R (one map moved on day 1, the second on day 2); 709717 is held by Russia all week; 704508 goes R → U on day 2;
  * 712451 stays contested.
  */
+/** Moves to Russia on the last day. */
+const TO_RUSSIA_PLACE = 703_448;
+/** Moves to Ukraine on the last day. */
+const TO_UKRAINE_PLACE = 704_508;
+
 const fixtureBody = {
+  version: "20261216053606977543",
+  newestDate: "2026-12-15",
+  basis: "A place changed hands when both DeepStateMap and UAControlMap, as coded by VIINA, moved it.",
   attribution: {
     notice: "Contains information from VIINA, which is made available here under the Open Database License (ODbL).",
     licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
     citation:
       "Zhukov, Yuri and Natalie Ayers (2023). VIINA 2.0: Violent Incident Information from News Articles on the 2022 Russian Invasion of Ukraine. Washington, DC: Georgetown University.",
     sourceUrl: "https://github.com/zhukovyuri/VIINA",
+    uses: "Built from DeepStateMap and UAControlMap",
+    namesCredit: "Place names: GeoNames (CC BY 4.0)",
   },
   shapes: "/v1/front-line/shapes/3f9ac1.geojson",
   days: [
     {
       date: "2026-12-13",
-      version: "2026-12-14",
       toRussia: [],
       toUkraine: [],
-      nowContested: [],
       areaKm2: { toRussia: 0, toUkraine: 0 },
     },
     {
       date: "2026-12-14",
-      version: "2026-12-15",
       toRussia: [],
       toUkraine: [],
-      nowContested: [{ id: 703_448, agree: 3, of: 5 }],
       areaKm2: { toRussia: 0, toUkraine: 0 },
     },
     {
       date: "2026-12-15",
-      version: "2026-12-16",
-      toRussia: [{ id: 703_448, agree: 4, of: 5 }],
-      toUkraine: [{ id: 704_508, agree: 3, of: 4 }],
-      nowContested: [],
+      toRussia: [TO_RUSSIA_PLACE],
+      toUkraine: [TO_UKRAINE_PLACE],
       areaKm2: { toRussia: 41.3, toUkraine: 12 },
     },
   ],
