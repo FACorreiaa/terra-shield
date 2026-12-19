@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import type { View } from "@/domain/viewport.ts";
 import { FlightsProvider } from "@/features/flights/FlightsProvider.tsx";
+import { FrontLineProvider } from "@/features/frontLine/FrontLineProvider.tsx";
 import { useNow } from "@/lib/useNow.ts";
 
 import type { LiveMap } from "./liveMapContext.ts";
@@ -38,7 +39,7 @@ function LiveMapProvider({ children }: { children: ReactNode }): ReactElement {
     <LiveMapContext value={value}>
       <SourceLookupContext value={lookup}>
         <FlightsProvider view={view} aircraftHex={aircraftHex} selectAircraft={selectAircraft}>
-          {children}
+          <FrontLineProvider>{children}</FrontLineProvider>
         </FlightsProvider>
       </SourceLookupContext>
     </LiveMapContext>
