@@ -14,17 +14,26 @@ test.describe("privacy", () => {
     await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy" }).click();
     await expect(page).toHaveURL(/\/privacy$/u);
     await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
-    await expect(page.getByText(/^Aegis Terra has no accounts, no tracking and no ads\./u)).toBeVisible();
+    await expect(
+      page.getByText(
+        "Aegis Terra has no accounts and no ads, and nothing it collects can identify you. What you save stays on your device.",
+      ),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "Kept in this browser",
       "What our server sees",
       "Others who see your requests",
       "Ask",
       "Notifications",
+      "In the iPhone, iPad and Mac apps",
       "Hazard data",
     ]);
+    // The Apple apps' crash reports and app-open counts (S3.10), as the owner approved them on 2026-12-19.
+    await expect(page.getByText(/^Crash reports, through Sentry:/u)).toBeVisible();
+    await expect(page.getByText(/^App-open counts, through PostHog, in the EU:/u)).toBeVisible();
+    await expect(page.getByText("You can turn both off in the app’s Settings.")).toBeVisible();
     await expect(page.getByText(/^Ask, the question box, is off\./u)).toBeVisible();
-    // The API's daily count (ADR 42): said in full, since the header promises no tracking.
+    // The API's daily count (ADR 42): said in full, since the header promises nothing that can identify you.
     await expect(
       page.getByText(/^To know how many people use Aegis Terra, the server counts the browsers/u),
     ).toBeVisible();
