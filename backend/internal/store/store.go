@@ -27,6 +27,8 @@ type Repositories struct {
 	Agent *AgentRepository
 	// Visitors is the daily visitor count (ADR 42).
 	Visitors *VisitorRepository
+	// FrontLine is the front line changes layer (ADR 43).
+	FrontLine *FrontLineRepository
 }
 
 // New builds all repositories on pool.
@@ -44,6 +46,7 @@ func New(pool *pgxpool.Pool) *Repositories {
 		NWSZones:     NewNWSZoneRepository(pool),
 		Agent:        NewAgentRepository(pool),
 		Visitors:     NewVisitorRepository(pool),
+		FrontLine:    NewFrontLineRepository(pool),
 	}
 }
 

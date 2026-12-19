@@ -60,7 +60,14 @@ type Base struct {
 	// and historic layers, so local work can load from a mirror while the
 	// service is rate-limiting. Ignored in production.
 	WikidataEndpoint string `env:"WIKIDATA_ENDPOINT"`
+	// FrontLineEnabled switches the front line layer (VIINA, ADR 43) on in
+	// production. It is on everywhere else, and off in production until
+	// VIINA confirms that its license covers showing the data publicly.
+	FrontLineEnabled bool `env:"FRONT_LINE_ENABLED"`
 }
+
+// FrontLineOn reports whether the front line layer is polled and served.
+func (b Base) FrontLineOn() bool { return !b.IsProduction() || b.FrontLineEnabled }
 
 // IsProduction reports whether this is the production environment.
 func (b Base) IsProduction() bool { return b.Environment == Production }

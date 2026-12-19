@@ -118,6 +118,25 @@ type FireDetection struct {
 	Iso2       *string
 }
 
+type FrontLine struct {
+	ID         int16
+	ControlOid string
+	PlacesEtag string
+	Version    string
+	NewestDate pgtype.Date
+	Days       []byte
+	Holds      []byte
+	Shapes     []byte
+	ShapesHash string
+	UpdatedAt  time.Time
+}
+
+type FrontLinePlace struct {
+	Geonameid int64
+	Name      string
+	Geom      interface{}
+}
+
 type GeoDataset struct {
 	Name     string
 	Version  string
