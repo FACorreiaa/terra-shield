@@ -27,8 +27,8 @@ public final class ClusterArea: Identifiable {
     public private(set) var truncated = false
 
     @ObservationIgnored private let cluster: EventCluster?
-    @ObservationIgnored private let zoom: Int
-    @ObservationIgnored private let query: EventQuery
+    @ObservationIgnored let zoom: Int
+    @ObservationIgnored let query: EventQuery
     @ObservationIgnored private let provider: (any HazardEventProvider)?
 
     /// A server cluster from a snapshot asked for at `zoom`, with the map's filters (`query`).
@@ -70,7 +70,8 @@ public final class ClusterArea: Identifiable {
         phase = .loading
         do {
             // From zoom 6 the server clusters nothing: every event in the box comes back on its own.
-            let all = try await provider.snapshot(matching: query, in: MapViewport(box: cluster.box, zoom: MapViewport.detailZoom))
+            let all = try await provider.snapshot(matching: query, in: MapViewport(box: Self.requestBox(for: cluster),
+                                                                                    zoom: MapViewport.detailZoom))
             events = all.events.filter { cluster.contains($0.centroid, atZoom: zoom) }.sortedForDisplay()
             truncated = all.truncated && events.count < cluster.count
             phase = .loaded
@@ -78,6 +79,20 @@ public final class ClusterArea: Identifiable {
             if LoadFailure.isCancellation(error) { return }
             phase = .failed(LoadFailure(error))
         }
+    }
+}
+
+extension ClusterArea {
+    /// The box to ask for: the cluster's, a little larger. The cluster's box is the exact extent
+    /// of its members' centroids, so the members on its edges sit on the line; the request
+    /// rounds the box to 4 decimals, which can move an edge inward past them (a 2-event circle
+    /// then listed nothing). 0.0002° is twice that rounding. The cell filter drops what the
+    /// margin lets in.
+    static func requestBox(for cluster: EventCluster) -> GeoBox {
+        let margin = 0.0002
+        let box = cluster.box
+        return GeoBox(minLongitude: max(box.minLongitude - margin, -180), minLatitude: max(box.minLatitude - margin, -90),
+                      maxLongitude: min(box.maxLongitude + margin, 180), maxLatitude: min(box.maxLatitude + margin, 90))
     }
 }
 

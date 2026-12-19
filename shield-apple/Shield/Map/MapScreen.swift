@@ -101,6 +101,11 @@ struct MapScreen: View {
                 guard opened != nil else { return }
                 search.end()
                 if country != nil { country = nil }
+                // Mac and iPad list it in the sidebar's Monitor section: show that column.
+                if isSplit {
+                    section = .monitor
+                    if columnVisibility == .detailOnly { columnVisibility = .all }
+                }
                 #if os(iOS)
                 if !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
                 #endif
@@ -561,6 +566,7 @@ struct MapScreen: View {
         search.end()
         sidebarSearchFocused = false
         if country != nil { closeCountry() }
+        model.closeArea()
         section = target
         if target == .countries { Task { await loadCountries(refresh: true) } }
     }

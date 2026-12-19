@@ -672,8 +672,10 @@ struct HazardMapView {
                 if a.isConflict || !model.open(a.cluster) { zoom(to: a.cluster.box, on: mapView) }
             case let a as MKClusterAnnotation:
                 mapView.deselectAnnotation(a, animated: false)
+                // Conflicts cluster apart from hazards, and zoom in like the server's conflict circles.
                 let events = a.memberAnnotations.compactMap { ($0 as? EventAnnotation)?.event }
-                if !model.isReplaying, events.count == a.memberAnnotations.count {
+                if !model.isReplaying, events.count == a.memberAnnotations.count,
+                   !events.contains(where: { $0.type == .conflict }) {
                     model.open(clustered: events)
                 } else {
                     mapView.showAnnotations(a.memberAnnotations, animated: true)
