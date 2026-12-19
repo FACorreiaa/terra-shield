@@ -32,6 +32,18 @@ func Cached(c *echo.Context, contentType string, body []byte, etag string, maxAg
 	return c.Blob(http.StatusOK, contentType, body)
 }
 
+// Immutable is Cached for content whose URL names it (a hash): it never
+// changes, so clients keep it for a year without asking again.
+func Immutable(c *echo.Context, contentType string, body []byte, etag string) error {
+	h := c.Response().Header()
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	if matches(c.Request().Header.Get("If-None-Match"), etag) {
+		return c.NoContent(http.StatusNotModified)
+	}
+	return c.Blob(http.StatusOK, contentType, body)
+}
+
 // matches applies If-None-Match's weak comparison (RFC 9110 §13.1.2).
 func matches(header, etag string) bool {
 	if header == "" {

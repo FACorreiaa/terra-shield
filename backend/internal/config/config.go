@@ -60,6 +60,12 @@ type Base struct {
 	// and historic layers, so local work can load from a mirror while the
 	// service is rate-limiting. Ignored in production.
 	WikidataEndpoint string `env:"WIKIDATA_ENDPOINT"`
+	// FrontLineEnabled switches the front line layer (VIINA, ADR 43) on. Off
+	// by default everywhere: in production until VIINA confirms that its
+	// license covers showing the data publicly, and in development because
+	// each new database downloads a 36 MB release billed to VIINA's Git LFS
+	// bandwidth.
+	FrontLineEnabled bool `env:"FRONT_LINE_ENABLED"`
 }
 
 // IsProduction reports whether this is the production environment.

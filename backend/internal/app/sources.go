@@ -18,6 +18,7 @@ import (
 	"shield/internal/sources/usgs"
 	"shield/internal/sources/usgsvolcano"
 	"shield/internal/sources/vaac"
+	"shield/internal/sources/viina"
 	"shield/internal/sources/wikidata"
 )
 
@@ -57,6 +58,8 @@ func (c *container) sources() []ingest.Source {
 		ucdp.New(feeds, c.repos.Events),
 		bases,
 		historic,
+		// VIINA's yearly control file is a 36 MB download from Git LFS.
+		viina.New(fetch.New(fetch.Options{UserAgent: c.userAgent(), MaxBody: 128 << 20, Timeout: 5 * time.Minute}), c.repos.FrontLine, c.cfg.FrontLineEnabled),
 	}
 }
 

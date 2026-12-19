@@ -283,6 +283,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/front-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places in Ukraine that changed hands on each of the last seven published days (ADR 43).
+         * @description Computed from VIINA 2.0 (ODbL 1.0), which codes the control of every populated place in Ukraine each day from several maps. Only its DeepStateMap and UAControlMap columns are used: a place changed hands on a day when both maps agree on it that day, and the last day they agreed before it they said something else. A move by one map alone is not a change; it is counted on the day the other map follows. About a day behind; places, not exact front lines. Show `attribution` with the layer. The derived data is offered under ODbL 1.0 as well. 404 while the layer is off (production, until VIINA confirms its licence) or before its first load. Cached for an hour; a new VIINA release recomputes the whole window.
+         */
+        get: operations["getFrontLine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/front-line/shapes/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cells of every place GET /v1/front-line names, as GeoJSON.
+         * @description Use the `shapes` path from GET /v1/front-line; the file is named by its SHA-256, so it never changes and may be cached for good. Any other name answers 404. A FeatureCollection: each feature's `id` is the place's GeoNames id (a number), `properties.name` its name (GeoNames, CC BY 4.0), and its geometry VIINA's cell for the place, simplified to about 50 m.
+         */
+        get: operations["getFrontLineShapes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stream": {
         parameters: {
             query?: never;
@@ -889,6 +929,64 @@ export interface components {
             license: string;
             /** @description What the layer is; show it with the layer. */
             note: string;
+        };
+        FrontLine: {
+            /**
+             * @description VIINA's release (vcontrol_version).
+             * @example 20261218053606977543
+             */
+            version: string;
+            /**
+             * Format: date
+             * @description VIINA's newest published day.
+             */
+            newestDate: string;
+            /**
+             * Format: date-time
+             * @description When Shield computed this window.
+             */
+            updatedAt: string;
+            /** @description What "changed hands" means; show it with the layer. */
+            basis: string;
+            attribution: components["schemas"]["FrontLineAttribution"];
+            /**
+             * @description Path of the cells' GeoJSON.
+             * @example /v1/front-line/shapes/3492e4d681e441440a0b504dadaf3a15fc73941a45ca20b8ec248e8390c682b2.geojson
+             */
+            shapes: string;
+            /** @description Published days, oldest first, each measured against the published day before it. VIINA's dates, not calendar days. */
+            days: components["schemas"]["FrontLineDay"][];
+            /** @description Place GeoNames id (as a string) to one character per day of `days`: R or U where both maps say Russia or Ukraine, C where either says contested or the two differ. Only places that are not U on every day are listed. Every id here, and every changed id in `days`, has a cell in `shapes`. */
+            holds: {
+                [key: string]: string;
+            };
+        };
+        FrontLineDay: {
+            /** Format: date */
+            date: string;
+            /** @description GeoNames ids of places that moved to Russian control. */
+            toRussia: number[];
+            /** @description GeoNames ids of places that moved to Ukrainian control. */
+            toUkraine: number[];
+            /** @description Geodesic area of those places' cells, unrounded. Cells are areas around places, so this is an estimate. */
+            areaKm2: {
+                toRussia: number;
+                toUkraine: number;
+            };
+        };
+        FrontLineAttribution: {
+            /** @description The ODbL notice; show it. */
+            notice: string;
+            /** Format: uri */
+            licenseUrl: string;
+            /** @description VIINA's required citation. */
+            citation: string;
+            /** Format: uri */
+            sourceUrl: string;
+            /** @example Built from DeepStateMap and UAControlMap */
+            uses: string;
+            /** @example Place names: GeoNames (CC BY 4.0) */
+            namesCredit: string;
         };
         BaseList: {
             bases: components["schemas"]["MilitaryBase"][];
@@ -1574,6 +1672,64 @@ export interface operations {
             };
             304: components["responses"]["NotModified"];
             400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getFrontLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The window. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrontLine"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getFrontLineShapes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `<sha256 hex>.geojson` */
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cells. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    /** @description public, max-age=31536000, immutable */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": Record<string, never>;
+                };
+            };
+            304: components["responses"]["NotModified"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];

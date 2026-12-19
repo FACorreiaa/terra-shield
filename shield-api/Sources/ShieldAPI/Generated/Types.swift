@@ -109,6 +109,22 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/historic`.
     /// - Remark: Generated from `#/paths//v1/historic/get(listHistoricSites)`.
     func listHistoricSites(_ input: Operations.ListHistoricSites.Input) async throws -> Operations.ListHistoricSites.Output
+    /// Places in Ukraine that changed hands on each of the last seven published days (ADR 43).
+    ///
+    /// Computed from VIINA 2.0 (ODbL 1.0), which codes the control of every populated place in Ukraine each day from several maps. Only its DeepStateMap and UAControlMap columns are used: a place changed hands on a day when both maps agree on it that day, and the last day they agreed before it they said something else. A move by one map alone is not a change; it is counted on the day the other map follows. About a day behind; places, not exact front lines. Show `attribution` with the layer. The derived data is offered under ODbL 1.0 as well. 404 while the layer is off (production, until VIINA confirms its licence) or before its first load. Cached for an hour; a new VIINA release recomputes the whole window.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line`.
+    /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)`.
+    func getFrontLine(_ input: Operations.GetFrontLine.Input) async throws -> Operations.GetFrontLine.Output
+    /// The cells of every place GET /v1/front-line names, as GeoJSON.
+    ///
+    /// Use the `shapes` path from GET /v1/front-line; the file is named by its SHA-256, so it never changes and may be cached for good. Any other name answers 404. A FeatureCollection: each feature's `id` is the place's GeoNames id (a number), `properties.name` its name (GeoNames, CC BY 4.0), and its geometry VIINA's cell for the place, simplified to about 50 m.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line/shapes/{file}`.
+    /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)`.
+    func getFrontLineShapes(_ input: Operations.GetFrontLineShapes.Input) async throws -> Operations.GetFrontLineShapes.Output
     /// Live event changes as Server-Sent Events (ADR 16).
     ///
     /// Server-Sent Events. Each connection first sends `retry: 5000`, then, when `Last-Event-ID` is given, the changes missed since that cursor; if the cursor is more than 1,000 changes behind, older than the retained change log (7 days), or unknown, it sends `event: reset` instead and the client reloads `/v1/events`. Then `event: ready`, whose `id` is the cursor the stream continues from. Live messages are `event.created`, `event.updated` and `event.resolved` (`data`: one `Event`, as in `/v1/events`, without geometry) and `event.removed` (`data`: `{"id": "..."}`; the source retracted it, or retention deleted it 90 days after it ended). Changes are coalesced: after a reconnect, an event changed twice is sent once, in its latest state, so clients treat created and updated alike as an upsert. Every 20 s an `id`-only line (no event is dispatched) is the heartbeat; it also moves Last-Event-ID past changes the filters skipped. Filters work as in `/v1/events`; `bbox` matches an event's bounding box, and removals are always sent. Open the stream first, then load `/v1/events`, so no change falls between the two.
@@ -321,6 +337,32 @@ extension APIProtocol {
     ) async throws -> Operations.ListHistoricSites.Output {
         try await listHistoricSites(Operations.ListHistoricSites.Input(
             query: query,
+            headers: headers
+        ))
+    }
+    /// Places in Ukraine that changed hands on each of the last seven published days (ADR 43).
+    ///
+    /// Computed from VIINA 2.0 (ODbL 1.0), which codes the control of every populated place in Ukraine each day from several maps. Only its DeepStateMap and UAControlMap columns are used: a place changed hands on a day when both maps agree on it that day, and the last day they agreed before it they said something else. A move by one map alone is not a change; it is counted on the day the other map follows. About a day behind; places, not exact front lines. Show `attribution` with the layer. The derived data is offered under ODbL 1.0 as well. 404 while the layer is off (production, until VIINA confirms its licence) or before its first load. Cached for an hour; a new VIINA release recomputes the whole window.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line`.
+    /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)`.
+    public func getFrontLine(headers: Operations.GetFrontLine.Input.Headers = .init()) async throws -> Operations.GetFrontLine.Output {
+        try await getFrontLine(Operations.GetFrontLine.Input(headers: headers))
+    }
+    /// The cells of every place GET /v1/front-line names, as GeoJSON.
+    ///
+    /// Use the `shapes` path from GET /v1/front-line; the file is named by its SHA-256, so it never changes and may be cached for good. Any other name answers 404. A FeatureCollection: each feature's `id` is the place's GeoNames id (a number), `properties.name` its name (GeoNames, CC BY 4.0), and its geometry VIINA's cell for the place, simplified to about 50 m.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line/shapes/{file}`.
+    /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)`.
+    public func getFrontLineShapes(
+        path: Operations.GetFrontLineShapes.Input.Path,
+        headers: Operations.GetFrontLineShapes.Input.Headers = .init()
+    ) async throws -> Operations.GetFrontLineShapes.Output {
+        try await getFrontLineShapes(Operations.GetFrontLineShapes.Input(
+            path: path,
             headers: headers
         ))
     }
@@ -2921,6 +2963,218 @@ public enum Components {
                 case attribution
                 case license
                 case note
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FrontLine`.
+        public struct FrontLine: Codable, Hashable, Sendable {
+            /// VIINA's release (vcontrol_version).
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/version`.
+            public var version: Swift.String
+            /// VIINA's newest published day.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/newestDate`.
+            public var newestDate: Swift.String
+            /// When Shield computed this window.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/updatedAt`.
+            public var updatedAt: Foundation.Date
+            /// What "changed hands" means; show it with the layer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/basis`.
+            public var basis: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FrontLine/attribution`.
+            public var attribution: Components.Schemas.FrontLineAttribution
+            /// Path of the cells' GeoJSON.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/shapes`.
+            public var shapes: Swift.String
+            /// Published days, oldest first, each measured against the published day before it. VIINA's dates, not calendar days.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/days`.
+            public var days: [Components.Schemas.FrontLineDay]
+            /// Place GeoNames id (as a string) to one character per day of `days`: R or U where both maps say Russia or Ukraine, C where either says contested or the two differ. Only places that are not U on every day are listed. Every id here, and every changed id in `days`, has a cell in `shapes`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/holds`.
+            public struct HoldsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `HoldsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Place GeoNames id (as a string) to one character per day of `days`: R or U where both maps say Russia or Ukraine, C where either says contested or the two differ. Only places that are not U on every day are listed. Every id here, and every changed id in `days`, has a cell in `shapes`.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLine/holds`.
+            public var holds: Components.Schemas.FrontLine.HoldsPayload
+            /// Creates a new `FrontLine`.
+            ///
+            /// - Parameters:
+            ///   - version: VIINA's release (vcontrol_version).
+            ///   - newestDate: VIINA's newest published day.
+            ///   - updatedAt: When Shield computed this window.
+            ///   - basis: What "changed hands" means; show it with the layer.
+            ///   - attribution:
+            ///   - shapes: Path of the cells' GeoJSON.
+            ///   - days: Published days, oldest first, each measured against the published day before it. VIINA's dates, not calendar days.
+            ///   - holds: Place GeoNames id (as a string) to one character per day of `days`: R or U where both maps say Russia or Ukraine, C where either says contested or the two differ. Only places that are not U on every day are listed. Every id here, and every changed id in `days`, has a cell in `shapes`.
+            public init(
+                version: Swift.String,
+                newestDate: Swift.String,
+                updatedAt: Foundation.Date,
+                basis: Swift.String,
+                attribution: Components.Schemas.FrontLineAttribution,
+                shapes: Swift.String,
+                days: [Components.Schemas.FrontLineDay],
+                holds: Components.Schemas.FrontLine.HoldsPayload
+            ) {
+                self.version = version
+                self.newestDate = newestDate
+                self.updatedAt = updatedAt
+                self.basis = basis
+                self.attribution = attribution
+                self.shapes = shapes
+                self.days = days
+                self.holds = holds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case version
+                case newestDate
+                case updatedAt
+                case basis
+                case attribution
+                case shapes
+                case days
+                case holds
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FrontLineDay`.
+        public struct FrontLineDay: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FrontLineDay/date`.
+            public var date: Swift.String
+            /// GeoNames ids of places that moved to Russian control.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineDay/toRussia`.
+            public var toRussia: [Swift.Int64]
+            /// GeoNames ids of places that moved to Ukrainian control.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineDay/toUkraine`.
+            public var toUkraine: [Swift.Int64]
+            /// Geodesic area of those places' cells, unrounded. Cells are areas around places, so this is an estimate.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineDay/areaKm2`.
+            public struct AreaKm2Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FrontLineDay/areaKm2/toRussia`.
+                public var toRussia: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/FrontLineDay/areaKm2/toUkraine`.
+                public var toUkraine: Swift.Double
+                /// Creates a new `AreaKm2Payload`.
+                ///
+                /// - Parameters:
+                ///   - toRussia:
+                ///   - toUkraine:
+                public init(
+                    toRussia: Swift.Double,
+                    toUkraine: Swift.Double
+                ) {
+                    self.toRussia = toRussia
+                    self.toUkraine = toUkraine
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case toRussia
+                    case toUkraine
+                }
+            }
+            /// Geodesic area of those places' cells, unrounded. Cells are areas around places, so this is an estimate.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineDay/areaKm2`.
+            public var areaKm2: Components.Schemas.FrontLineDay.AreaKm2Payload
+            /// Creates a new `FrontLineDay`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - toRussia: GeoNames ids of places that moved to Russian control.
+            ///   - toUkraine: GeoNames ids of places that moved to Ukrainian control.
+            ///   - areaKm2: Geodesic area of those places' cells, unrounded. Cells are areas around places, so this is an estimate.
+            public init(
+                date: Swift.String,
+                toRussia: [Swift.Int64],
+                toUkraine: [Swift.Int64],
+                areaKm2: Components.Schemas.FrontLineDay.AreaKm2Payload
+            ) {
+                self.date = date
+                self.toRussia = toRussia
+                self.toUkraine = toUkraine
+                self.areaKm2 = areaKm2
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case toRussia
+                case toUkraine
+                case areaKm2
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FrontLineAttribution`.
+        public struct FrontLineAttribution: Codable, Hashable, Sendable {
+            /// The ODbL notice; show it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/notice`.
+            public var notice: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/licenseUrl`.
+            public var licenseUrl: Swift.String
+            /// VIINA's required citation.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/citation`.
+            public var citation: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/sourceUrl`.
+            public var sourceUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/uses`.
+            public var uses: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FrontLineAttribution/namesCredit`.
+            public var namesCredit: Swift.String
+            /// Creates a new `FrontLineAttribution`.
+            ///
+            /// - Parameters:
+            ///   - notice: The ODbL notice; show it.
+            ///   - licenseUrl:
+            ///   - citation: VIINA's required citation.
+            ///   - sourceUrl:
+            ///   - uses:
+            ///   - namesCredit:
+            public init(
+                notice: Swift.String,
+                licenseUrl: Swift.String,
+                citation: Swift.String,
+                sourceUrl: Swift.String,
+                uses: Swift.String,
+                namesCredit: Swift.String
+            ) {
+                self.notice = notice
+                self.licenseUrl = licenseUrl
+                self.citation = citation
+                self.sourceUrl = sourceUrl
+                self.uses = uses
+                self.namesCredit = namesCredit
+            }
+            public enum CodingKeys: String, CodingKey {
+                case notice
+                case licenseUrl
+                case citation
+                case sourceUrl
+                case uses
+                case namesCredit
             }
         }
         /// - Remark: Generated from `#/components/schemas/BaseList`.
@@ -7360,6 +7614,556 @@ public enum Operations {
             /// Error envelope.
             ///
             /// - Remark: Generated from `#/paths//v1/historic/get(listHistoricSites)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case applicationGeoJson
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/geo+json":
+                    self = .applicationGeoJson
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationGeoJson:
+                    return "application/geo+json"
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .applicationGeoJson,
+                    .json
+                ]
+            }
+        }
+    }
+    /// Places in Ukraine that changed hands on each of the last seven published days (ADR 43).
+    ///
+    /// Computed from VIINA 2.0 (ODbL 1.0), which codes the control of every populated place in Ukraine each day from several maps. Only its DeepStateMap and UAControlMap columns are used: a place changed hands on a day when both maps agree on it that day, and the last day they agreed before it they said something else. A move by one map alone is not a change; it is counted on the day the other map follows. About a day behind; places, not exact front lines. Show `attribution` with the layer. The derived data is offered under ODbL 1.0 as well. 404 while the layer is off (production, until VIINA confirms its licence) or before its first load. Cached for an hour; a new VIINA release recomputes the whole window.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line`.
+    /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)`.
+    public enum GetFrontLine {
+        public static let id: Swift.String = "getFrontLine"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/front-line/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFrontLine.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFrontLine.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetFrontLine.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetFrontLine.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/front-line/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Strong validator; send it back as If-None-Match.
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/front-line/GET/responses/200/headers/ETag`.
+                    public var eTag: Components.Headers.ETag?
+                    /// public, max-age=15 (ADR 16: below the shortest poll interval).
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/front-line/GET/responses/200/headers/Cache-Control`.
+                    public var cacheControl: Components.Headers.CacheControl?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - eTag: Strong validator; send it back as If-None-Match.
+                    ///   - cacheControl: public, max-age=15 (ADR 16: below the shortest poll interval).
+                    public init(
+                        eTag: Components.Headers.ETag? = nil,
+                        cacheControl: Components.Headers.CacheControl? = nil
+                    ) {
+                        self.eTag = eTag
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.GetFrontLine.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/front-line/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/front-line/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.FrontLine)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.FrontLine {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetFrontLine.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.GetFrontLine.Output.Ok.Headers = .init(),
+                    body: Operations.GetFrontLine.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The window.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetFrontLine.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetFrontLine.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            case notModified(Components.Responses.NotModified)
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            public static var notModified: Self {
+                .notModified(.init())
+            }
+            /// The associated value of the enum case if `self` is `.notModified`.
+            ///
+            /// - Throws: An error if `self` is not `.notModified`.
+            /// - SeeAlso: `.notModified`.
+            public var notModified: Components.Responses.NotModified {
+                get throws {
+                    switch self {
+                    case let .notModified(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notModified",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// No such resource.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request took longer than 10 s, or the database is unreachable (code `unavailable`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses.Unavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses.Unavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/get(getFrontLine)/responses/default`.
+            ///
+            /// HTTP response code: `default`.
+            case `default`(statusCode: Swift.Int, Components.Responses._Error)
+            /// The associated value of the enum case if `self` is `.`default``.
+            ///
+            /// - Throws: An error if `self` is not `.`default``.
+            /// - SeeAlso: `.`default``.
+            public var `default`: Components.Responses._Error {
+                get throws {
+                    switch self {
+                    case let .`default`(_, response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "default",
+                            response: self
+                        )
+                    }
+                }
+            }
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// The cells of every place GET /v1/front-line names, as GeoJSON.
+    ///
+    /// Use the `shapes` path from GET /v1/front-line; the file is named by its SHA-256, so it never changes and may be cached for good. Any other name answers 404. A FeatureCollection: each feature's `id` is the place's GeoNames id (a number), `properties.name` its name (GeoNames, CC BY 4.0), and its geometry VIINA's cell for the place, simplified to about 50 m.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/front-line/shapes/{file}`.
+    /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)`.
+    public enum GetFrontLineShapes {
+        public static let id: Swift.String = "getFrontLineShapes"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// `<sha256 hex>.geojson`
+                ///
+                /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/path/file`.
+                public var file: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - file: `<sha256 hex>.geojson`
+                public init(file: Swift.String) {
+                    self.file = file
+                }
+            }
+            public var path: Operations.GetFrontLineShapes.Input.Path
+            /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFrontLineShapes.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFrontLineShapes.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetFrontLineShapes.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.GetFrontLineShapes.Input.Path,
+                headers: Operations.GetFrontLineShapes.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// Strong validator; send it back as If-None-Match.
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/responses/200/headers/ETag`.
+                    public var eTag: Components.Headers.ETag?
+                    /// public, max-age=31536000, immutable
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/responses/200/headers/Cache-Control`.
+                    public var cacheControl: Swift.String?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - eTag: Strong validator; send it back as If-None-Match.
+                    ///   - cacheControl: public, max-age=31536000, immutable
+                    public init(
+                        eTag: Components.Headers.ETag? = nil,
+                        cacheControl: Swift.String? = nil
+                    ) {
+                        self.eTag = eTag
+                        self.cacheControl = cacheControl
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.GetFrontLineShapes.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/front-line/shapes/{file}/GET/responses/200/content/application\/geo+json`.
+                    case applicationGeoJson(OpenAPIRuntime.OpenAPIObjectContainer)
+                    /// The associated value of the enum case if `self` is `.applicationGeoJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationGeoJson`.
+                    /// - SeeAlso: `.applicationGeoJson`.
+                    public var applicationGeoJson: OpenAPIRuntime.OpenAPIObjectContainer {
+                        get throws {
+                            switch self {
+                            case let .applicationGeoJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetFrontLineShapes.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.GetFrontLineShapes.Output.Ok.Headers = .init(),
+                    body: Operations.GetFrontLineShapes.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// The cells.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetFrontLineShapes.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetFrontLineShapes.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            case notModified(Components.Responses.NotModified)
+            /// Unchanged since the ETag sent in If-None-Match.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/304`.
+            ///
+            /// HTTP response code: `304 notModified`.
+            public static var notModified: Self {
+                .notModified(.init())
+            }
+            /// The associated value of the enum case if `self` is `.notModified`.
+            ///
+            /// - Throws: An error if `self` is not `.notModified`.
+            /// - SeeAlso: `.notModified`.
+            public var notModified: Components.Responses.NotModified {
+                get throws {
+                    switch self {
+                    case let .notModified(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notModified",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// No such resource.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit exceeded (code `rate_limited`); retry after `Retry-After` seconds.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request took longer than 10 s, or the database is unreachable (code `unavailable`).
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses.Unavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses.Unavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Error envelope.
+            ///
+            /// - Remark: Generated from `#/paths//v1/front-line/shapes/{file}/get(getFrontLineShapes)/responses/default`.
             ///
             /// HTTP response code: `default`.
             case `default`(statusCode: Swift.Int, Components.Responses._Error)

@@ -452,6 +452,71 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
+  /v1/front-line:
+    get:
+      operationId: getFrontLine
+      tags: [frontline]
+      summary: Places in Ukraine that changed hands on each of the last seven published days (ADR 43).
+      description: >
+        Computed from VIINA 2.0 (ODbL 1.0), which codes the control of
+        every populated place in Ukraine each day from several maps. Only
+        its DeepStateMap and UAControlMap columns are used: a place changed
+        hands on a day when both maps agree on it that day, and the last
+        day they agreed before it they said something else. A move by one
+        map alone is not a change; it is counted on the day the other map
+        follows. About a day behind; places, not exact front lines. Show
+        `attribution` with the layer. The derived data is offered under
+        ODbL 1.0 as well. 404 while the layer is off (production, until
+        VIINA confirms its licence) or before its first load. Cached for an
+        hour; a new VIINA release recomputes the whole window.
+      responses:
+        "200":
+          description: The window.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FrontLine" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/front-line/shapes/{file}:
+    get:
+      operationId: getFrontLineShapes
+      tags: [frontline]
+      summary: The cells of every place GET /v1/front-line names, as GeoJSON.
+      description: >
+        Use the `shapes` path from GET /v1/front-line; the file is named by
+        its SHA-256, so it never changes and may be cached for good. Any
+        other name answers 404. A FeatureCollection: each feature's `id`
+        is the place's GeoNames id (a number), `properties.name` its name
+        (GeoNames, CC BY 4.0), and its geometry VIINA's cell for the place,
+        simplified to about 50 m.
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: "`<sha256 hex>.geojson`"
+          schema: { type: string, pattern: "^[0-9a-f]{64}\\.geojson$" }
+      responses:
+        "200":
+          description: The cells.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              description: "public, max-age=31536000, immutable"
+              schema: { type: string }
+          content:
+            application/geo+json:
+              schema: { type: object, description: "GeoJSON FeatureCollection (RFC 7946)." }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
   /v1/stream:
     get:
       operationId: streamEvents
@@ -1254,6 +1319,54 @@ components:
         attribution: { type: string, examples: [Wikidata] }
         license: { type: string, examples: [CC0 1.0] }
         note: { type: string, description: "What the layer is; show it with the layer." }
+    FrontLine:
+      type: object
+      required: [version, newestDate, updatedAt, basis, attribution, shapes, days, holds]
+      properties:
+        version: { type: string, description: "VIINA's release (vcontrol_version).", examples: ["20261218053606977543"] }
+        newestDate: { type: string, format: date, description: "VIINA's newest published day." }
+        updatedAt: { type: string, format: date-time, description: "When Shield computed this window." }
+        basis: { type: string, description: "What \"changed hands\" means; show it with the layer." }
+        attribution: { $ref: "#/components/schemas/FrontLineAttribution" }
+        shapes: { type: string, description: "Path of the cells' GeoJSON.", examples: ["/v1/front-line/shapes/3492e4d681e441440a0b504dadaf3a15fc73941a45ca20b8ec248e8390c682b2.geojson"] }
+        days:
+          type: array
+          maxItems: 7
+          description: "Published days, oldest first, each measured against the published day before it. VIINA's dates, not calendar days."
+          items: { $ref: "#/components/schemas/FrontLineDay" }
+        holds:
+          type: object
+          description: >
+            Place GeoNames id (as a string) to one character per day of
+            `days`: R or U where both maps say Russia or Ukraine, C where
+            either says contested or the two differ. Only places that are
+            not U on every day are listed. Every id here, and every changed
+            id in `days`, has a cell in `shapes`.
+          additionalProperties: { type: string, pattern: "^[RUC]+$" }
+    FrontLineDay:
+      type: object
+      required: [date, toRussia, toUkraine, areaKm2]
+      properties:
+        date: { type: string, format: date }
+        toRussia: { type: array, items: { type: integer, format: int64 }, description: "GeoNames ids of places that moved to Russian control." }
+        toUkraine: { type: array, items: { type: integer, format: int64 }, description: "GeoNames ids of places that moved to Ukrainian control." }
+        areaKm2:
+          type: object
+          required: [toRussia, toUkraine]
+          description: "Geodesic area of those places' cells, unrounded. Cells are areas around places, so this is an estimate."
+          properties:
+            toRussia: { type: number }
+            toUkraine: { type: number }
+    FrontLineAttribution:
+      type: object
+      required: [notice, licenseUrl, citation, sourceUrl, uses, namesCredit]
+      properties:
+        notice: { type: string, description: "The ODbL notice; show it." }
+        licenseUrl: { type: string, format: uri }
+        citation: { type: string, description: "VIINA's required citation." }
+        sourceUrl: { type: string, format: uri }
+        uses: { type: string, examples: [Built from DeepStateMap and UAControlMap] }
+        namesCredit: { type: string, examples: ["Place names: GeoNames (CC BY 4.0)"] }
     BaseList:
       type: object
       required: [bases, attribution, license, note]

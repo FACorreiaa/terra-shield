@@ -13,6 +13,7 @@ import (
 	"shield/internal/features/countries"
 	"shield/internal/features/events"
 	"shield/internal/features/fires"
+	"shield/internal/features/frontline"
 	"shield/internal/features/historic"
 	"shield/internal/features/mcp"
 	"shield/internal/features/ops"
@@ -50,6 +51,10 @@ type Deps struct {
 	// MetricsSecret (ADR 42).
 	Visitors      visitors.Visits
 	MetricsSecret string
+	// FrontLine is the front line layer (ADR 43), served only when
+	// FrontLineOn.
+	FrontLine   frontline.Repository
+	FrontLineOn bool
 }
 
 // All returns every feature.
@@ -68,5 +73,6 @@ func All(d Deps) []server.Feature {
 		agent.New(d.Agent, d.AgentLimits, d.Logger),
 		mcp.New(d.Tools, d.Version, d.RequestTimeout),
 		visitors.New(d.Visitors, d.MetricsSecret),
+		frontline.New(d.FrontLine, d.FrontLineOn),
 	}
 }
