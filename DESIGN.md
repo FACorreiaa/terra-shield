@@ -476,7 +476,7 @@ taps Locate.
 `docs/superpowers/specs/2026-12-17-front-line-changes-design.md`.*
 
 - **Data:** `GET /v1/front-line` (the last seven published days) and the shapes file it names,
-  fetched once per file. The layer exists only while `/v1/sources` lists `viina`; production keeps
+  fetched once per file. The layer exists only while `/v1/sources` lists `viina` as enabled; production keeps
   it off until VIINA answers (spec §6.6), so no app release is needed to switch it on.
 - **Switch:** "Front line changes (Ukraine)" with the other layers; off by default, remembered, and
   gone during Replay (spec §6.8).

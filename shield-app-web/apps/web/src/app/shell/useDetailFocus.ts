@@ -92,11 +92,15 @@ function flightsSwitch(): HTMLElement | null {
   return document.querySelector<HTMLElement>("button[aria-label='Live flights']");
 }
 
-/** The headline that opened the day, else the layer's switch when the headline has gone with the layer. */
+/**
+ * The headline that opened the day, else the layer's switch when the headline has gone with the
+ * layer, else the Layers button that holds it (at peek there is no headline and the menu is shut).
+ */
 function frontReturn(): HTMLElement | null {
   return (
     document.querySelector<HTMLElement>(`[${FRONT_HEADLINE}]`) ??
-    document.querySelector<HTMLElement>(`button[aria-label='${FRONT_LAYER_NAME}']`)
+    document.querySelector<HTMLElement>(`button[aria-label='${FRONT_LAYER_NAME}']`) ??
+    document.querySelector<HTMLElement>("button[aria-label='Layers']")
   );
 }
 
@@ -112,4 +116,4 @@ function useSelectionUpkeep(
   useFocusReturnTo(frontDate, frontReturn);
 }
 
-export { DETAIL_HEADING, focusLost, focusRow, useFocusOnOpen, useSelectionUpkeep, useTopOnReplace };
+export { DETAIL_HEADING, focusLost, focusRow, frontReturn, useFocusOnOpen, useSelectionUpkeep, useTopOnReplace };

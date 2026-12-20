@@ -978,7 +978,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
     `AlertPreferences`, after the accounts + push API exist.
 12. **Front line changes (Ukraine)** (DESIGN §10.10; spec `docs/superpowers/specs/2026-12-17-front-line-changes-design.md`;
     plan `docs/superpowers/plans/2026-12-19-front-line-changes-web.md`). Web first, Apple copies the words and behaviour.
-    - **Web, merged:** F1 data and words (#169), F2 layer, key and day slider (#172), F3 headline and detail (this change).
+    - **Web, merged:** F1 data and words (#169), F2 layer, key and day slider (#172), F3 headline and detail (#177).
     - **Components:** `FrontLegend`, `FrontNotice`, `DaySlider`, `FrontHeadline`, `FrontDetail`, `FrontOnMap`.
     - **Words, as shipped:** "Front line changes (Ukraine)"; "Places, not exact front lines. About one day
       behind."; "Held by Russia"; "Contested, or the two maps differ"; "Changed to Russia"; "Changed to
@@ -989,7 +989,12 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
       hands · as of 15 Dec, VIINA"; "Changed hands, 15 Dec"; "To Russia · 5", "To Ukraine · 2"; "Unnamed
       place"; "No places changed hands"; "Rough area", "To Russia ≈ 40 km²", "under 10 km²"; the source line,
       area note and revision note (DESIGN §10.10, spec §6.4–6.5); "Built from DeepStateMap and UAControlMap";
-      "VIINA on GitHub".
+      "VIINA on GitHub"; the detail's eyebrow "Front line changes"; "Loading place names…" (the rows wait for
+      the shapes; if those fail, rows read "Unnamed place").
+    - **Behaviour the reviews settled (2026-12-19/20):** a tap on a changed place at peek lifts the sheet to half
+      height; Esc closes an open day; the detail closes when a refetch drops the week; on a phone, Sources,
+      Settings, Saved and Alerts close it; "‹ Ask" closes it too. An open detail **stays on its day** when the
+      slider moves (owner, 2026-12-20, relayed by the Apple session).
     - **Web layout:** desktop card titled "Front line changes" under the Summary card; phone headline row in the
       sheet's strip from half height; the slider shares the Replay bar's slot.
     - **Web deviations, for the owner's check:** at peek the phone shows no headline (the sheet keeps its one

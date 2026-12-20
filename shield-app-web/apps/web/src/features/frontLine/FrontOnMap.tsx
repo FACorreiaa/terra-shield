@@ -36,11 +36,6 @@ function frontCanvas(map: MapLibreMap): FrontCanvas {
   };
 }
 
-/**
- * Front line changes (Ukraine) on the canvas: the week's places, coloured for the chosen day.
- * Renders nothing itself; the map draws it. New data only when the places or the style change; the
- * slider only swaps filters.
- */
 /** A press on a place that changed hands on the chosen day opens that day; the canvas only, not the cluster buttons over it. */
 function useFrontInput(map: MapLibreMap, date: string | undefined, onOpen: (date: string) => void): void {
   const pressed = useEffectEvent((at: readonly [number, number]) => {
@@ -74,6 +69,11 @@ function useFrontInput(map: MapLibreMap, date: string | undefined, onOpen: (date
   }, [map]);
 }
 
+/**
+ * Front line changes (Ukraine) on the canvas: the week's places, coloured for the chosen day.
+ * Renders nothing itself; the map draws it. New data only when the places or the style change; the
+ * slider only swaps filters.
+ */
 function FrontOnMap({ map, styleEpoch, places, day, date, onOpen }: FrontOnMapProps): undefined {
   useFrontInput(map, date, onOpen);
   const canvas = useMemo(() => frontCanvas(map), [map]);
