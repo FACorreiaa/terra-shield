@@ -92,7 +92,7 @@ function PlaceRow({ place, onCentre }: { place: Place; onCentre: (box: GeoBox) =
 }
 
 function Groups({ day, onCentre }: { day: FrontDay; onCentre: (box: GeoBox) => void }): ReactElement {
-  const { places } = useFrontLine();
+  const { places, loading } = useFrontLine();
   const shown = GROUPS.filter(({ direction }) => day.changes[direction].length > 0);
   if (shown.length === 0) {
     return <p className="text-body text-muted">No places changed hands</p>;
@@ -104,11 +104,16 @@ function Groups({ day, onCentre }: { day: FrontDay; onCentre: (box: GeoBox) => v
           <h3 className="text-micro tracking-[0.08em] text-muted uppercase">
             {label} · {day.changes[direction].length}
           </h3>
-          <ul aria-label={label} className="flex flex-col">
-            {placesOf(day.changes[direction], places).map((place) => (
-              <PlaceRow key={place.id} place={place} onCentre={onCentre} />
-            ))}
-          </ul>
+          {/* Names come with the shapes: until then every row would read "Unnamed place". */}
+          {loading ? (
+            <p className="text-meta text-muted">Loading place names…</p>
+          ) : (
+            <ul aria-label={label} className="flex flex-col">
+              {placesOf(day.changes[direction], places).map((place) => (
+                <PlaceRow key={place.id} place={place} onCentre={onCentre} />
+              ))}
+            </ul>
+          )}
         </section>
       ))}
     </>

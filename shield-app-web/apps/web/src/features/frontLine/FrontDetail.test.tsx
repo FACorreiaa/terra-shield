@@ -31,6 +31,9 @@ function Detail({
   );
 }
 
+/** The week is here, its shapes not yet. */
+const LOADING = { ...detailFront(weekOf(fixtureBody)), places: undefined, loading: true };
+
 function withoutUkraine(): FrontWeek {
   const [first, second, last] = fixtureBody.days;
   return weekOf({ ...fixtureBody, days: [first, second, { ...last, toUkraine: [] }] });
@@ -106,6 +109,17 @@ describe(FrontDetail, () => {
     cleanup();
     render(<Detail week={withoutNamesCredit()} />);
     expect(screen.queryByText(fixtureBody.attribution.namesCredit)).toBeNull();
+  });
+
+  it("while the shapes load, says the names are coming instead of listing every place as unnamed", () => {
+    render(
+      <FrontLineContext value={LOADING}>
+        <FrontDetail date={NEWEST} onClose={vi.fn<() => void>()} onCentre={vi.fn<(box: GeoBox) => void>()} />
+      </FrontLineContext>,
+    );
+    expect(screen.getByText("To Russia · 1")).toBeDefined();
+    expect(screen.getAllByText("Loading place names…")).toHaveLength(2);
+    expect(screen.queryByText("Unnamed place")).toBeNull();
   });
 
   it("place missing from shapes: 'Unnamed place', row not a button", () => {

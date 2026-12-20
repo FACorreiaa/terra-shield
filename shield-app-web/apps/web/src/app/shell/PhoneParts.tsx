@@ -36,5 +36,4 @@ function PhoneTopStack(): ReactElement {
   );
 }
 
-/** The full strip at the top of the sheet's body, from half height up (owner, 2026-11-19). */
 export { PhoneTopStack };

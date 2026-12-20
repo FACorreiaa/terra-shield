@@ -4,7 +4,7 @@ import { use, useCallback } from "react";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner.tsx";
 import { BackToAsk } from "@/features/ask/BackToAsk.tsx";
 
-import { useLiveMap } from "./liveMapContext.ts";
+import { closeSelection, useLiveMap } from "./liveMapContext.ts";
 import { useMapSearch } from "./mapSearchContext.ts";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { SelectedDetail } from "./SelectedDetail.tsx";
@@ -31,14 +31,16 @@ function SectionBody({ children }: { children: ReactNode }): ReactElement {
  * scroll away; the event's detail carries its own.
  */
 function SheetBody({ children }: { children: ReactNode }): ReactElement {
-  const { inspecting, select } = useLiveMap();
+  const live = useLiveMap();
+  const { inspecting } = live;
   const { active } = useMapSearch();
   const detail = !active && inspecting;
   // Sources carries the disclaimer at its top, as in the apps; once is enough.
   const { sources, ask } = usePage();
+  // An event, an aircraft or a front line day: whichever is open closes, back to the conversation.
   const back = useCallback(() => {
-    select(undefined);
-  }, [select]);
+    closeSelection(live);
+  }, [live]);
   return (
     <>
       {active ? <SearchPanel /> : undefined}
