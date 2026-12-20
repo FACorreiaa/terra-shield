@@ -83,6 +83,7 @@ struct HazardMapView {
         coordinator.apply(bases: model.bases, selectedID: model.selectedBaseID)
         coordinator.apply(historic: model.historic, chips: model.historicChips, selected: model.selectedHistoricSite)
         coordinator.apply(detections: model.detections)
+        coordinator.applyFrontLine()
         coordinator.apply(area: model.selectedGeometry, of: model.drawnEvent)
         if fitWorldRequest != coordinator.fitWorldRequest {
             coordinator.fitWorldRequest = fitWorldRequest
@@ -130,6 +131,18 @@ struct HazardMapView {
 
         @objc func mapTapped() { tapped() }
         var fitWorldRequest = 0
+
+        /// Front line changes (ADR 43): under everything else on the map.
+        private lazy var frontLine: FrontLineMapLayer = {
+            let layer = FrontLineMapLayer()
+            layer.rebuilt = { [weak self] in self?.applyFrontLine() }
+            return layer
+        }()
+
+        func applyFrontLine() {
+            guard let map else { return }
+            frontLine.apply(model.frontLine, to: map)
+        }
 
         private var hazards = AnnotationSet(isConflict: false)
         /// The conflicts layer (ADR 27): its own events and clusters, never mixed with hazards.
@@ -626,6 +639,7 @@ struct HazardMapView {
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
             if let overlay = overlay as? DetectionOverlay { return DetectionRenderer(overlay) }
+            if let overlay = overlay as? FrontLineOverlay { return FrontLineRenderer(overlay) }
             if let overlay = overlay as? HistoricDotsOverlay { return HistoricDotsRenderer(overlay) }
             if let area, overlay === area.overlay || overlay === area.track {
                 return EventArea.renderer(for: overlay, event: area.event, isStale: staleSources.contains(area.event.source))

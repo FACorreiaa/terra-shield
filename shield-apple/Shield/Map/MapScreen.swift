@@ -1108,6 +1108,11 @@ struct MapScreen: View {
             all.append(MapLayer(name: "Historic sites", symbol: "building.columns", isOn: $model.showsHistoric, key: "l"))
         }
         if model.isReplaying { return all }
+        // Front line changes (Ukraine, ADR 43): no switch at all until the server lists VIINA.
+        if model.frontLineIsAvailable {
+            all.append(MapLayer(name: FrontLineWords.layerName, symbol: FrontLegend.symbol,
+                                isOn: $model.showsFrontLine, key: "u"))
+        }
         // armed conflicts (ADR 27), volcanic ash (ADR 38; a draft key, the web's is `v`),
         all.append(MapLayer(name: "Armed conflicts", symbol: HazardType.conflict.sfSymbol,
                             isOn: $model.showsConflicts, key: "c"))
@@ -1211,7 +1216,11 @@ struct MapScreen: View {
                 Spacer()
                 VStack(spacing: ShieldSpace.s2) {
                     bottom(showsNotices: showsNotices)
-                    if isSplit { ReplayBar(model: model, backToLive: model.endReplay) }
+                    if isSplit {
+                        ReplayBar(model: model, backToLive: model.endReplay)
+                        // Replay's place: the two are never shown together.
+                        DaySlider(front: model.frontLine)
+                    }
                 }
                     // Clear of the map's attribution ("Maps · Legal"), which must stay
                     // visible (DECISIONS #11).
@@ -1232,6 +1241,7 @@ struct MapScreen: View {
             .animation(ShieldMotion.standard, value: model.showsFlights)
             .animation(ShieldMotion.standard, value: model.showsBases)
             .animation(ShieldMotion.standard, value: model.showsHistoric)
+            .animation(ShieldMotion.standard, value: model.frontLine.isShown)
             .animation(ShieldMotion.standard, value: model.toast)
             .animation(ShieldMotion.standard, value: ask?.undo)
             .animation(ShieldMotion.standard, value: model.isReplaying)
@@ -1273,6 +1283,7 @@ struct MapScreen: View {
             #if os(iOS)
             if !isSplit {
                 ReplayBar(model: model, isCompact: replayBarIsCompact, backToLive: model.endReplay)
+                DaySlider(front: model.frontLine, isCompact: replayBarIsCompact)
             }
             filterChips
             #endif
@@ -1314,6 +1325,13 @@ struct MapScreen: View {
         if model.showsHistoric {
             HStack {
                 HistoricLegend(model: model)
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+        if model.frontLine.isShown {
+            HStack {
+                FrontLegend(front: model.frontLine)
                 Spacer()
             }
             .transition(.opacity)
