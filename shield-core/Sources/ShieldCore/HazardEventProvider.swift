@@ -78,6 +78,15 @@ public protocol HazardEventProvider: Sendable {
     func historic(_ request: HistoricRequest) async throws -> HistoricLayer
     /// Whether `historic(_:)` has anything behind it; the map offers the layer only then.
     var supportsHistoric: Bool { get }
+    /// The last seven published days of front line changes (ADR 43), or nil while the server
+    /// has not loaded VIINA yet: "no data yet", not a failure.
+    func frontLine() async throws -> FrontWeek?
+    /// The places' cells at `path`, the week's `shapesPath`: content-addressed, so a path read
+    /// once never changes.
+    func frontLineShapes(at path: String) async throws -> FrontPlaces
+    /// Whether `frontLine()` has anything behind it. The map still offers the layer only while
+    /// `/v1/sources` lists `viina` (`LayerSource.frontLine`), so production switches it on and off.
+    var supportsFrontLine: Bool { get }
     /// The map at a past minute (ADR 39), with the filters replay applies (`EventQuery.inReplay`).
     /// Throws `ReplayRefusal` for a minute the server won't show.
     func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame
@@ -102,6 +111,9 @@ extension HazardEventProvider {
                       license: "CC0 1.0", note: "")
     }
     public var supportsHistoric: Bool { false }
+    public func frontLine() async throws -> FrontWeek? { nil }
+    public func frontLineShapes(at path: String) async throws -> FrontPlaces { FrontPlaces([]) }
+    public var supportsFrontLine: Bool { false }
     public func replay(matching query: EventQuery, in viewport: MapViewport, at: Date) async throws -> ReplayFrame {
         ReplayFrame(snapshot: MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: at), asOf: at)
     }

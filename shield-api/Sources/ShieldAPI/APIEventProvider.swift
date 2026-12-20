@@ -5,14 +5,19 @@ import ShieldCore
 /// `HazardEventProvider` over the Shield API. Replaces `SampleEventProvider` once the backend
 /// serves `/v1/events` (BACKLOG S2.2); `/v1/sources` is live already.
 public struct APIEventProvider: HazardEventProvider {
-    private let client: Client
+    let client: Client
     private let stream: LiveStreamConfig?
+    /// Where the front line's shapes file is read; without it the provider has no front line.
+    let shapes: FrontShapesStore?
     private let now: @Sendable () -> Date
 
-    /// `stream`: where to follow `/v1/stream` (S3.6); `nil` polls only.
-    public init(client: Client, stream: LiveStreamConfig? = nil, now: @escaping @Sendable () -> Date = { .now }) {
+    /// `stream`: where to follow `/v1/stream` (S3.6); `nil` polls only. `shapes`: where to read
+    /// the front line's cells (ADR 43); `nil` offers no front line.
+    public init(client: Client, stream: LiveStreamConfig? = nil, shapes: FrontShapesStore? = nil,
+                now: @escaping @Sendable () -> Date = { .now }) {
         self.client = client
         self.stream = stream
+        self.shapes = shapes
         self.now = now
     }
 

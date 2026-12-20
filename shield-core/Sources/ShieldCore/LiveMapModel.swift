@@ -262,13 +262,42 @@ public final class LiveMapModel {
     }
 
     private var chosenSite: HistoricSite?
+
+    /// Front line changes (Ukraine), ADR 43: its own model, shown while `showsFrontLine`, the
+    /// server lists `viina`, and the map is live.
+    public let frontLine: FrontLineModel
+
+    /// The front line layer is wanted; off by default. Saved with the filters. Kept as asked
+    /// while the server doesn't list `viina` or the map replays: the sources load after the
+    /// saved filters, so the wish is never cut down to what is there at launch.
+    public var showsFrontLine = false {
+        didSet {
+            guard showsFrontLine != oldValue, !restoring else { return }
+            save()
+            updateFrontLine()
+        }
+    }
+
+    /// The server lists `viina`: production switches the layer on and off without a release.
+    public var frontLineIsAvailable: Bool {
+        provider.supportsFrontLine && sources[LayerSource.frontLine]?.enabled == true
+    }
+
+    /// Tells the front line whether it is on the map, and whether its source is stale.
+    private func updateFrontLine() {
+        frontLine.stale = sources[LayerSource.frontLine]?.isStale(now: now()) ?? false
+        frontLine.setShown(showsFrontLine && frontLineIsAvailable && !isReplaying)
+    }
+
     /// The map has reported a view; until then `viewport` is only the default.
     private var hasViewport = false
 
-    private enum SelectionKind { case event, aircraft, base, historic }
+    private enum SelectionKind { case event, aircraft, base, historic, frontDay }
 
-    /// One thing selected at a time: an event, an aircraft, a base or a historic site.
+    /// One thing selected at a time: an event, an aircraft, a base, a historic site or a front
+    /// line day.
     private func clearSelections(except kept: SelectionKind) {
+        if kept != .frontDay { frontLine.close() }
         if kept != .event, selectedEventID != nil { selectedEventID = nil }
         if kept != .aircraft, selectedAircraftHex != nil { selectedAircraftHex = nil }
         if kept != .base, selectedBaseID != nil { selectedBaseID = nil }
@@ -557,6 +586,7 @@ public final class LiveMapModel {
         self.filterStore = filters
         self.debounce = debounce
         self.now = now
+        frontLine = FrontLineModel(provider: provider, now: now)
         // @Observable runs observers even in init, so `restoring` keeps this from saving back
         // or loading before the map has reported a viewport.
         if let saved = filters?.load() {
@@ -571,7 +601,12 @@ public final class LiveMapModel {
             showsHistoric = saved.showsHistoric && provider.supportsHistoric
             historicKinds = saved.historicKinds
             historicWorldHeritageOnly = saved.historicWorldHeritageOnly
+            showsFrontLine = saved.showsFrontLine
             restoring = false
+        }
+        frontLine.didOpen = { [weak self] in
+            self?.clearSelections(except: .frontDay)
+            self?.closeArea()
         }
     }
 
@@ -584,7 +619,8 @@ public final class LiveMapModel {
         filterStore?.save(SavedFilters(query: query, showsDetections: layers.detections,
                                        showsConflicts: layers.conflicts, showsAsh: layers.ash, showsBases: showsBases, showsHistoric: showsHistoric,
                                        historicKinds: historicKinds,
-                                       historicWorldHeritageOnly: historicWorldHeritageOnly))
+                                       historicWorldHeritageOnly: historicWorldHeritageOnly,
+                                       showsFrontLine: showsFrontLine))
     }
 
     /// The map settled on a new region. Loads after `debounce` unless another change follows.
@@ -791,6 +827,7 @@ public final class LiveMapModel {
     private func setSources(_ list: [Source]) {
         sourceList = list
         sources = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        updateFrontLine()
     }
 
     /// Waits for the current load, if any (tests, pull-to-refresh).
@@ -984,6 +1021,7 @@ public final class LiveMapModel {
     private func show(_ area: ClusterArea) {
         clusterTask?.cancel()
         selectedEventID = nil
+        frontLine.close()
         openArea = area
         clusterTask = Task { await area.load() }
     }
@@ -1053,6 +1091,7 @@ public final class LiveMapModel {
         closeArea()
         heldLayers = HeldLayers(self)
         isReplaying = true
+        updateFrontLine()
         liveIsBehind = true
         showLayers(flights: false, detections: false, conflicts: false, ash: false)
         toast = nil
@@ -1065,6 +1104,7 @@ public final class LiveMapModel {
 
     private func leaveReplay() {
         isReplaying = false
+        updateFrontLine()
         replayFrame = nil
         if let held = heldLayers {
             heldLayers = nil

@@ -118,11 +118,13 @@ public struct SavedFilters: Sendable, Equatable {
     public var historicKinds: Set<HistoricKind>
     /// Only UNESCO World Heritage Sites (owner, 2026-11-26).
     public var historicWorldHeritageOnly: Bool
+    /// The front line layer is wanted (ADR 43); shown only while the server lists `viina`.
+    public var showsFrontLine: Bool
 
     public init(query: EventQuery = EventQuery(), showsDetections: Bool = false, showsConflicts: Bool = false,
                 showsAsh: Bool = false, showsBases: Bool = false, showsHistoric: Bool = false,
                 historicKinds: Set<HistoricKind> = Set(HistoricKind.allCases),
-                historicWorldHeritageOnly: Bool = false) {
+                historicWorldHeritageOnly: Bool = false, showsFrontLine: Bool = false) {
         self.query = query
         self.showsDetections = showsDetections
         self.showsConflicts = showsConflicts
@@ -131,6 +133,7 @@ public struct SavedFilters: Sendable, Equatable {
         self.showsHistoric = showsHistoric
         self.historicKinds = historicKinds
         self.historicWorldHeritageOnly = historicWorldHeritageOnly
+        self.showsFrontLine = showsFrontLine
     }
 }
 
@@ -171,6 +174,8 @@ public struct FilterStore: Sendable {
         var excludedHistoricKinds: [String]?
         /// Added with the World Heritage switch (2026-11-26); optional for the same reason.
         var historicWorldHeritageOnly: Bool?
+        /// Added with the front line layer (ADR 43, 2026-12-20); optional for the same reason.
+        var showsFrontLine: Bool?
     }
 
     public func load() -> SavedFilters {
@@ -198,7 +203,8 @@ public struct FilterStore: Sendable {
                             showsConflicts: blob.showsConflicts ?? false, showsAsh: blob.showsAsh ?? false,
                             showsBases: blob.showsBases ?? false,
                             showsHistoric: blob.showsHistoric ?? false, historicKinds: historicKinds,
-                            historicWorldHeritageOnly: blob.historicWorldHeritageOnly ?? false)
+                            historicWorldHeritageOnly: blob.historicWorldHeritageOnly ?? false,
+                            showsFrontLine: blob.showsFrontLine ?? false)
     }
 
     public func save(_ filters: SavedFilters) {
@@ -215,7 +221,8 @@ public struct FilterStore: Sendable {
             showsBases: filters.showsBases,
             showsHistoric: filters.showsHistoric,
             excludedHistoricKinds: HistoricKind.allCases.filter { !filters.historicKinds.contains($0) }.map(\.rawValue),
-            historicWorldHeritageOnly: filters.historicWorldHeritageOnly
+            historicWorldHeritageOnly: filters.historicWorldHeritageOnly,
+            showsFrontLine: filters.showsFrontLine
         )
         if let data = try? JSONEncoder().encode(blob) { defaults.set(data, forKey: key) }
     }
