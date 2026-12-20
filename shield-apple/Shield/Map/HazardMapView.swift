@@ -410,7 +410,12 @@ struct HazardMapView {
             default: break
             }
             let overlay = HistoricDotsOverlay(layer.content)
-            map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            // Over the front line, which stays at the bottom (DESIGN.md §9, layer order).
+            if let front = frontLine.overlay {
+                map.insertOverlay(overlay, above: front)
+            } else {
+                map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            }
             historicDots = overlay
         }
 
@@ -441,9 +446,9 @@ struct HazardMapView {
             guard overlay != nil || track != nil else { return }
             // Recorded first: MapKit asks for the renderer during the insert, and caches it.
             area = (geometry, event, stale, overlay, track)
-            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid; the
-            // track just above the cone.
-            var below: (any MKOverlay)? = historicDots
+            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid and
+            // the front line; the track just above the cone.
+            var below: (any MKOverlay)? = historicDots ?? frontLine.overlay
             for shape in [overlay, track].compactMap({ $0 }) {
                 if let below {
                     map.insertOverlay(shape, above: below)

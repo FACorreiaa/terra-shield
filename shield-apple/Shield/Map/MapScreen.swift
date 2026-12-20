@@ -1331,7 +1331,7 @@ struct MapScreen: View {
         }
         if model.frontLine.isShown {
             HStack {
-                FrontLegend(front: model.frontLine)
+                FrontLegend(front: model.frontLine, now: { model.serverNow })
                 Spacer()
             }
             .transition(.opacity)

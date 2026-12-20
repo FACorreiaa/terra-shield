@@ -10,10 +10,11 @@ struct FrontLegend: View {
     /// The layer's glyph, in the key and on its switch.
     static let symbol = "square.grid.3x3.square"
     let front: FrontLineModel
-    @Environment(\.openURL) private var openURL
+    /// The server's present: the age line never rests on this device's clock.
+    var now: () -> Date
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 3600)) { context in
+        TimelineView(.periodic(from: .now, by: 3600)) { _ in
             VStack(alignment: .leading, spacing: ShieldSpace.s1) {
                 HStack(spacing: ShieldSpace.s2) {
                     Image(systemName: Self.symbol)
@@ -40,12 +41,12 @@ struct FrontLegend: View {
                         FrontSwatch(style: .toUkraine, label: FrontLineWords.toUkraineLabel)
                     }
                 }
-                Text(FrontLineWords.ageLine(front.week, now: context.date, stale: front.stale))
+                Text(FrontLineWords.ageLine(front.week, now: now(), stale: front.stale))
                     .font(ShieldFont.meta)
                     .foregroundStyle(Color.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let attribution = front.week?.attribution {
-                    Button { openURL(attribution.licenseURL) } label: {
+                    Link(destination: attribution.licenseURL) {
                         Text(attribution.notice)
                             .font(ShieldFont.micro.weight(.regular))
                             .underline()
@@ -54,7 +55,6 @@ struct FrontLegend: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isLink)
                 }
             }
             .padding(.horizontal, ShieldSpace.s3)
@@ -158,6 +158,7 @@ struct DaySlider: View {
                     .frame(minHeight: 44)
                     .accessibilityLabel(FrontLineWords.sliderLabel)
                     .accessibilityValue(FrontLineWords.dayLabel(days[day].date))
+                    .accessibilityAdjustableAction { adjust($0, days, day) }
                 step(days, day, by: 1)
             }
             HStack {
@@ -185,6 +186,8 @@ struct DaySlider: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(FrontLineWords.sliderLabel)
                 .accessibilityValue(FrontLineWords.dayLabel(days[day].date))
+                // A swipe steps a day, as the full slider's does.
+                .accessibilityAdjustableAction { adjust($0, days, day) }
             step(days, day, by: 1)
         }
         .padding(ShieldSpace.s1)
@@ -194,9 +197,10 @@ struct DaySlider: View {
         let words = step < 0 ? FrontLineWords.earlier : FrontLineWords.later
         let isAtEnd = step < 0 ? day == 0 : day == days.count - 1
         return Button {
-            front.chooseDay(day + step)
+            let next = min(max(day + step, 0), days.count - 1)
+            front.chooseDay(next)
             // Read when a step moves it: focus stays on the button, not the slider.
-            AccessibilityNotification.Announcement(FrontLineWords.dayLabel(days[day + step].date)).post()
+            AccessibilityNotification.Announcement(FrontLineWords.dayLabel(days[next].date)).post()
         } label: {
             Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
                 .font(.system(size: 15, weight: .semibold))
@@ -208,5 +212,14 @@ struct DaySlider: View {
         .disabled(isAtEnd)
         .accessibilityLabel(words)
         .help(words)
+    }
+
+    /// One day either way, by VoiceOver's swipe.
+    private func adjust(_ direction: AccessibilityAdjustmentDirection, _ days: [FrontDay], _ day: Int) {
+        switch direction {
+        case .increment: front.chooseDay(min(day + 1, days.count - 1))
+        case .decrement: front.chooseDay(max(day - 1, 0))
+        @unknown default: break
+        }
     }
 }

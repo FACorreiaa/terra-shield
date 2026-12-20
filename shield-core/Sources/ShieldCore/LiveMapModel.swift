@@ -999,6 +999,10 @@ public final class LiveMapModel {
     /// The present the bar measures from: the server's, when this device's clock is known to be wrong.
     public var replayNow: Date { now().addingTimeInterval(clockOffset) }
 
+    /// The server's present, as the last live answer measured it; this device's before one comes.
+    /// For ages that must not rest on this device's clock (the front line's age line).
+    public var serverNow: Date { now().addingTimeInterval(measuredOffset ?? 0) }
+
     /// Lists a server cluster's events in the sheet. False in replay, where the circle is of then
     /// and the list would be of now: the map zooms in to it instead.
     @discardableResult

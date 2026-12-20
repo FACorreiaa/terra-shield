@@ -14,8 +14,8 @@ private typealias PlatformColor = NSColor
 /// contested is hatched, a change on the chosen day is a bright fill with a 2 pt outline, and
 /// places held by Ukraine are not drawn.
 ///
-/// The cells are turned into paths once per shapes file (`FrontLineShapes`); a new day makes a
-/// new overlay over the same paths, so moving the slider only restyles.
+/// The cells are turned into paths once per shapes file (`FrontLineShapes`); a new day only
+/// restyles the same overlay.
 final class FrontLineShapes: @unchecked Sendable {
     // @unchecked: every stored property is a `let` built in init; CGPath is immutable.
 
@@ -55,8 +55,8 @@ final class FrontLineShapes: @unchecked Sendable {
         self.token = token
     }
 
-    /// The cell `point` lands in, among `ids`. Holes count as inside the cell (even-odd would
-    /// miss a tap on an island's lake); the cells VIINA draws have none.
+    /// The cell `point` lands in, among `ids`, by the non-zero winding rule; the cells VIINA draws
+    /// have no holes.
     func cell(at point: MKMapPoint, among ids: Set<Int64>) -> Int64? {
         let p = CGPoint(x: point.x, y: point.y)
         return cells.first { ids.contains($0.id) && $0.rect.contains(point) && $0.path.contains(p) }?.id
@@ -72,41 +72,62 @@ enum FrontStyle: Sendable {
     case held, contested, toRussia, toUkraine
 }
 
-/// The layer on one day: the shared paths and each drawn cell's style. Immutable, so MapKit's tile
-/// threads never race a change; a new day is a new overlay.
-final class FrontLineOverlay: NSObject, MKOverlay, @unchecked Sendable {
-    // @unchecked: every stored property is a `let`.
-    let shapes: FrontLineShapes
-    /// Styles by index into `shapes.cells`; a cell held by Ukraine that day is left out.
-    let styles: [Int: FrontStyle]
-    /// The week's version and the day: what this overlay draws.
+/// Each drawn cell's style on one day, as indexes into `shapes.cells` by style; a cell held by
+/// Ukraine that day is left out.
+struct FrontStyling: Sendable {
+    let byStyle: [FrontStyle: [Int]]
+    /// The week's version, the day and the shapes: what this styling draws.
     let key: String
-    let boundingMapRect: MKMapRect
-    var coordinate: CLLocationCoordinate2D { boundingMapRect.origin.coordinate }
 
     init(shapes: FrontLineShapes, week: FrontWeek, day: Int) {
-        self.shapes = shapes
-        var styles: [Int: FrontStyle] = [:]
+        var byStyle: [FrontStyle: [Int]] = [:]
         for (index, cell) in shapes.cells.enumerated() {
+            let style: FrontStyle?
             switch week.change(cell.id, on: day) {
-            case .toRussia?: styles[index] = .toRussia
-            case .toUkraine?: styles[index] = .toUkraine
+            case .toRussia?: style = .toRussia
+            case .toUkraine?: style = .toUkraine
             case nil:
                 switch week.hold(cell.id, on: day) {
-                case .russia: styles[index] = .held
-                case .contested: styles[index] = .contested
-                case .ukraine: break
+                case .russia: style = .held
+                case .contested: style = .contested
+                case .ukraine: style = nil
                 }
             }
+            if let style { byStyle[style, default: []].append(index) }
         }
-        self.styles = styles
+        self.byStyle = byStyle
         key = Self.key(week: week, day: day, shapes: shapes)
-        // Nothing drawn still needs a real rect for MapKit.
-        boundingMapRect = shapes.rect.isNull ? MKMapRect(x: 0, y: 0, width: 1, height: 1) : shapes.rect
     }
 
     static func key(week: FrontWeek, day: Int, shapes: FrontLineShapes) -> String {
         "\(week.version)/\(week.days[day].date)/\(shapes.token)"
+    }
+
+    /// Each style's cell indexes.
+    func cells(_ style: FrontStyle) -> [Int] { byStyle[style] ?? [] }
+}
+
+/// The layer for one shapes file. A new day only swaps the styling and redraws the same renderer,
+/// so the old tiles stay up until the new ones are drawn: scrubbing never blanks the map.
+final class FrontLineOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    // @unchecked: `shapes` is immutable; `styling` is read by MapKit's tile threads and written
+    // on the main actor, always under the lock.
+    let shapes: FrontLineShapes
+    private let lock = NSLock()
+    private var _styling: FrontStyling
+    let boundingMapRect: MKMapRect
+    var coordinate: CLLocationCoordinate2D { boundingMapRect.origin.coordinate }
+
+    init(shapes: FrontLineShapes, styling: FrontStyling) {
+        self.shapes = shapes
+        _styling = styling
+        // Nothing drawn still needs a real rect for MapKit.
+        boundingMapRect = shapes.rect.isNull ? MKMapRect(x: 0, y: 0, width: 1, height: 1) : shapes.rect
+    }
+
+    var styling: FrontStyling {
+        get { lock.withLock { _styling } }
+        set { lock.withLock { _styling = newValue } }
     }
 }
 
@@ -114,9 +135,9 @@ final class FrontLineOverlay: NSObject, MKOverlay, @unchecked Sendable {
 /// then the changes' outlines (the web's layer order). Line widths and the hatch are in screen
 /// points at every zoom.
 final class FrontLineRenderer: MKOverlayRenderer, @unchecked Sendable {
-    // @unchecked: all stored state is `let` and immutable after init.
-    private let shapes: FrontLineShapes
-    private let byStyle: [FrontStyle: [Int]]
+    // @unchecked: all stored state is `let` and immutable after init; the styling is read once
+    // per tile from the overlay, under its lock.
+    private let front: FrontLineOverlay
     private let held: CGColor
     private let contested: CGColor
     private let toRussia: CGColor
@@ -125,15 +146,15 @@ final class FrontLineRenderer: MKOverlayRenderer, @unchecked Sendable {
     private let toUkraineLine: CGColor
     private let border: CGColor
 
-    /// The hatch's period and stripe, in screen points (the web's 8 and 2 px).
+    /// The hatch's period and stripe, in screen points: the web's 8 px, and its 2 px measured
+    /// along a row, which is 2/√2 across the stripe.
     private static let hatchSize = 8.0
-    private static let stripeWidth = 2.0
+    private static let stripeWidth = 2.0 / 2.0.squareRoot()
     private static let borderWidth = 0.5
     private static let outlineWidth = 2.0
 
     init(_ overlay: FrontLineOverlay) {
-        shapes = overlay.shapes
-        byStyle = Dictionary(grouping: overlay.styles.keys.sorted(), by: { overlay.styles[$0]! })
+        front = overlay
         func color(_ name: String, _ alpha: Double = 1) -> CGColor {
             (PlatformColor(named: name) ?? .gray).withAlphaComponent(alpha).cgColor
         }
@@ -153,8 +174,9 @@ final class FrontLineRenderer: MKOverlayRenderer, @unchecked Sendable {
         // A cell's outline may reach past its rect by half a line.
         let reach = Self.outlineWidth * perPoint
         let tile = mapRect.insetBy(dx: -reach, dy: -reach)
+        let shapes = front.shapes, styling = front.styling
         func cells(_ style: FrontStyle) -> [FrontLineShapes.Cell] {
-            (byStyle[style] ?? []).lazy.map { self.shapes.cells[$0] }.filter { $0.rect.intersects(tile) }
+            styling.cells(style).lazy.map { shapes.cells[$0] }.filter { $0.rect.intersects(tile) }
         }
         let heldCells = cells(.held), contestedCells = cells(.contested)
         let russiaCells = cells(.toRussia), ukraineCells = cells(.toUkraine)
@@ -199,15 +221,14 @@ final class FrontLineRenderer: MKOverlayRenderer, @unchecked Sendable {
         for cell in cells { context.addPath(cell.path) }
         context.clip()
         let period = Self.hatchSize * perPoint
-        // Stripes in a fixed screen grid, so neighbouring tiles line up.
-        let start = (extent.minX - extent.maxY) / period
-        var k = start.rounded(.down)
+        // Stripes "/" as on the web, in a grid fixed in map points, so neighbouring tiles line up.
+        var k = ((extent.minX + extent.minY) / period).rounded(.down)
         let path = CGMutablePath()
-        while k * period <= extent.maxX - extent.minY {
-            // The line x - y = k·period, across the extent.
+        while k * period <= extent.maxX + extent.maxY {
+            // The line x + y = k·period, across the extent.
             let c = k * period
-            path.move(to: CGPoint(x: extent.minY + c, y: extent.minY))
-            path.addLine(to: CGPoint(x: extent.maxY + c, y: extent.maxY))
+            path.move(to: CGPoint(x: c - extent.minY, y: extent.minY))
+            path.addLine(to: CGPoint(x: c - extent.maxY, y: extent.maxY))
             k += 1
         }
         context.addPath(path)
@@ -219,12 +240,15 @@ final class FrontLineRenderer: MKOverlayRenderer, @unchecked Sendable {
 }
 
 /// The front line on one `MKMapView`: builds the paths off the main actor once per week and
-/// shapes file, and swaps the overlay when the day changes. Kept by the map's coordinator.
+/// shapes file, and restyles the overlay when the day changes. Kept by the map's coordinator.
 @MainActor
 final class FrontLineMapLayer {
     /// The paths drawn now, for taps.
-    private(set) var shapes: FrontLineShapes?
-    private var overlay: FrontLineOverlay?
+    var shapes: FrontLineShapes? { overlay?.shapes }
+    /// On the map, under every other overlay: the others go in above it.
+    private(set) var overlay: FrontLineOverlay?
+    /// The paths built and waiting for the map, or nil.
+    private var built: FrontLineShapes?
     /// The token whose paths are being built.
     private var building: String?
     /// Called once new paths are ready, to apply the model again.
@@ -237,32 +261,42 @@ final class FrontLineMapLayer {
             return
         }
         let token = "\(week.version)|\(path)"
-        guard let shapes, shapes.token == token else {
-            // The last week stays drawn until the new paths are ready.
-            guard building != token else { return }
-            building = token
-            let drawn = front.drawn
-            Task { [weak self] in
-                let built = await Self.build(drawn, token: token)
-                guard let self, self.building == token else { return }
-                self.building = nil
-                self.shapes = built
-                self.rebuilt()
+        if overlay?.shapes.token != token {
+            if let built, built.token == token {
+                // New paths: in under the old overlay's place, then the old one out.
+                let next = FrontLineOverlay(shapes: built, styling: FrontStyling(shapes: built, week: week, day: day))
+                self.built = nil
+                map.insertOverlay(next, at: 0, level: .aboveRoads)
+                if let overlay { map.removeOverlay(overlay) }
+                overlay = next
+                return
             }
-            return
+            if building != token {
+                building = token
+                let drawn = front.drawn
+                Task { [weak self] in
+                    let paths = await Self.build(drawn, token: token)
+                    guard let self, self.building == token else { return }
+                    self.building = nil
+                    self.built = paths
+                    self.rebuilt()
+                }
+            }
+            // Until then the old paths stay drawn, on this week's chosen day (a place's id is
+            // the same in both files).
         }
+        guard let overlay else { return }
         // Styling every cell costs a few ms: only for a new day, week or file.
-        guard overlay?.key != FrontLineOverlay.key(week: week, day: day, shapes: shapes) else { return }
-        let next = FrontLineOverlay(shapes: shapes, week: week, day: day)
-        if let overlay { map.removeOverlay(overlay) }
-        // Under everything else on the map: footprints, detections and every marker.
-        map.insertOverlay(next, at: 0, level: .aboveRoads)
-        overlay = next
+        guard overlay.styling.key != FrontStyling.key(week: week, day: day, shapes: overlay.shapes) else { return }
+        overlay.styling = FrontStyling(shapes: overlay.shapes, week: week, day: day)
+        map.renderer(for: overlay)?.setNeedsDisplay()
     }
 
     func remove(from map: MKMapView) {
         if let overlay { map.removeOverlay(overlay) }
         overlay = nil
+        built = nil
+        building = nil
     }
 
     @concurrent
