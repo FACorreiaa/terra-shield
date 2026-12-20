@@ -108,6 +108,8 @@ public struct FrontWeek: Sendable, Hashable {
     /// nothing held would then be wrong rather than empty. One bad row never costs the others.
     public init?(version: String, days: [FrontDay], rawHolds: [String: String], shapesPath: String,
                  attribution: FrontAttribution) {
+        // A day is a date as written: anything else would print as is.
+        guard days.allSatisfy({ Self.isDate($0.date) }) else { return nil }
         var kept: [Int64: String] = [:]
         for (key, codes) in rawHolds {
             guard let id = Self.placeID(key), codes.count == days.count,
@@ -120,6 +122,14 @@ public struct FrontWeek: Sendable, Hashable {
         self.holds = kept
         self.shapesPath = shapesPath
         self.attribution = attribution
+    }
+
+    /// `YYYY-MM-DD`, as the server writes a published date.
+    static func isDate(_ text: String) -> Bool {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        return parts.count == 3 && zip(parts, [4, 2, 2]).allSatisfy { part, length in
+            part.count == length && part.allSatisfy { $0.isASCII && $0.isNumber }
+        }
     }
 
     /// Digits only: `holds` keys are GeoNames ids as strings.
@@ -176,6 +186,9 @@ public enum FrontLineWords {
     public static let revisionNote =
         "VIINA's sources sometimes correct earlier days, so a change can be a correction rather than a move on the ground."
     public static let unnamedPlace = "Unnamed place"
+    /// A group's rows while the cells load (web #178).
+    public static let loadingPlaceNames = "Loading place names…"
+    public static let retry = "Retry"
     public static let quietDay = "No places changed hands"
     public static let roughArea = "Rough area"
     public static let sourceLink = "VIINA on GitHub"

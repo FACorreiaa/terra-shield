@@ -285,7 +285,8 @@ public final class LiveMapModel {
 
     /// Tells the front line whether it is on the map, and whether its source is stale.
     private func updateFrontLine() {
-        frontLine.stale = sources[LayerSource.frontLine]?.isStale(now: now()) ?? false
+        // The server's word only: the age line must not rest on this device's clock.
+        frontLine.stale = sources[LayerSource.frontLine]?.stale == true
         frontLine.setShown(showsFrontLine && frontLineIsAvailable && !isReplaying)
     }
 

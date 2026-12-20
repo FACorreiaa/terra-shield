@@ -168,6 +168,12 @@ enum FrontFixture {
         #expect(FrontFixture.week(holds: ["1": "UUURRRR", "2": "RRRRRRR"]) == nil)
     }
 
+    @Test func rejectsADayThatIsNotADate() {
+        let odd = [FrontDay(date: "15 Dec", toRussia: [], toUkraine: [], areaToRussia: 0, areaToUkraine: 0)]
+        #expect(FrontFixture.week(days: odd, holds: [:]) == nil)
+        #expect(FrontWeek.isDate("2026-12-15") && !FrontWeek.isDate("2026-12-5") && !FrontWeek.isDate("2026-12-15T00"))
+    }
+
     @Test func acceptsAnEmptyWeek() throws {
         let week = try #require(FrontFixture.week(days: [], holds: [:]))
         #expect(week.days.isEmpty)

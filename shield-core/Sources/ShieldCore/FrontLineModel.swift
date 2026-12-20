@@ -5,26 +5,26 @@ import Observation
 /// day's detail. `LiveMapModel` owns it and says when it is shown: only while `/v1/sources` lists
 /// `viina`, the layer is on, and the map is not replaying (spec §5, §6.8).
 ///
-/// The week is asked for when the layer shows and then hourly; its cells once per shapes file.
-/// Moving the day changes only which codes are drawn, never what is loaded.
+/// The week is asked for when the layer shows and then hourly; its cells once per shapes file,
+/// which is named by its content. Moving the day changes only which codes are drawn.
 @MainActor @Observable
 public final class FrontLineModel {
     /// The week, oldest day first; nil before an answer, or since the server said it has none.
-    public private(set) var week: FrontWeek?
-    /// The cells of the week's shapes file, or the last file's while a new one loads.
-    public private(set) var places: FrontPlaces?
+    public private(set) var week: FrontWeek? {
+        didSet { join() }
+    }
+    /// The cells of the file at `placesPath`: the week's, or the last week's while the week's
+    /// own file loads (the last cells stay drawn meanwhile).
+    public private(set) var places: FrontPlaces? {
+        didSet { join() }
+    }
+    /// The shapes path `places` was read from.
+    public private(set) var placesPath: String?
     /// The server hasn't loaded VIINA, or the week has no published day: "no data yet".
     public private(set) var notYet = false
-    /// Shown, and the week, or the cells it names, failed with nothing to show; or the cells match
-    /// none of the week's places, which is wrong rather than empty.
-    public var failed: Bool {
-        (weekFailed && week == nil && !notYet) || (shapesFailed && places == nil) || unmatched
-    }
-    /// The week is here and its cells are on their way: nothing on the map yet.
-    public var loading: Bool {
-        guard let week, !week.days.isEmpty else { return false }
-        return places == nil && !failed
-    }
+    /// The cells drawn: held by Russia or contested on some day, or changed hands. Joined once
+    /// per week and file, not per read.
+    public private(set) var drawn: [FrontPlace] = []
     /// The server marks `viina` stale: the key says "no current data" (set by `LiveMapModel`).
     public internal(set) var stale = false
     /// Whether the layer is on the map (set by `LiveMapModel`).
@@ -36,14 +36,19 @@ public final class FrontLineModel {
     /// closes when the day leaves the week, the layer goes, or another selection opens.
     public private(set) var openDate: String?
 
+    /// The last week request failed (a failed refetch keeps the week it had).
     private var weekFailed = false
-    private var shapesFailed = false
-    /// The path `places` was read from.
-    private var placesPath: String?
+    /// The shapes path whose last request failed.
+    private var shapesFailedPath: String?
+    /// The shapes path being read.
+    private var shapesLoadingPath: String?
+    /// The week's cells match none of its places: wrong rather than empty.
+    private var unmatched = false
+    /// When the last week answer came: within the hour, showing the layer again asks nothing.
+    private var answeredAt: Date?
     private var weekTask: Task<Void, Never>?
     private var shapesTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
-    private var askedAt: Date?
 
     private let provider: any HazardEventProvider
     private let now: @Sendable () -> Date
@@ -56,6 +61,28 @@ public final class FrontLineModel {
     init(provider: any HazardEventProvider, now: @escaping @Sendable () -> Date) {
         self.provider = provider
         self.now = now
+    }
+
+    // MARK: State
+
+    /// The week's own cells are drawn.
+    private var hasWeeksCells: Bool {
+        guard let week else { return false }
+        return placesPath == week.shapesPath
+    }
+
+    /// Shown, and the week failed with nothing to show, the week's own cells failed, or they
+    /// match none of its places.
+    public var failed: Bool {
+        if weekFailed, week == nil, !notYet { return true }
+        guard let week, !week.days.isEmpty else { return false }
+        return shapesFailedPath == week.shapesPath || unmatched
+    }
+
+    /// The week is here and its own cells are on their way.
+    public var loading: Bool {
+        guard let week, !week.days.isEmpty else { return false }
+        return !hasWeeksCells && !failed
     }
 
     // MARK: Days
@@ -105,10 +132,11 @@ public final class FrontLineModel {
         return Set(day.toRussia + day.toUkraine)
     }
 
-    /// One direction's places on `day`, as the detail lists them: by name, the unnamed last.
-    /// Nil while the cells load: "Loading place names…", not a column of "Unnamed place".
+    /// One direction's places on `day`, as the detail lists them: by name, the unnamed last. Nil
+    /// until the week's own cells are here ("Loading place names…", or with `failed` the layer's
+    /// failure), never a column of "Unnamed place".
     public func detailPlaces(_ direction: FrontDirection, on day: FrontDay) -> [FrontDetailPlace]? {
-        guard let places else { return nil }
+        guard hasWeeksCells, let places else { return nil }
         let found = day.places(direction).map { id in
             FrontDetailPlace(id: id, name: places.byID[id]?.name ?? "", box: places.byID[id]?.box)
         }
@@ -118,100 +146,120 @@ public final class FrontLineModel {
         }
     }
 
-    // MARK: What the map draws
-
-    /// The cells the week draws: held by Russia, contested, or changed on some day.
-    public var drawn: [FrontPlace] {
-        guard let week, let places else { return [] }
+    private func join() {
+        guard let week, let places else {
+            drawn = []
+            unmatched = false
+            return
+        }
         let changed = Set(week.days.flatMap { $0.toRussia + $0.toUkraine })
-        return places.byID.values.filter { week.holds[$0.id] != nil || changed.contains($0.id) }
-    }
-
-    /// A week naming places whose cells match none of them.
-    private var unmatched: Bool {
-        guard let week, places != nil, week.namesPlaces else { return false }
-        return drawn.isEmpty
+        // A row of all "U" draws nothing: the web's rule.
+        drawn = places.byID.values.filter { place in
+            changed.contains(place.id) || week.holds[place.id].map { $0.contains { $0 != "U" } } == true
+        }
+        unmatched = placesPath == week.shapesPath && drawn.isEmpty && week.namesPlaces
     }
 
     // MARK: Loading
 
-    /// Shows or hides the layer. Hiding keeps what was loaded for a quick return, stops asking,
-    /// and closes the detail.
+    /// Shows or hides the layer. Hiding only stops the hourly asking and closes the detail: what
+    /// is loading finishes, so showing it again finds it.
     func setShown(_ shown: Bool) {
         guard shown != isShown else { return }
         isShown = shown
         if shown {
-            if askedAt.map({ now().timeIntervalSince($0) >= Self.interval }) ?? true { refresh() }
+            if answeredAt.map({ now().timeIntervalSince($0) >= Self.interval }) ?? true, weekTask == nil {
+                refresh()
+            } else {
+                loadShapesIfNeeded()
+            }
             pollTask = Task { [weak self] in
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(Self.interval)) } catch { return }
-                    self?.refresh()
+                    guard let self else { return }
+                    self.refresh(retryingShapes: true)
                 }
             }
         } else {
             pollTask?.cancel()
             pollTask = nil
-            weekTask?.cancel()
-            weekTask = nil
-            shapesTask?.cancel()
-            shapesTask = nil
             openDate = nil
         }
     }
 
-    /// Asks for the week again, and the cells again if they failed.
+    /// Asks for the week again, and for its cells if they failed.
     public func retry() {
-        refresh()
-        if shapesFailed, let week { loadShapes(for: week) }
+        refresh(retryingShapes: true)
     }
 
-    /// Asks for the week now.
-    func refresh() {
+    /// Asks for the week now. `retryingShapes`: a failed file is asked for again too.
+    func refresh(retryingShapes: Bool = false) {
         guard isShown else { return }
-        askedAt = now()
         weekTask?.cancel()
         weekTask = Task { [weak self, provider] in
             let result: Result<FrontWeek?, any Error>
             do { result = .success(try await provider.frontLine()) } catch { result = .failure(error) }
             guard !Task.isCancelled, let self else { return }
-            self.take(result)
+            self.weekTask = nil
+            self.take(result, retryingShapes: retryingShapes)
         }
     }
 
-    private func take(_ result: Result<FrontWeek?, any Error>) {
+    private func take(_ result: Result<FrontWeek?, any Error>, retryingShapes: Bool) {
         switch result {
         case .success(let answer):
             weekFailed = false
+            answeredAt = now()
             // The same release with the same file is the same week: nothing to redraw.
-            if let answer, let week, answer.version == week.version, answer.shapesPath == week.shapesPath { return }
-            week = answer
+            if answer?.version != week?.version || answer?.shapesPath != week?.shapesPath || (answer == nil) != (week == nil) {
+                week = answer
+            }
             notYet = answer.map { $0.days.isEmpty } ?? true
             if let openDate, answer?.contains(day: openDate) != true { self.openDate = nil }
-            if let answer, !answer.days.isEmpty, answer.shapesPath != placesPath || places == nil {
-                loadShapes(for: answer)
-            }
+            if retryingShapes, shapesFailedPath == answer?.shapesPath { shapesFailedPath = nil }
+            loadShapesIfNeeded()
         case .failure(let error):
             if LoadFailure.isCancellation(error) { return }
             // A failed refetch keeps the last week: only a week with nothing to show has failed.
             weekFailed = true
+            if retryingShapes, shapesFailedPath == week?.shapesPath { shapesFailedPath = nil }
+            loadShapesIfNeeded()
         }
     }
 
-    private func loadShapes(for week: FrontWeek) {
+    /// Reads the week's cells unless they are here, on their way, or failed (until a retry).
+    /// A week with no day needs none: any read for another file stops.
+    private func loadShapesIfNeeded() {
+        guard let week, !week.days.isEmpty else {
+            shapesTask?.cancel()
+            shapesTask = nil
+            shapesLoadingPath = nil
+            shapesFailedPath = nil
+            return
+        }
         let path = week.shapesPath
+        guard placesPath != path, shapesLoadingPath != path, shapesFailedPath != path else { return }
         shapesTask?.cancel()
+        shapesLoadingPath = path
         shapesTask = Task { [weak self, provider] in
             let result: Result<FrontPlaces, any Error>
             do { result = .success(try await provider.frontLineShapes(at: path)) } catch { result = .failure(error) }
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, self.shapesLoadingPath == path else { return }
+            self.shapesLoadingPath = nil
+            self.shapesTask = nil
+            // A newer week may name another file by now: this one is no longer wanted.
+            guard self.week?.shapesPath == path else {
+                self.loadShapesIfNeeded()
+                return
+            }
             switch result {
             case .success(let cells):
-                self.places = cells
                 self.placesPath = path
-                self.shapesFailed = false
+                self.places = cells
+                self.shapesFailedPath = nil
             case .failure(let error):
                 if LoadFailure.isCancellation(error) { return }
-                self.shapesFailed = true
+                self.shapesFailedPath = path
             }
         }
     }

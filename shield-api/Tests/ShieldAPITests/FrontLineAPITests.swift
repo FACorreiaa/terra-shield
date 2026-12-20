@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
@@ -9,7 +10,8 @@ import ShieldCore
 /// serves (openapi.yaml `FrontLine`). The places and statuses are the web's fixture.
 @Suite struct FrontLineAPITests {
     let base = URL(string: "http://shield.test")!
-    static let hash = String(repeating: "3f9ac1d2", count: 8)
+    /// The shapes file is named by its SHA-256, as the server names it.
+    static let hash = SHA256.hash(data: Data(shapesFile.utf8)).map { String(format: "%02x", $0) }.joined()
     static let shapesPath = "/v1/front-line/shapes/\(hash).geojson"
 
     let answer = """
@@ -132,6 +134,23 @@ import ShieldCore
         let (p, t) = provider([Self.shapesPath: (.ok, Self.shapesFile)], directory: dir)
         #expect(try await p.frontLineShapes(at: Self.shapesPath).byID.count == 1)
         #expect(t.requests.count == 1)
+    }
+
+    @Test func aBodyThatDoesNotMatchItsNameIsRefusedAndNotKept() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let other = Self.shapesFile.replacingOccurrences(of: "Held", with: "Changed")
+        let (p, _) = provider([Self.shapesPath: (.ok, other)], directory: dir)
+        await #expect(throws: APIError.self) { try await p.frontLineShapes(at: Self.shapesPath) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
+    @Test func aMissingCacheFolderIsMade() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "front-line-\(UUID().uuidString)/deeper")
+        defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
+        let (p, _) = provider([Self.shapesPath: (.ok, Self.shapesFile)], directory: dir)
+        _ = try await p.frontLineShapes(at: Self.shapesPath)
+        #expect(FileManager.default.fileExists(atPath: dir.appending(path: "\(Self.hash).geojson").path))
     }
 
     @Test func unavailableShapesAreAnError() async {

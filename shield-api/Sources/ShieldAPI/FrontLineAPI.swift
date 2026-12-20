@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
@@ -90,7 +91,8 @@ public struct FrontShapesStore: Sendable {
     func places(at path: String) async throws -> FrontPlaces {
         guard let name = Self.fileName(path) else { throw APIError.server(status: 0, "Not a shapes path: \(path)") }
         let file = directory?.appending(path: name)
-        if let file, let data = try? Data(contentsOf: file), let places = try? FrontPlaces.decode(data) {
+        if let file, let data = try? Data(contentsOf: file), Self.matches(data, name),
+           let places = try? FrontPlaces.decode(data) {
             return places
         }
         let request = HTTPRequest(method: .get, scheme: nil, authority: nil, path: Self.prefix + name,
@@ -109,12 +111,22 @@ public struct FrontShapesStore: Sendable {
         }
         guard let body else { throw APIError.server(status: 200, "The front line shapes came empty") }
         let data = try await Data(collecting: body, upTo: Self.maxBytes)
+        // The name is the file's SHA-256: anything else (a proxy's page, a cut-off body) is not
+        // the file, and kept under its name it would stay wrong until the next release.
+        guard Self.matches(data, name) else { throw APIError.server(status: 200, "The front line shapes don't match their name") }
         let places = try FrontPlaces.decode(data)
+        // A newer read may have replaced this one: don't delete its file for an older one.
+        try Task.checkCancellation()
         if let file { keep(data, at: file) }
         return places
     }
 
     static let prefix = "/v1/front-line/shapes/"
+
+    /// `data`'s SHA-256 is the hex in `name`.
+    static func matches(_ data: Data, _ name: String) -> Bool {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == name.dropLast(".geojson".count)
+    }
 
     /// The file's name, only for a path on our API in the server's form: `<sha256 hex>.geojson`.
     static func fileName(_ path: String) -> String? {

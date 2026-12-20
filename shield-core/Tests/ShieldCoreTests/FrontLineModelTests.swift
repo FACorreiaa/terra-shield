@@ -14,6 +14,9 @@ private final class FrontProvider: HazardEventProvider, @unchecked Sendable {
     private var _weekRequests = 0
     private var _shapesRequests = 0
     private var _listsViina = true
+    private var _weekDelay: Duration?
+    private var _failingPath: String?
+    private var _delayedPath: String?
     private var _viinaStale = false
 
     init() {
@@ -49,6 +52,20 @@ private final class FrontProvider: HazardEventProvider, @unchecked Sendable {
         get { lock.withLock { _viinaStale } }
         set { lock.withLock { _viinaStale = newValue } }
     }
+    var weekDelay: Duration? {
+        get { lock.withLock { _weekDelay } }
+        set { lock.withLock { _weekDelay = newValue } }
+    }
+    /// Cells at this path fail.
+    var failingPath: String? {
+        get { lock.withLock { _failingPath } }
+        set { lock.withLock { _failingPath = newValue } }
+    }
+    /// Cells at this path take `shapesDelay`; without it, every path does.
+    var delayedPath: String? {
+        get { lock.withLock { _delayedPath } }
+        set { lock.withLock { _delayedPath = newValue } }
+    }
     var weekRequests: Int { lock.withLock { _weekRequests } }
     var shapesRequests: Int { lock.withLock { _shapesRequests } }
 
@@ -59,14 +76,16 @@ private final class FrontProvider: HazardEventProvider, @unchecked Sendable {
             _weekRequests += 1
             return (_week, _weekFailure)
         }
+        if let weekDelay { try await Task.sleep(for: weekDelay) }
         if let failure { throw failure }
         return week
     }
 
     func frontLineShapes(at path: String) async throws -> FrontPlaces {
         lock.withLock { _shapesRequests += 1 }
-        if let shapesDelay { try await Task.sleep(for: shapesDelay) }
+        if let shapesDelay, delayedPath == nil || delayedPath == path { try await Task.sleep(for: shapesDelay) }
         if let shapesFailure { throw shapesFailure }
+        if failingPath == path { throw Offline() }
         return shapes
     }
 
@@ -370,5 +389,176 @@ private struct Offline: Error {}
         #expect(rows.map(\.displayName) == ["Moved", "Unnamed place", "Unnamed place"])
         // A place with a cell is framed; one without has nothing to frame.
         #expect(rows[1].box != nil && rows[2].box == nil)
+    }
+
+    // MARK: Hiding and showing mid-load, and the cells' own failures (Fable review, 2026-12-20)
+
+    private func shown(_ provider: FrontProvider) async -> LiveMapModel {
+        let model = model(provider)
+        model.showsFrontLine = true
+        await load(model)
+        return model
+    }
+
+    private func week(version: String, shapes: String) throws -> FrontWeek {
+        var week = try #require(FrontFixture.week(shapes: shapes))
+        week.version = version
+        return week
+    }
+
+    @Test func hidingWhileTheWeekLoadsAndShowingAgainFinishesTheLoad() async {
+        let provider = FrontProvider()
+        provider.weekDelay = .milliseconds(200)
+        let model = model(provider)
+        model.showsFrontLine = true
+        model.reload()
+        await model.settle()
+        model.showsFrontLine = false
+        model.showsFrontLine = true
+        await model.frontLine.settle()
+        await model.frontLine.settle()
+        #expect(provider.weekRequests == 1)
+        #expect(model.frontLine.week != nil && model.frontLine.places != nil)
+        #expect(!model.frontLine.loading && !model.frontLine.failed)
+    }
+
+    @Test func hidingWhileTheCellsLoadAndShowingAgainDrawsThem() async {
+        let provider = FrontProvider()
+        provider.shapesDelay = .milliseconds(200)
+        let model = model(provider)
+        model.showsFrontLine = true
+        model.reload()
+        await model.settle()
+        for _ in 0..<100 where model.frontLine.week == nil { await Task.yield() }
+        model.showsFrontLine = false
+        model.showsFrontLine = true
+        await model.frontLine.settle()
+        #expect(provider.shapesRequests == 1)
+        #expect(model.frontLine.places != nil && !model.frontLine.loading)
+    }
+
+    @Test func showingAgainAfterAFailureAsksAgain() async {
+        let provider = FrontProvider()
+        provider.weekFailure = Offline()
+        let model = await shown(provider)
+        #expect(model.frontLine.failed)
+        model.showsFrontLine = false
+        provider.weekFailure = nil
+        model.showsFrontLine = true
+        await model.frontLine.settle()
+        await model.frontLine.settle()
+        #expect(provider.weekRequests == 2)
+        #expect(!model.frontLine.failed && model.frontLine.places != nil)
+    }
+
+    @Test func theHourlyAskRetriesFailedCellsAndAPlainOneDoesNot() async {
+        let provider = FrontProvider()
+        provider.shapesFailure = Offline()
+        let model = await shown(provider)
+        #expect(model.frontLine.failed)
+        provider.shapesFailure = nil
+        model.frontLine.refresh()
+        await model.frontLine.settle()
+        #expect(provider.shapesRequests == 1)
+        model.frontLine.refresh(retryingShapes: true)
+        await model.frontLine.settle()
+        await model.frontLine.settle()
+        #expect(!model.frontLine.failed && model.frontLine.places != nil)
+    }
+
+    @Test func aNewFileThatFailsSaysSoEvenWithTheOldCellsKept() async throws {
+        let provider = FrontProvider()
+        let model = await shown(provider)
+        let old = model.frontLine.placesPath
+        let next = "/v1/front-line/shapes/new.geojson"
+        provider.week = try week(version: "2", shapes: next)
+        provider.failingPath = next
+        model.frontLine.refresh()
+        await model.frontLine.settle()
+        await model.frontLine.settle()
+        #expect(model.frontLine.failed)
+        #expect(model.frontLine.placesPath == old)
+        let day = try #require(model.frontLine.week?.days.last)
+        #expect(model.frontLine.detailPlaces(.toRussia, on: day) == nil)
+    }
+
+    @Test func whileANewFileLoadsTheDetailListsNoNames() async throws {
+        let provider = FrontProvider()
+        let model = await shown(provider)
+        let next = "/v1/front-line/shapes/new.geojson"
+        provider.week = try week(version: "2", shapes: next)
+        provider.shapesDelay = .milliseconds(200)
+        model.frontLine.refresh()
+        // The week only: settling would wait for the cells too.
+        for _ in 0..<200 where model.frontLine.week?.version != "2" { await Task.yield() }
+        #expect(model.frontLine.loading)
+        let day = try #require(model.frontLine.week?.days.last)
+        #expect(model.frontLine.detailPlaces(.toRussia, on: day) == nil)
+        // The last cells stay drawn meanwhile.
+        #expect(!model.frontLine.drawn.isEmpty)
+        await model.frontLine.settle()
+        #expect(model.frontLine.placesPath == next && !model.frontLine.loading)
+    }
+
+    @Test func failedCellsThenNoWeekSayNoDataYet() async {
+        let provider = FrontProvider()
+        provider.shapesFailure = Offline()
+        let model = await shown(provider)
+        #expect(model.frontLine.failed)
+        provider.week = nil
+        model.frontLine.refresh()
+        await model.frontLine.settle()
+        #expect(model.frontLine.notYet && !model.frontLine.failed)
+    }
+
+    @Test func cellsForAFileTheWeekNoLongerNamesAreDropped() async throws {
+        let provider = FrontProvider()
+        let model = await shown(provider)
+        let first = try #require(model.frontLine.placesPath)
+        let next = "/v1/front-line/shapes/next.geojson"
+        provider.week = try week(version: "2", shapes: next)
+        provider.shapesDelay = .milliseconds(200)
+        provider.delayedPath = next
+        model.frontLine.refresh()
+        await model.frontLine.settle()
+        // A third release names the first file again before the second file arrives.
+        provider.week = try week(version: "3", shapes: first)
+        model.frontLine.refresh()
+        await model.frontLine.settle()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.frontLine.placesPath == first)
+        #expect(!model.frontLine.loading && !model.frontLine.failed)
+    }
+
+    @Test func aRestoredWishShowsOnceTheSourcesListViina() async {
+        let store = FilterStore(suiteName: "front-line-\(UUID().uuidString)", key: "filters")
+        defer { store.clear() }
+        model(FrontProvider(), filters: store).showsFrontLine = true
+        let restored = model(FrontProvider(), filters: store)
+        await load(restored)
+        #expect(restored.frontLine.isShown && restored.frontLine.places != nil)
+    }
+
+    @Test func anEventAnAircraftOrASiteClosesTheDetail() async {
+        let model = await shown(FrontProvider())
+        model.frontLine.open("2026-12-15")
+        model.selectedEventID = UUID()
+        #expect(model.frontLine.openDate == nil)
+        model.frontLine.open("2026-12-15")
+        model.selectedAircraftHex = "abc123"
+        #expect(model.frontLine.openDate == nil)
+        model.frontLine.open("2026-12-15")
+        model.selectedHistoricID = "Q1"
+        #expect(model.frontLine.openDate == nil)
+    }
+
+    @Test func aRowHeldByUkraineAllWeekDrawsNothing() async throws {
+        let provider = FrontProvider()
+        let quiet = FrontFixture.days.map {
+            FrontDay(date: $0.date, toRussia: [], toUkraine: [], areaToRussia: 0, areaToUkraine: 0)
+        }
+        provider.week = try #require(FrontFixture.week(days: quiet, holds: ["709717": "RRR", "704508": "UUU"]))
+        let model = await shown(provider)
+        #expect(model.frontLine.drawn.map(\.id) == [FrontFixture.heldPlace])
     }
 }
