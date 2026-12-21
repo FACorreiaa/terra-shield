@@ -43,6 +43,8 @@ struct ShieldApp: App {
         if env["SHIELD_ASH"] == "1" { model.showsAsh = true }
         // … with the military-bases layer on (`SHIELD_BASES=1`).
         if env["SHIELD_BASES"] == "1" { model.showsBases = true }
+        // … with the front line layer wanted (`SHIELD_FRONT_LINE=1`): it shows once the server lists VIINA.
+        if env["SHIELD_FRONT_LINE"] == "1" { model.showsFrontLine = true }
         // … with the historic-sites layer on (`SHIELD_HISTORIC=1`).
         if env["SHIELD_HISTORIC"] == "1" { model.showsHistoric = true }
         // … showing only World Heritage Sites (`SHIELD_WORLD_HERITAGE=1`).
@@ -154,6 +156,7 @@ struct ShieldApp: App {
     private static func makeProvider() -> any HazardEventProvider {
         guard let url = AppConfig.apiBaseURL else { return SampleEventProvider() }
         // Polls /v1/events and follows /v1/stream for live changes (S3.6).
-        return APIEventProvider(client: .shield(baseURL: url), stream: LiveStreamConfig(baseURL: url))
+        return APIEventProvider(client: .shield(baseURL: url), stream: LiveStreamConfig(baseURL: url),
+                                shapes: FrontShapesStore(baseURL: url))
     }
 }

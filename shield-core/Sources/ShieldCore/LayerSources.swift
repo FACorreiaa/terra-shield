@@ -8,6 +8,8 @@ public enum LayerSource {
     public static let detections = "firms"
     public static let historic = "wikidata-historic"
     public static let bases = "wikidata-bases"
+    /// Front line changes (ADR 43): the layer exists only while `/v1/sources` lists it.
+    public static let frontLine = "viina"
 }
 
 /// Why an opt-in layer shows nothing in view, in the web's words (VIEWS.md, agreed 2026-12-17).
