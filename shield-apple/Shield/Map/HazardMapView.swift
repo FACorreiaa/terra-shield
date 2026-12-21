@@ -83,6 +83,7 @@ struct HazardMapView {
         coordinator.apply(bases: model.bases, selectedID: model.selectedBaseID)
         coordinator.apply(historic: model.historic, chips: model.historicChips, selected: model.selectedHistoricSite)
         coordinator.apply(detections: model.detections)
+        coordinator.applyFrontLine()
         coordinator.apply(area: model.selectedGeometry, of: model.drawnEvent)
         if fitWorldRequest != coordinator.fitWorldRequest {
             coordinator.fitWorldRequest = fitWorldRequest
@@ -130,6 +131,18 @@ struct HazardMapView {
 
         @objc func mapTapped() { tapped() }
         var fitWorldRequest = 0
+
+        /// Front line changes (ADR 43): under everything else on the map.
+        private lazy var frontLine: FrontLineMapLayer = {
+            let layer = FrontLineMapLayer()
+            layer.rebuilt = { [weak self] in self?.applyFrontLine() }
+            return layer
+        }()
+
+        func applyFrontLine() {
+            guard let map else { return }
+            frontLine.apply(model.frontLine, to: map)
+        }
 
         private var hazards = AnnotationSet(isConflict: false)
         /// The conflicts layer (ADR 27): its own events and clusters, never mixed with hazards.
@@ -397,7 +410,12 @@ struct HazardMapView {
             default: break
             }
             let overlay = HistoricDotsOverlay(layer.content)
-            map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            // Over the front line, which stays at the bottom (DESIGN.md §9, layer order).
+            if let front = frontLine.overlay {
+                map.insertOverlay(overlay, above: front)
+            } else {
+                map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            }
             historicDots = overlay
         }
 
@@ -428,9 +446,9 @@ struct HazardMapView {
             guard overlay != nil || track != nil else { return }
             // Recorded first: MapKit asks for the renderer during the insert, and caches it.
             area = (geometry, event, stale, overlay, track)
-            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid; the
-            // track just above the cone.
-            var below: (any MKOverlay)? = historicDots
+            // Below the detection layer (DESIGN.md §9, layer order), above the historic grid and
+            // the front line; the track just above the cone.
+            var below: (any MKOverlay)? = historicDots ?? frontLine.overlay
             for shape in [overlay, track].compactMap({ $0 }) {
                 if let below {
                     map.insertOverlay(shape, above: below)
@@ -626,6 +644,7 @@ struct HazardMapView {
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
             if let overlay = overlay as? DetectionOverlay { return DetectionRenderer(overlay) }
+            if let overlay = overlay as? FrontLineOverlay { return FrontLineRenderer(overlay) }
             if let overlay = overlay as? HistoricDotsOverlay { return HistoricDotsRenderer(overlay) }
             if let area, overlay === area.overlay || overlay === area.track {
                 return EventArea.renderer(for: overlay, event: area.event, isStale: staleSources.contains(area.event.source))
