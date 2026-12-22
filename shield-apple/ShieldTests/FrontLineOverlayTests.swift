@@ -169,6 +169,62 @@ final class FrontLineOverlayTests: XCTestCase {
         XCTAssertEqual(coordinator.frontDay(at: CGPoint(x: spot.x + 60, y: spot.y)), "2026-12-15", "clear of it")
     }
 
+    /// A circle of events too: MapKit lets go of one as soon as it is tapped.
+    func testACircleOverAChangedPlaceWinsTheTap() async throws {
+        let (_, coordinator, map) = try await shownLayer()
+        map.register(ServerClusterView.self, forAnnotationViewWithReuseIdentifier: ServerClusterView.reuseID)
+        let window = UIWindow(frame: map.bounds)
+        window.addSubview(map)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        map.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.25, longitude: 37.05),
+                                         latitudinalMeters: 8_000, longitudinalMeters: 8_000), animated: false)
+        let circle = EventCluster(centroid: Coordinate(latitude: 48.25, longitude: 37.05), count: 3,
+                                  maxSeverity: .moderate, types: [:], severities: [.moderate: 3], box: .world)
+        coordinator.apply(snapshot: MapSnapshot(events: [], clusters: [circle], truncated: false, generatedAt: .now),
+                          selectedID: nil, localClustering: false, staleSources: [])
+        try await until("the circle is drawn") { map.annotations.first.flatMap(map.view(for:)) != nil }
+        XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.25, 37.05)))
+    }
+
+    /// The day opens from a tap that nothing else claims, once.
+    func testATapOpensTheDayUnlessAMarkerOrAnotherTouchClaimsIt() async throws {
+        let (_, coordinator, map) = try await shownLayer()
+        map.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.15, longitude: 37.15),
+                                         latitudinalMeters: 40_000, longitudinalMeters: 40_000), animated: false)
+        var opened: [String] = []
+        coordinator.frontDayTapped = { opened.append($0) }
+        let tap = TapAt(aim(map, at: 48.25, 37.05))
+        let marker = MKAnnotationView(annotation: MKPointAnnotation(), reuseIdentifier: nil)
+
+        // Something was selected before the tap, and still is: the tap is the place's all the same.
+        coordinator.mapView(map, didSelect: marker)
+        coordinator.touchLanded()
+        coordinator.mapTapped(tap)
+        coordinator.frontTapped()
+        XCTAssertEqual(opened, ["2026-12-15"])
+        coordinator.frontTapped()
+        XCTAssertEqual(opened.count, 1, "one tap opened the day twice")
+
+        // MapKit gave the tap to a marker, before the app heard of it or after.
+        coordinator.touchLanded()
+        coordinator.mapView(map, didSelect: marker)
+        coordinator.mapTapped(tap)
+        coordinator.frontTapped()
+        coordinator.touchLanded()
+        coordinator.mapTapped(tap)
+        coordinator.mapView(map, didSelect: marker)
+        coordinator.frontTapped()
+        XCTAssertEqual(opened.count, 1, "the marker's tap opened the day")
+
+        // A second touch came down first: a one-finger zoom, which fails the double tap.
+        coordinator.touchLanded()
+        coordinator.mapTapped(tap)
+        coordinator.touchLanded()
+        coordinator.frontTapped()
+        XCTAssertEqual(opened.count, 1, "a zoom opened the day")
+    }
+
     /// A double tap zooms the map; only a single one may open a day.
     func testOpeningADayWaitsForADoubleTapToFail() throws {
         let model = LiveMapModel(provider: FrontMapProvider(week: try week(), places: FrontPlaces([])), debounce: .zero)
@@ -180,6 +236,7 @@ final class FrontLineOverlayTests: XCTestCase {
         XCTAssertEqual(delegate.gestureRecognizer?(front, shouldRequireFailureOf: double), true)
         XCTAssertEqual(delegate.gestureRecognizer?(double, shouldRequireFailureOf: front), false)
         XCTAssertEqual(delegate.gestureRecognizer?(front, shouldRecognizeSimultaneouslyWith: double), true)
+        XCTAssertEqual(delegate.gestureRecognizer?(front, shouldReceive: UITouch()), true)
         XCTAssertNotNil(map.gestureRecognizers?.first { $0 === double })
     }
 
@@ -189,6 +246,18 @@ final class FrontLineOverlayTests: XCTestCase {
         coordinator.applyFrontLine()
         XCTAssertFalse(map.overlays.contains { $0 is FrontLineOverlay })
     }
+}
+
+/// A tap that landed at a point.
+private final class TapAt: UITapGestureRecognizer {
+    private let point: CGPoint
+
+    init(_ point: CGPoint) {
+        self.point = point
+        super.init(target: nil, action: nil)
+    }
+
+    override func location(in view: UIView?) -> CGPoint { point }
 }
 
 /// Lists viina and serves one week and its cells.

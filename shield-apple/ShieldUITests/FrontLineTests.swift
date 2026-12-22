@@ -12,10 +12,12 @@ final class FrontLineTests: XCTestCase {
                           "Needs a local API that lists viina on the Debug address.")
     }
 
+    /// The region puts the stub's event below the map's key, which would take the taps over it, and
+    /// leaves part of its place to the right of the key, above a sheet at half height.
     private func launch(_ env: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment = env.merging(["SHIELD_RESET_FILTERS": "1", "SHIELD_FRONT_LINE": "1",
-                                             "SHIELD_REGION": "47.9,37.8,1.6,1.6"]) { a, _ in a }
+                                             "SHIELD_REGION": "48.05,37.6,0.8,0.8"]) { a, _ in a }
         app.launch()
         return app
     }
@@ -50,7 +52,9 @@ final class FrontLineTests: XCTestCase {
         let app = launch(["SHIELD_SHEET": "medium"])
         let headline = headline(app, "4 places changed hands")
         XCTAssertTrue(headline.waitForExistence(timeout: 30), "the headline")
-        XCTAssertGreaterThanOrEqual(headline.frame.height, 44)
+        // The system draws a floating sheet a little smaller, so 44 pt measures less there: compare
+        // with a control known to be 44 pt.
+        XCTAssertGreaterThanOrEqual(headline.frame.height, app.buttons["Settings"].frame.height - 0.5)
         add(screenshot("front-line-headline"))
         headline.tap()
 
@@ -71,40 +75,68 @@ final class FrontLineTests: XCTestCase {
                       "the headline follows the slider")
     }
 
-    /// From peek, a tap on a changed place lifts the sheet with its day; the event over it wins.
-    func testATapOnAChangedPlaceOpensItsDayAndAMarkerOverItWins() {
+    /// From peek, a tap on a changed place lifts the sheet with its day.
+    func testATapOnAChangedPlaceOpensItsDay() {
         let app = launch()
         let marker = marker(app)
         XCTAssertFalse(headline(app, "4 places changed hands").exists, "at peek the strip keeps its one line")
         besideMarker(marker).tap()
         XCTAssertTrue(title(app).waitForExistence(timeout: 5), "a tap on a changed place")
+        sleep(1) // the sheet rises
+        XCTAssertLessThan(title(app).frame.maxY, app.frame.height * 0.7, "the sheet stayed at peek")
         add(screenshot("front-line-tapped"))
         app.buttons["Close"].tap()
         XCTAssertTrue(title(app).waitForNonExistence(timeout: 5))
+    }
 
+    /// The event over a changed place takes the tap; a tap beside it then goes from one to the other.
+    func testAMarkerWinsOverThePlaceUnderItAndThePlaceIsStillThereBesideIt() {
+        let app = launch()
+        let marker = marker(app)
         marker.tap()
-        XCTAssertTrue(app.staticTexts["Stub flood"].waitForExistence(timeout: 5), "the event opens")
-        XCTAssertFalse(title(app).exists, "the marker wins over the place under it")
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "the event opens")
+        // Longer than a single tap waits for a second.
+        XCTAssertFalse(title(app).waitForExistence(timeout: 2), "the day opened over the marker's event")
+        XCTAssertTrue(app.buttons["Close"].exists, "the event stays open")
+        add(screenshot("front-line-marker-won"))
+
+        // Still in the place: up and to the right of the marker, clear of the key and the sheet.
+        centre(marker).withOffset(CGVector(dx: 84, dy: -115)).tap()
+        XCTAssertTrue(title(app).waitForExistence(timeout: 5), "the day takes over from the open event")
+        XCTAssertFalse(title(app).waitForNonExistence(timeout: 2), "the day stays open")
     }
 
     func testADoubleTapZoomsAndOpensNothing() {
         let app = launch()
-        besideMarker(marker(app)).doubleTap()
+        let marker = marker(app)
+        let before = marker.frame.midX
+        besideMarker(marker).doubleTap()
         XCTAssertFalse(title(app).waitForExistence(timeout: 3), "a double tap opened the day")
+        XCTAssertGreaterThan(marker.frame.midX, before + 10, "the map zoomed in around the tap")
+        // The same place takes a single tap, so the double one had something to open.
+        besideMarker(marker).tap()
+        XCTAssertTrue(title(app).waitForExistence(timeout: 5), "a single tap opens it")
     }
 
     /// The stub's event, in the middle of a large place that changed hands, once both are drawn.
     private func marker(_ app: XCUIApplication) -> XCUIElement {
-        let marker = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'Stub flood'")).firstMatch
+        // The list's row says the title first; the map's marker, what it is.
+        let marker = app.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'Moderate flood, observed, Stub flood'")).firstMatch
         XCTAssertTrue(marker.waitForExistence(timeout: 30), "the event's marker")
         XCTAssertTrue(app.buttons["A day earlier"].waitForExistence(timeout: 20), "the places are drawn")
         sleep(1)
+        let credit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'VIINA'")).firstMatch
+        XCTAssertGreaterThan(marker.frame.minY, credit.frame.maxY, "the map's key covers the marker")
         return marker
     }
 
     private func besideMarker(_ marker: XCUIElement) -> XCUICoordinate {
-        marker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0))
+        centre(marker).withOffset(CGVector(dx: -40, dy: 0))
+    }
+
+    private func centre(_ marker: XCUIElement) -> XCUICoordinate {
+        marker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
     private func headline(_ app: XCUIApplication, _ words: String) -> XCUIElement {

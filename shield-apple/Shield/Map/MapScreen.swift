@@ -515,9 +515,18 @@ struct MapScreen: View {
                 Rectangle()
                     .fill(Color.ink.opacity(ShieldAlpha.hairline))
                     .frame(height: 1)
-                FrontHeadline(front: model.frontLine, focus: $frontFocus, open: openFrontDay)
-                    .padding(.horizontal, ShieldSpace.s4)
-                    .padding(.vertical, ShieldSpace.s2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(FrontLineWords.section)
+                        .font(ShieldFont.micro)
+                        .tracking(ShieldTracking.micro)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    FrontHeadline(front: model.frontLine, focus: $frontFocus, open: openFrontDay)
+                }
+                .padding(.horizontal, ShieldSpace.s4)
+                .padding(.top, ShieldSpace.s3)
+                .padding(.bottom, ShieldSpace.s2)
             }
         } else {
             Spacer().frame(height: ShieldSpace.s3)
@@ -638,7 +647,7 @@ struct MapScreen: View {
                 guard selected != nil, detent == .height(peekHeight) else { return }
                 withAnimation(ShieldMotion.spring) { detent = .medium }
             }
-            .onChange(of: model.frontLine.openDate) { _, opened in
+            .onChange(of: model.frontLine.openDate, initial: true) { _, opened in
                 guard opened != nil, detent == .height(peekHeight) else { return }
                 withAnimation(ShieldMotion.spring) { detent = .medium }
             }
@@ -867,6 +876,9 @@ struct MapScreen: View {
     /// Opens a day's detail, from the headline or a tap on a changed place.
     private func openFrontDay(_ date: String) {
         model.frontLine.open(date)
+        // The week may have moved on while the tap waited to be a single one.
+        guard model.frontLine.openDate == date else { return }
+        search.end() // results would cover the day
         // The day already open under Ask, or in a hidden inspector: nothing changes, so show it here.
         coveredByAsk.remove(.frontDay(date))
         revealInspector()
@@ -878,16 +890,21 @@ struct MapScreen: View {
     /// Closed by hand: VoiceOver goes back to where the day can be opened again.
     private func closeFrontDay() {
         model.frontLine.close()
-        #if os(iOS)
-        let target: FrontFocus = !isSplit && detent == .height(peekHeight) ? .layers : .headline
-        #else
-        let target = FrontFocus.headline
-        #endif
         // Once the headline is back on screen: a focus set before that is dropped.
         Task {
             try? await Task.sleep(for: .milliseconds(400))
-            if !model.hasSelection { frontFocus = target }
+            if !model.hasSelection { frontFocus = showsFrontHeadline ? .headline : .layers }
         }
+    }
+
+    /// The headline is on screen: not at peek, nor behind a country, a circle's list, search or
+    /// Ask, nor in a hidden sidebar.
+    private var showsFrontHeadline: Bool {
+        guard country == nil, model.openArea == nil, !search.isActive else { return false }
+        #if os(iOS)
+        if !isSplit { return detent != .height(peekHeight) && ask?.isOpen != true }
+        #endif
+        return section != .countries && columnVisibility != .detailOnly
     }
 
     /// Frames a place's cell in the part of the map left in view; the day stays open.
