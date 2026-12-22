@@ -50,6 +50,8 @@ struct MapScreen: View {
     /// after a hide, and after a fast hide-and-show that late write would clear the selection.
     @State private var inspectorToggledAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotionForToast
+    /// VoiceOver goes back to the headline when a front line day closes (Layers at peek).
+    @AccessibilityFocusState private var frontFocus: FrontFocus?
     /// Flights poll only while the window can be seen: the feed's quota is shared server-wide.
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
@@ -245,10 +247,7 @@ struct MapScreen: View {
                 if inspectorHidden, inspectorSubject != nil {
                     inspectorHidden = false
                     ask?.close()
-                    model.selectedEventID = nil
-                    model.selectedAircraftHex = nil
-                    model.selectedBaseID = nil
-                    model.selectedHistoricID = nil
+                    model.clearSelection()
                     return .handled
                 }
                 if askShowsStack {
@@ -260,12 +259,12 @@ struct MapScreen: View {
                     ask.close()
                     return .handled
                 }
-                if model.selectedEventID != nil || model.selectedAircraftHex != nil || model.selectedBaseID != nil
-                    || model.selectedHistoricID != nil {
-                    model.selectedEventID = nil
-                    model.selectedAircraftHex = nil
-                    model.selectedBaseID = nil
-                    model.selectedHistoricID = nil
+                if model.frontLine.openDate != nil {
+                    closeFrontDay()
+                    return .handled
+                }
+                if model.hasSelection {
+                    model.clearSelection()
                     return .handled
                 }
                 if model.openArea != nil {
@@ -469,6 +468,12 @@ struct MapScreen: View {
                                    close: { model.selectedHistoricID = nil })
                     .padding(ShieldSpace.s5)
             }
+        } else if let day = model.frontLine.openDay {
+            ScrollView {
+                frontDetail(day)
+                    .padding(ShieldSpace.s5)
+            }
+            .id(day.date) // each day opens at its top
         } else if let event = model.selectedEvent {
             ScrollView {
                 eventDetail(event)
@@ -506,6 +511,23 @@ struct MapScreen: View {
                       query: model.shownQuery, tap: { model.query = model.query.toggling($0) })
                 .padding(.horizontal, ShieldSpace.s4)
                 .padding(.vertical, ShieldSpace.s3)
+            if model.frontLine.isShown, model.frontLine.chosenDay != nil {
+                Rectangle()
+                    .fill(Color.ink.opacity(ShieldAlpha.hairline))
+                    .frame(height: 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(FrontLineWords.section)
+                        .font(ShieldFont.micro)
+                        .tracking(ShieldTracking.micro)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    FrontHeadline(front: model.frontLine, focus: $frontFocus, open: openFrontDay)
+                }
+                .padding(.horizontal, ShieldSpace.s4)
+                .padding(.top, ShieldSpace.s3)
+                .padding(.bottom, ShieldSpace.s2)
+            }
         } else {
             Spacer().frame(height: ShieldSpace.s3)
         }
@@ -604,8 +626,7 @@ struct MapScreen: View {
             .onChange(of: search.isActive) { _, active in
                 guard !active, let previous = detentBeforeSearch else { return }
                 detentBeforeSearch = nil
-                guard detent == .large, model.selectedEventID == nil, model.selectedAircraftHex == nil,
-                      model.selectedBaseID == nil, model.selectedHistoricID == nil, country == nil else { return }
+                guard detent == .large, !model.hasSelection, country == nil else { return }
                 withAnimation(ShieldMotion.spring) { detent = previous }
             }
             // A marker tapped while the sheet peeks: open far enough to show the event and
@@ -624,6 +645,10 @@ struct MapScreen: View {
             }
             .onChange(of: model.selectedHistoricID) { _, selected in
                 guard selected != nil, detent == .height(peekHeight) else { return }
+                withAnimation(ShieldMotion.spring) { detent = .medium }
+            }
+            .onChange(of: model.frontLine.openDate, initial: true) { _, opened in
+                guard opened != nil, detent == .height(peekHeight) else { return }
                 withAnimation(ShieldMotion.spring) { detent = .medium }
             }
             #if DEBUG
@@ -700,6 +725,9 @@ struct MapScreen: View {
                  countryName: countryName,
                  zoomTo: zoom(to:),
                  eventDetail: eventDetail,
+                 frontDetail: frontDetail,
+                 openFrontDay: openFrontDay,
+                 frontFocus: $frontFocus,
                  peekHeightChanged: setPeekHeight,
                  heightChanged: { sheetHeight = $0.rounded(.up) })
     }
@@ -760,6 +788,7 @@ struct MapScreen: View {
         guard let overview = CountryOverview(iso2: iso2 ?? known?.iso2 ?? "", known: known,
                                              provider: model.provider) else { return }
         model.selectedEventID = nil
+        model.frontLine.close()
         model.closeArea()
         search.end()
         country = overview
@@ -779,12 +808,14 @@ struct MapScreen: View {
 
     // MARK: Event detail
 
-    /// What the inspector would show, by identity: an event, an aircraft, a base, a site, or Ask.
+    /// What the inspector would show, by identity: an event, an aircraft, a base, a site, a front
+    /// line day, or Ask.
     private var inspectorSubject: String? {
         if ask?.isOpen == true { return "ask" }
         if let hex = model.selectedAircraft?.hex { return "aircraft:\(hex)" }
         if let id = model.selectedBase?.id { return "base:\(id)" }
         if let id = model.selectedHistoricSite?.id { return "site:\(id)" }
+        if let day = model.frontLine.openDay { return "front:\(day.date)" }
         if let id = model.selectedEventID, model.selectedEvent != nil { return "event:\(id)" }
         return nil
     }
@@ -793,7 +824,7 @@ struct MapScreen: View {
     /// without anyone choosing anything), and whether Ask is open.
     private var selectionKey: [String?] {
         [ask?.isOpen == true ? "ask" : nil, model.selectedEventID?.uuidString, model.selectedAircraftHex,
-         model.selectedBaseID, model.selectedHistoricID]
+         model.selectedBaseID, model.selectedHistoricID, model.frontLine.openDate]
     }
 
     /// Shows a hidden inspector for a choice that may not change the selection (the same event again).
@@ -808,10 +839,7 @@ struct MapScreen: View {
                     let justToggled = inspectorToggledAt.map { Date.now.timeIntervalSince($0) < 1 } ?? false
                     if !$0, !inspectorHidden, !justToggled {
                         ask?.close()
-                        model.selectedEventID = nil
-                        model.selectedAircraftHex = nil
-                        model.selectedBaseID = nil
-                        model.selectedHistoricID = nil
+                        model.clearSelection()
                     }
                 })
     }
@@ -836,6 +864,61 @@ struct MapScreen: View {
             titleFocused: { model.titleFocused($0) },
             close: { model.selectedEventID = nil }
         )
+    }
+
+    // MARK: Front line day (DESIGN.md §10.10)
+
+    /// One day's changes, for the sheet and the inspector alike.
+    private func frontDetail(_ day: FrontDay) -> FrontDetailView {
+        FrontDetailView(front: model.frontLine, day: day, close: closeFrontDay, centre: centreFrontPlace)
+    }
+
+    /// Opens a day's detail, from the headline or a tap on a changed place.
+    private func openFrontDay(_ date: String) {
+        model.frontLine.open(date)
+        // The week may have moved on while the tap waited to be a single one.
+        guard model.frontLine.openDate == date else { return }
+        // The day already open under Ask, or in a hidden inspector: nothing changes, so show it here.
+        coveredByAsk.remove(.frontDay(date))
+        revealInspector()
+        #if os(iOS)
+        guard !isSplit else { return }
+        search.end() // results would cover the day in the sheet
+        if detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
+        #endif
+    }
+
+    /// Closed by hand: VoiceOver goes back to where the day can be opened again.
+    private func closeFrontDay() {
+        model.frontLine.close()
+        // Once the headline is back on screen: a focus set before that is dropped.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !model.hasSelection { frontFocus = showsFrontHeadline ? .headline : .layers }
+        }
+    }
+
+    /// The headline is on screen: not at peek, nor behind a country, a circle's list, search or
+    /// Ask, nor in a hidden sidebar.
+    private var showsFrontHeadline: Bool {
+        guard country == nil, model.openArea == nil, !search.isActive else { return false }
+        #if os(iOS)
+        if !isSplit { return detent != .height(peekHeight) && ask?.isOpen != true }
+        #endif
+        return section != .countries && columnVisibility != .detailOnly
+    }
+
+    /// Frames a place's cell in the part of the map left in view; the day stays open.
+    private func centreFrontPlace(_ box: GeoBox) {
+        #if os(iOS)
+        if !isSplit { withAnimation(ShieldMotion.spring) { detent = .medium } }
+        #endif
+        Task {
+            #if os(iOS)
+            if !isSplit { try? await Task.sleep(for: .milliseconds(400)) } // after the sheet settles
+            #endif
+            focus = MapFocus(region: MKCoordinateRegion(box), animated: !reduceMotionForToast)
+        }
     }
 
     /// Sources & attribution (DESIGN.md §10.7), as a sheet from either shell.
@@ -912,6 +995,7 @@ struct MapScreen: View {
         if let hex = model.selectedAircraftHex, model.selectedAircraft != nil { all.append(.aircraft(hex)) }
         if let id = model.selectedBaseID, model.selectedBase != nil { all.append(.base(id)) }
         if let id = model.selectedHistoricID, model.selectedHistoricSite != nil { all.append(.site(id)) }
+        if let day = model.frontLine.openDay { all.append(.frontDay(day.date)) }
         if let id = model.selectedEventID, model.selectedEvent != nil { all.append(.event(id)) }
         if isSplit {
             if let askCountry { all.append(.country(ObjectIdentifier(askCountry))) }
@@ -933,10 +1017,7 @@ struct MapScreen: View {
         case .country?:
             if isSplit { askCountry = nil } else { closeCountry() }
         default:
-            model.selectedEventID = nil
-            model.selectedAircraftHex = nil
-            model.selectedBaseID = nil
-            model.selectedHistoricID = nil
+            model.clearSelection()
         }
     }
 
@@ -987,6 +1068,7 @@ struct MapScreen: View {
             model.selectedAircraftHex = nil
             model.selectedBaseID = nil
             model.selectedHistoricID = nil
+            model.frontLine.close()
             if isSplit {
                 // Stacked in the inspector beside the conversation (DESIGN.md §10.9).
                 model.selectedEventID = nil
@@ -1183,7 +1265,8 @@ struct MapScreen: View {
             HazardMapView(model: model, fitWorldRequest: fitWorldRequest, focus: focus,
                           bottomCover: bottomCover, trailingCover: trailingCover,
                           highlighted: Set(ask?.model.highlighted ?? []),
-                          tapped: { ask?.model.clearHighlight() })
+                          tapped: { ask?.model.clearHighlight() },
+                          frontDayTapped: openFrontDay)
                 .ignoresSafeArea()
 
             VStack(spacing: ShieldSpace.s2) {
@@ -1270,7 +1353,8 @@ struct MapScreen: View {
             isReplaying: model.isReplaying,
             replay: model.provider.supportsReplay ? { toggleReplay() } : nil,
             fitWorld: fitWorld,
-            refresh: { model.reload() }
+            refresh: { model.reload() },
+            focus: $frontFocus
         )
     }
 
@@ -1533,11 +1617,13 @@ private struct MapControls: View {
     var replay: (() -> Void)?
     var fitWorld: () -> Void
     var refresh: () -> Void
+    var focus: AccessibilityFocusState<FrontFocus?>.Binding
 
     var body: some View {
         VStack(spacing: 0) {
             if groupsLayers {
                 layersMenu
+                    .accessibilityFocused(focus, equals: .layers)
                     .background { shortcuts }
                 Divider().overlay(Color.ink.opacity(ShieldAlpha.hairline))
             } else {
@@ -1839,6 +1925,8 @@ enum AskFront: Hashable {
     case aircraft(String)
     case base(String)
     case site(String)
+    /// A front line day's detail, by its date.
+    case frontDay(String)
     case country(ObjectIdentifier)
 }
 

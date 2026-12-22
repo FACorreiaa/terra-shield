@@ -21,6 +21,8 @@ struct HazardMapView {
     var highlighted: Set<UUID> = []
     /// Any tap on the map, marker or not (Ask's ring ends with one).
     var tapped: () -> Void = {}
+    /// A tap on a place that changed hands on the front line's chosen day, with that day's date.
+    var frontDayTapped: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -53,13 +55,27 @@ struct HazardMapView {
         // Watches taps without taking them: markers and the map keep their own handling.
         #if os(iOS)
         let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.mapTapped))
-        tap.cancelsTouchesInView = false
+        let frontTap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.frontTapped))
+        let doubleTap = UITapGestureRecognizer()
+        doubleTap.numberOfTapsRequired = 2
+        for recognizer in [tap, frontTap, doubleTap] {
+            recognizer.cancelsTouchesInView = false
+            // `doubleTap` waits for a second tap after each one: nothing under it should wait too.
+            recognizer.delaysTouchesEnded = false
+        }
         #else
         let tap = NSClickGestureRecognizer(target: coordinator, action: #selector(Coordinator.mapTapped))
-        tap.delaysPrimaryMouseButtonEvents = false
+        let frontTap = NSClickGestureRecognizer(target: coordinator, action: #selector(Coordinator.frontTapped))
+        let doubleTap = NSClickGestureRecognizer()
+        doubleTap.numberOfClicksRequired = 2
+        for recognizer in [tap, frontTap, doubleTap] { recognizer.delaysPrimaryMouseButtonEvents = false }
         #endif
-        tap.delegate = coordinator
-        map.addGestureRecognizer(tap)
+        coordinator.frontTap = frontTap
+        coordinator.doubleTap = doubleTap
+        for recognizer in [tap, frontTap, doubleTap] {
+            recognizer.delegate = coordinator
+            map.addGestureRecognizer(recognizer)
+        }
         coordinator.map = map
         map.setRegion(Coordinator.startRegion, animated: false)
         return map
@@ -68,6 +84,7 @@ struct HazardMapView {
     private func update(_ coordinator: Coordinator) {
         coordinator.trailingCover = trailingCover
         coordinator.tapped = tapped
+        coordinator.frontDayTapped = frontDayTapped
         // Reading these here registers them with Observation: SwiftUI calls update again
         // when any of them changes.
         coordinator.apply(
@@ -129,7 +146,66 @@ struct HazardMapView {
         /// Any tap on the map (`HazardMapView.tapped`).
         var tapped: () -> Void = {}
 
-        @objc func mapTapped() { tapped() }
+        /// A tap on a place that changed hands (`HazardMapView.frontDayTapped`).
+        var frontDayTapped: (String) -> Void = { _ in }
+        /// Waits for `doubleTap` to fail: a double tap zooms the map, and must not open a day too.
+        weak var frontTap: PlatformGestureRecognizer?
+        weak var doubleTap: PlatformGestureRecognizer?
+        /// The day under the last tap, read as it landed: by the time a double tap is ruled out, a
+        /// circle it hit may have moved the map.
+        private var frontDayUnderTap: String?
+        /// MapKit selected something since the last touch landed: the tap was the marker's.
+        private var markerTookTap = false
+
+        /// A finger or the mouse button came down on the map: whatever the last tap was waiting to
+        /// open is off (the second tap of two, or the drag of a one-finger zoom).
+        func touchLanded() {
+            frontDayUnderTap = nil
+            markerTookTap = false
+        }
+
+        @objc func mapTapped(_ recognizer: PlatformGestureRecognizer) {
+            tapped()
+            frontDayUnderTap = map.flatMap { frontDay(at: recognizer.location(in: $0)) }
+        }
+
+        @objc func frontTapped() {
+            // Both, so a selection the app made between taps costs one tap at most.
+            defer { touchLanded() }
+            // Not by what is selected now: on iOS MapKit answers a tap a moment after this, so an
+            // event open since before the tap still is. A marker it selects by then takes over from
+            // the day; `hasMarker` is what keeps the day from opening over one at all.
+            guard let date = frontDayUnderTap, !markerTookTap else { return }
+            frontDayTapped(date)
+        }
+
+        /// The front line's chosen day, if `point` is on a place that changed hands that day and
+        /// on no marker: those draw above the layer and are what the tap means (DESIGN.md §9).
+        func frontDay(at point: CGPoint) -> String? {
+            guard let map, let day = model.frontLine.chosenDay, let shapes = frontLine.shapes else { return nil }
+            let place = MKMapPoint(map.convert(point, toCoordinateFrom: map))
+            guard shapes.cell(at: place, among: model.frontLine.tappable) != nil,
+                  !hasMarker(at: point, on: map) else { return nil }
+            return day.date
+        }
+
+        /// A marker within its 44 pt target at `point`. By where it is drawn, not by what MapKit
+        /// selects: which of the two hears a tap first isn't promised.
+        private func hasMarker(at point: CGPoint, on map: MKMapView) -> Bool {
+            let reach = CGRect(x: point.x, y: point.y, width: 0, height: 0).insetBy(dx: -44, dy: -44)
+            let a = MKMapPoint(map.convert(CGPoint(x: reach.minX, y: reach.minY), toCoordinateFrom: map))
+            let b = MKMapPoint(map.convert(CGPoint(x: reach.maxX, y: reach.maxY), toCoordinateFrom: map))
+            let near = MKMapRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+            return map.annotations(in: near).contains { item in
+                // Hidden: beaten in a collision, or inside a circle MapKit drew.
+                guard let annotation = item as? any MKAnnotation, let view = map.view(for: annotation),
+                      !view.isHidden else { return false }
+                let frame = view.convert(view.bounds, to: map)
+                return frame.insetBy(dx: min(0, (frame.width - 44) / 2), dy: min(0, (frame.height - 44) / 2))
+                    .contains(point)
+            }
+        }
+
         var fitWorldRequest = 0
 
         /// Front line changes (ADR 43): under everything else on the map.
@@ -675,6 +751,7 @@ struct HazardMapView {
         }
 
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+            markerTookTap = true
             switch view.annotation {
             case let a as EventAnnotation:
                 model.selectedEventID = a.event.id
@@ -822,15 +899,35 @@ private struct AnnotationSet {
     }
 }
 
-// The tap that ends Ask's ring runs beside MapKit's own recognizers, never instead of them.
 #if os(iOS)
-extension HazardMapView.Coordinator: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-}
+typealias PlatformGestureRecognizer = UIGestureRecognizer
+typealias PlatformGestureRecognizerDelegate = UIGestureRecognizerDelegate
 #else
-extension HazardMapView.Coordinator: NSGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: NSGestureRecognizer) -> Bool { true }
-}
+typealias PlatformGestureRecognizer = NSGestureRecognizer
+typealias PlatformGestureRecognizerDelegate = NSGestureRecognizerDelegate
 #endif
+
+// The app's taps run beside MapKit's own recognizers, never instead of them.
+extension HazardMapView.Coordinator: PlatformGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: PlatformGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: PlatformGestureRecognizer) -> Bool { true }
+
+    func gestureRecognizer(_ gestureRecognizer: PlatformGestureRecognizer,
+                           shouldRequireFailureOf other: PlatformGestureRecognizer) -> Bool {
+        gestureRecognizer === frontTap && other === doubleTap
+    }
+
+    // Asked as each touch lands, before any recognizer or marker acts on it.
+    #if os(iOS)
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        touchLanded()
+        return true
+    }
+    #else
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
+                           shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
+        if event.type == .leftMouseDown { touchLanded() }
+        return true
+    }
+    #endif
+}
