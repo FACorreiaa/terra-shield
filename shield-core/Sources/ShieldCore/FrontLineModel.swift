@@ -133,12 +133,13 @@ public final class FrontLineModel {
     }
 
     /// One direction's places on `day`, as the detail lists them: by name, the unnamed last. Nil
-    /// until the week's own cells are here ("Loading place names…", or with `failed` the layer's
-    /// failure), never a column of "Unnamed place".
+    /// while the week's own cells are on their way ("Loading place names…"). If they failed, the
+    /// places are listed without names, as on the web.
     public func detailPlaces(_ direction: FrontDirection, on day: FrontDay) -> [FrontDetailPlace]? {
-        guard hasWeeksCells, let places else { return nil }
+        guard !loading else { return nil }
+        let known = hasWeeksCells ? places?.byID ?? [:] : [:]
         let found = day.places(direction).map { id in
-            FrontDetailPlace(id: id, name: places.byID[id]?.name ?? "", box: places.byID[id]?.box)
+            FrontDetailPlace(id: id, name: known[id]?.name ?? "", box: known[id]?.box)
         }
         return found.sorted { a, b in
             if a.name.isEmpty != b.name.isEmpty { return !a.name.isEmpty }
@@ -280,4 +281,13 @@ public struct FrontDetailPlace: Sendable, Hashable, Identifiable {
     public var box: GeoBox?
 
     public var displayName: String { name.isEmpty ? FrontLineWords.unnamedPlace : name }
+
+    /// What the map shows when the row is pressed: the cell and a margin, at least 0.1° across
+    /// (about 10 km: a village and its fields), as on the web.
+    public var frame: GeoBox? {
+        guard let box else { return nil }
+        let corner = Coordinate(latitude: box.minLatitude, longitude: box.minLongitude)
+        let opposite = Coordinate(latitude: box.maxLatitude, longitude: box.maxLongitude)
+        return EventGeometry.lines([[corner, opposite]]).frame(around: corner, minimumSpan: 0.1)
+    }
 }

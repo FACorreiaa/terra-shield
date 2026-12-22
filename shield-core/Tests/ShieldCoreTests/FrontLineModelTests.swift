@@ -478,8 +478,39 @@ private struct Offline: Error {}
         await model.frontLine.settle()
         #expect(model.frontLine.failed)
         #expect(model.frontLine.placesPath == old)
+        // The day's places without names, as on the web; never the old file's names.
+        let day = try #require(model.frontLine.week?.days.first { !$0.toRussia.isEmpty })
+        let rows = try #require(model.frontLine.detailPlaces(.toRussia, on: day))
+        #expect(rows.map(\.id).sorted() == day.toRussia.sorted())
+        #expect(rows.allSatisfy { $0.displayName == FrontLineWords.unnamedPlace && $0.frame == nil })
+    }
+
+    @Test func aRowFramesItsCellAtAVillagesScaleAtLeast() throws {
+        let village = FrontDetailPlace(id: 1, name: "Village", box: GeoBox(
+            minLongitude: 37, minLatitude: 48, maxLongitude: 37.02, maxLatitude: 48.02))
+        let frame = try #require(village.frame)
+        #expect(abs(frame.longitudeSpan - 0.1) < 0.0001)
+        #expect(abs((frame.minLongitude + frame.maxLongitude) / 2 - 37.01) < 0.0001)
+        #expect(abs((frame.minLatitude + frame.maxLatitude) / 2 - 48.01) < 0.0001)
+        // A wide cell keeps its own size and a margin.
+        let wide = FrontDetailPlace(id: 2, name: "Wide", box: GeoBox(
+            minLongitude: 37, minLatitude: 48, maxLongitude: 38, maxLatitude: 49))
+        #expect(abs(try #require(wide.frame).longitudeSpan - 1.4) < 0.0001)
+        #expect(FrontDetailPlace(id: 3, name: "", box: nil).frame == nil)
+    }
+
+    @Test func clearingTheSelectionClosesTheDay() async throws {
+        let model = await shown(FrontProvider())
+        #expect(!model.hasSelection)
         let day = try #require(model.frontLine.week?.days.last)
-        #expect(model.frontLine.detailPlaces(.toRussia, on: day) == nil)
+        model.frontLine.open(day.date)
+        #expect(model.hasSelection)
+        model.clearSelection()
+        #expect(!model.hasSelection && model.frontLine.openDate == nil)
+        model.selectedEventID = UUID()
+        #expect(model.hasSelection)
+        model.clearSelection()
+        #expect(!model.hasSelection)
     }
 
     @Test func whileANewFileLoadsTheDetailListsNoNames() async throws {

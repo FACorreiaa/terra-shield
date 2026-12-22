@@ -297,13 +297,22 @@ public final class LiveMapModel {
 
     /// One thing selected at a time: an event, an aircraft, a base, a historic site or a front
     /// line day.
-    private func clearSelections(except kept: SelectionKind) {
+    private func clearSelections(except kept: SelectionKind? = nil) {
         if kept != .frontDay { frontLine.close() }
         if kept != .event, selectedEventID != nil { selectedEventID = nil }
         if kept != .aircraft, selectedAircraftHex != nil { selectedAircraftHex = nil }
         if kept != .base, selectedBaseID != nil { selectedBaseID = nil }
         if kept != .historic, selectedHistoricID != nil { selectedHistoricID = nil }
     }
+
+    /// Something is selected, by id alone: its copy may not have arrived.
+    public var hasSelection: Bool {
+        selectedEventID != nil || selectedAircraftHex != nil || selectedBaseID != nil
+            || selectedHistoricID != nil || frontLine.openDate != nil
+    }
+
+    /// Puts away whatever is selected.
+    public func clearSelection() { clearSelections() }
 
     /// Live flights in view (ADR 28); nil while off, before the first answer, or while the view
     /// is too large.

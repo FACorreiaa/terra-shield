@@ -32,6 +32,10 @@ struct MapSheet: View {
     var zoomTo: (GeoBox) -> Void
     /// The selected event in full (DESIGN.md §10.3), built by the map screen.
     var eventDetail: (HazardEvent) -> EventDetailView
+    /// A front line day's changes (DESIGN.md §10.10), built by the map screen, and opening one.
+    var frontDetail: (FrontDay) -> FrontDetailView
+    var openFrontDay: (String) -> Void
+    var frontFocus: AccessibilityFocusState<FrontFocus?>.Binding
     /// The height the peek needs for the search field and compact strip; grows with Dynamic Type.
     var peekHeightChanged: (CGFloat) -> Void
     /// The height of the sheet's content as it is dragged or settles.
@@ -65,6 +69,15 @@ struct MapSheet: View {
                     .padding(.top, ShieldSpace.s5)
                     .padding(.bottom, ShieldSpace.s4)
                 }
+                .transition(.opacity)
+            } else if let day = model.frontLine.openDay, !search.isActive {
+                ScrollView {
+                    frontDetail(day)
+                    .padding(.horizontal, ShieldSpace.s5)
+                    .padding(.top, ShieldSpace.s5)
+                    .padding(.bottom, ShieldSpace.s4)
+                }
+                .id(day.date) // each day opens at its top
                 .transition(.opacity)
             } else if let event = model.selectedEvent, !search.isActive {
                 // Each event opens at its top. The stack stays, so one event gives way to another at
@@ -113,6 +126,7 @@ struct MapSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heightChanged($0) }
         .animation(ShieldMotion.spring, value: model.selectedEventID)
+        .animation(ShieldMotion.standard, value: model.frontLine.openDate)
         .animation(ShieldMotion.standard, value: country?.iso2)
         .animation(ShieldMotion.standard, value: model.openArea.map(ObjectIdentifier.init))
         .animation(ShieldMotion.standard, value: search.isActive)
@@ -162,6 +176,10 @@ struct MapSheet: View {
             if !search.isActive || isPeek {
                 StatStrip(cells: StatStrip.Cell.liveMap(model.countedSnapshot, includesResolved: model.shownQuery.includeResolved), style: isPeek ? .compact : .full,
                           query: model.shownQuery, tap: { model.query = model.query.toggling($0) })
+            }
+            // From half height up; at peek the strip keeps its one line and the key stays on the map.
+            if !isPeek, !search.isActive {
+                FrontHeadline(front: model.frontLine, focus: frontFocus, open: openFrontDay)
             }
         }
         .padding(.horizontal, ShieldSpace.s5)

@@ -124,6 +124,65 @@ final class FrontLineOverlayTests: XCTestCase {
         XCTAssertTrue(overlay.styling.cells(.toRussia).isEmpty)
     }
 
+    // MARK: Taps
+
+    private func aim(_ map: MKMapView, at lat: Double, _ lon: Double) -> CGPoint {
+        map.convert(CLLocationCoordinate2D(latitude: lat, longitude: lon), toPointTo: map)
+    }
+
+    func testATapOnAChangedPlaceFindsTheChosenDay() async throws {
+        let (model, coordinator, map) = try await shownLayer()
+        map.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.15, longitude: 37.15),
+                                         latitudinalMeters: 40_000, longitudinalMeters: 40_000), animated: false)
+        XCTAssertEqual(coordinator.frontDay(at: aim(map, at: 48.25, 37.05)), "2026-12-15")
+        XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.05, 37.05)), "held all week, not changed")
+        XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.25, 37.15)), "between places")
+        // Nothing changed hands on the 14th.
+        model.frontLine.chooseDay(0)
+        XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.25, 37.05)))
+        model.frontLine.chooseDay(1)
+        model.showsFrontLine = false
+        coordinator.applyFrontLine()
+        XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.25, 37.05)), "the layer is off")
+    }
+
+    /// DESIGN.md §9: a hazard over a changed place always wins the tap.
+    func testAMarkerOverAChangedPlaceWinsTheTap() async throws {
+        let (_, coordinator, map) = try await shownLayer()
+        map.register(EventMarkerView.self, forAnnotationViewWithReuseIdentifier: EventMarkerView.reuseID)
+        let window = UIWindow(frame: map.bounds)
+        window.addSubview(map)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        map.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.25, longitude: 37.05),
+                                         latitudinalMeters: 8_000, longitudinalMeters: 8_000), animated: false)
+        let event = HazardEvent(id: UUID(), source: "gdacs", type: .flood, kind: .observed, severity: .moderate,
+                                sourceSeverity: "", title: "Flood", centroid: Coordinate(latitude: 48.25, longitude: 37.05),
+                                observedAt: .now, updatedAt: .now, fetchedAt: .now)
+        let spot = aim(map, at: 48.25, 37.05)
+        XCTAssertEqual(coordinator.frontDay(at: spot), "2026-12-15")
+        coordinator.apply(snapshot: MapSnapshot(events: [event], clusters: [], truncated: false, generatedAt: .now),
+                          selectedID: nil, localClustering: false, staleSources: [])
+        try await until("the marker is drawn") { map.annotations.first.flatMap(map.view(for:)) != nil }
+        XCTAssertNil(coordinator.frontDay(at: spot))
+        XCTAssertNil(coordinator.frontDay(at: CGPoint(x: spot.x + 20, y: spot.y)), "within its 44 pt target")
+        XCTAssertEqual(coordinator.frontDay(at: CGPoint(x: spot.x + 60, y: spot.y)), "2026-12-15", "clear of it")
+    }
+
+    /// A double tap zooms the map; only a single one may open a day.
+    func testOpeningADayWaitsForADoubleTapToFail() throws {
+        let model = LiveMapModel(provider: FrontMapProvider(week: try week(), places: FrontPlaces([])), debounce: .zero)
+        let coordinator = HazardMapView.Coordinator(model: model)
+        let map = HazardMapView(model: model, fitWorldRequest: 0).makeMap(coordinator)
+        let front = try XCTUnwrap(coordinator.frontTap), double = try XCTUnwrap(coordinator.doubleTap)
+        // UIKit asks through the Objective-C selectors: unanswered, both rules would be off.
+        let delegate = try XCTUnwrap(front.delegate)
+        XCTAssertEqual(delegate.gestureRecognizer?(front, shouldRequireFailureOf: double), true)
+        XCTAssertEqual(delegate.gestureRecognizer?(double, shouldRequireFailureOf: front), false)
+        XCTAssertEqual(delegate.gestureRecognizer?(front, shouldRecognizeSimultaneouslyWith: double), true)
+        XCTAssertNotNil(map.gestureRecognizers?.first { $0 === double })
+    }
+
     func testSwitchingTheLayerOffTakesItOffTheMap() async throws {
         let (model, coordinator, map) = try await shownLayer()
         model.showsFrontLine = false
