@@ -33,6 +33,24 @@ body {
   bottom: var(--map-inset-bottom, 0px);
 }
 
+/* The credit wears the app's dark panel; MapLibre draws it black on white. Its "i" is a black
+   picture, so it is inverted; in forced colours MapLibre brings its own. */
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: var(--color-panel);
+  color: var(--color-muted);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+}
+@media not (forced-colors: active) {
+  .maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}
+
 /* A region being drawn takes the map's taps: clusters and pins step aside (RegionOnMap). */
 [data-drawing] .maplibregl-marker {
   pointer-events: none;

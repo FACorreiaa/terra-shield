@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures.ts";
 import { openHalf } from "./sheet.ts";
@@ -77,6 +77,21 @@ async function seriousViolations(page: Page, selector: string): Promise<string[]
 /** The view's box from an events request: `west,south,east,north`. */
 function boxOf(query: URLSearchParams | undefined): number[] {
   return (query?.get("bbox") ?? "").split(",").map(Number);
+}
+
+/** How many pixels of the field's hint its box cuts off; zero or less when it all shows. */
+function hintOverflow(field: Locator): Promise<number> {
+  return field.evaluate((input: HTMLInputElement) => {
+    const style = getComputedStyle(input);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (pen === null) {
+      throw new Error("no canvas to measure with");
+    }
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const [left, right] = [style.paddingLeft, style.paddingRight].map((each) => Number(each.replace("px", "")));
+    const room = input.clientWidth - (left ?? 0) - (right ?? 0);
+    return pen.measureText(input.placeholder).width - room;
+  });
 }
 
 test.describe("search on a wide screen", () => {
@@ -210,6 +225,17 @@ test.describe("search on a phone", () => {
     await page.getByRole("button", { name: "Cancel" }).tap();
     await expect(field).not.toBeFocused();
     await expect(handle).toHaveAccessibleName("Resize sheet, now collapsed");
+  });
+
+  test("the hint always fits the field: short beside the buttons, in full once they step aside", async ({ page }) => {
+    await serve(page);
+    await page.goto("/map");
+    const field = page.getByRole("searchbox", { name: "Search countries or events" });
+    await expect(field).toHaveAttribute("placeholder", "Search");
+    expect(await hintOverflow(field)).toBeLessThanOrEqual(0);
+    await field.tap();
+    await expect(field).toHaveAttribute("placeholder", "Search countries or events");
+    expect(await hintOverflow(field)).toBeLessThanOrEqual(0);
   });
 
   test("an event chosen from collapsed shows at half height", async ({ page }) => {

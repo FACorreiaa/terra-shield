@@ -41,6 +41,26 @@ test("credits OpenFreeMap when the tiles load", async ({ page }) => {
   await expect(page.getByRole("button", { name: CLUSTER })).toBeVisible();
 });
 
+test("the map's credit sits on the app's dark panel, readable, not on MapLibre's white", async ({ page }) => {
+  await page.goto("/map");
+  const credit = page.locator(".maplibregl-ctrl-attrib");
+  await expect(credit).toContainText("OpenFreeMap");
+  const panel = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = "var(--color-panel)";
+    document.body.append(probe);
+    const { backgroundColor } = getComputedStyle(probe);
+    probe.remove();
+    return backgroundColor;
+  });
+  await expect(credit).toHaveCSS("background-color", panel);
+  const results = await new AxeBuilder({ page })
+    .include(".maplibregl-ctrl-attrib")
+    .withRules(["color-contrast"])
+    .analyze();
+  expect(results.violations.map((each) => each.id)).toStrictEqual([]);
+});
+
 test("keeps the chosen projection across visits", async ({ page }) => {
   await page.goto("/map");
   const layers = page.getByRole("button", { name: "Layers" });

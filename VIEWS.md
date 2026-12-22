@@ -376,6 +376,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
    - **Deviations for the owner:**
      - **No places.** The apps search places with MapKit's completer. The web has no geocoder, so it
        searches countries and events only, and the placeholder reads "Search countries or events".
+       On a phone the field shares its row with four buttons, so its hint reads "Search" until it is
+       focused; its name for screen readers is always the full one.
        A geocoder (Photon, or a paid one) is an open item in the web plan.
      - **Phone peek.** The field takes the place of the visible "Live events" title, which stays as
        a heading for screen readers. Peek is the field over the compact strip.
