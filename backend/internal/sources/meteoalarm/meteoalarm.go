@@ -30,6 +30,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -159,13 +160,49 @@ type Source struct {
 	areas     AreaResolver
 	logger    *slog.Logger
 	now       func() time.Time
+
+	mu    sync.Mutex
+	quiet map[string]time.Time // ISO2 → last read that found nothing active
+}
+
+// quietEvery slows the reads of a feed, by ISO2, while none of its warnings
+// is active. The Dutch feed sends 39 MB each time, uncompressed and with no
+// validators: 5.6 GB a day at every poll, against 1.9 GB at this pace. A
+// first warning may arrive this much later (owner, 2026-12-22). While one
+// is active every poll reads the feed: Rijkswaterstaat's last 17 minutes,
+// and the sweep at the end of Poll would end one still in force.
+var quietEvery = map[string]time.Duration{"NL": 30 * time.Minute}
+
+// waits reports whether c's feed is skipped at this poll. Polls drift by
+// seconds, so half an interval early counts as due.
+func (s *Source) waits(c Country, now time.Time) bool {
+	every, ok := quietEvery[c.ISO2]
+	if !ok {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	last, ok := s.quiet[c.ISO2]
+	return ok && now.Sub(last) < every-PollInterval/2
+}
+
+// noteRead records whether a stored read of c's feed found it quiet.
+func (s *Source) noteRead(c Country, now time.Time, events []domain.Event) {
+	active := slices.ContainsFunc(events, func(e domain.Event) bool { return e.Status == domain.StatusActive })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if active {
+		delete(s.quiet, c.ISO2)
+		return
+	}
+	s.quiet[c.ISO2] = now
 }
 
 // New builds the adapter over every member feed.
 func New(client *fetch.Client, store Store, areas AreaResolver, logger *slog.Logger) *Source {
 	return &Source{
 		base: FeedBase, countries: Countries, client: client, store: store,
-		areas: areas, logger: logger, now: time.Now,
+		areas: areas, logger: logger, now: time.Now, quiet: map[string]time.Time{},
 	}
 }
 
@@ -193,7 +230,7 @@ func (s *Source) Info() domain.SourceInfo {
 
 // Poll implements ingest.Source. A failing country is logged and skipped,
 // so one member's outage does not hide every other country's warnings;
-// the poll fails only when every country failed. Each country is stored
+// the poll fails only when every country it read failed. Each country is stored
 // in its own transaction, and the warnings it supersedes are removed right
 // after, so an updated warning never sits beside its old version while the
 // other countries are read. All of Europe in one transaction would hold
@@ -211,8 +248,13 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		failures   []error
 		unresolved int
 		changed    int
+		read       int
 	)
 	for _, c := range s.countries {
+		if s.waits(c, now) {
+			continue
+		}
+		read++
 		var (
 			events     []domain.Event
 			superseded []string
@@ -273,6 +315,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 			return ingest.Result{}, fmt.Errorf("%s: %w", c.ISO2, err)
 		}
 		changed += n + d + ended
+		s.noteRead(c, now, events)
 	}
 	// A country whose feed keeps failing would keep its warnings past
 	// their end (Ukraine and Switzerland failed on 2026-11-19). Swept even
@@ -282,7 +325,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		return ingest.Result{}, err
 	}
 	changed += expired
-	if len(failures) == len(s.countries) {
+	if read > 0 && len(failures) == read {
 		return ingest.Result{}, errors.Join(failures...)
 	}
 	if unresolved > 0 {
