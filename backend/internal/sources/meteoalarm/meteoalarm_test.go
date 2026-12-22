@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -429,5 +431,85 @@ func TestSupersededBy(t *testing.T) {
 	}
 	if supersededBy(nil, refs) != nil {
 		t.Fatal("nothing replaced")
+	}
+}
+
+// rwsAlert is one record as Rijkswaterstaat issues it: valid for 17
+// minutes, sent again every 10 under a new id, naming no earlier one. The
+// shape is from the Dutch feed of 2026-12-22, where every record was green;
+// the yellow and orange levels are ours.
+func rwsAlert(sent time.Time, area, level string) string {
+	return fmt.Sprintf(`{"alert": {"identifier": "2.49.0.0.528.0.NL.%s.%s", "status": "Actual", "msgType": "Alert", "sent": %q, "info": [
+   {"language": "nl-NL", "headline": "Flooding", "onset": %q, "expires": %q,
+    "parameter": [{"valueName": "awareness_level", "value": %q}, {"valueName": "awareness_type", "value": "12; flooding"}],
+    "area": [{"areaDesc": "Zeeland", "geocode": [{"valueName": "EMMA_ID", "value": "NL010"}]}]}]}}`,
+		sent.Format("060102150405"), area, sent.Format(time.RFC3339), sent.Format(time.RFC3339), sent.Add(17*time.Minute).Format(time.RFC3339), level)
+}
+
+// The Dutch feed was 39 MB on 2026-12-22, over fetch's default cap, so
+// every poll of it failed. Fetched here with the options production uses.
+func TestPollLargeFeed(t *testing.T) {
+	const size = 40 << 20
+	var b strings.Builder
+	b.WriteString(`{"warnings": [`)
+	for sent := recordedAt.Add(-120 * time.Hour); b.Len() < size; sent = sent.Add(time.Second) {
+		b.WriteString(rwsAlert(sent, "FL_ZE", "1; green; Minor") + ",")
+	}
+	b.WriteString(rwsAlert(recordedAt, "CO_ZE", "2; yellow; Moderate") + `]}`)
+	s, store := newTestSource(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(b.String()))
+	}, Country{"NL", "netherlands"})
+	o := FetchOptions("test")
+	o.HostGap = time.Millisecond
+	s.client = fetch.New(o)
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.upserted) != 1 {
+		t.Fatalf("stored %d, want the one yellow warning", len(store.upserted))
+	}
+}
+
+// A warning sent again and again under new ids is one event, under its
+// first id, with the latest record's level and end. After a gap it is a
+// new event; another area's is always its own.
+func TestParseFoldsReissues(t *testing.T) {
+	const yellow, orange = "2; yellow; Moderate", "3; orange; Severe"
+	first := recordedAt.Add(-3 * time.Hour)
+	again := recordedAt.Add(-20 * time.Minute) // over an hour after the first ones ended
+	at := func(d time.Duration, area, level string) string { return rwsAlert(first.Add(d), area, level) }
+	feed := `{"warnings": [` + strings.Join([]string{
+		at(20*time.Minute, "FL_ZE", orange), // feed order is not time order
+		at(0, "FL_ZE", yellow),
+		at(10*time.Minute, "FL_ZE", yellow),
+		at(30*time.Minute, "FL_ZE", "1; green; Minor"),
+		at(5*time.Minute, "FL_ZH", yellow),
+		rwsAlert(again, "FL_ZE", yellow),
+		rwsAlert(again.Add(10*time.Minute), "FL_ZE", yellow),
+	}, ",") + `]}`
+	p, err := Parse([]byte(feed), recordedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := func(t time.Time, area string) string {
+		return "2.49.0.0.528.0.NL." + t.Format("060102150405") + "." + area
+	}
+	got := map[string]domain.Event{}
+	for i := range p.Warnings {
+		got[p.Warnings[i].SourceEventID] = p.Warnings[i].Event
+	}
+	if len(p.Warnings) != 3 || len(got) != 3 {
+		t.Fatalf("%d warnings %v, want 3", len(p.Warnings), slices.Collect(maps.Keys(got)))
+	}
+	old := got[id(first, "FL_ZE")]
+	if old.Severity != "severe" || old.Status != domain.StatusResolved || old.StartedAt == nil || !old.StartedAt.Equal(first) ||
+		old.EndedAt == nil || !old.EndedAt.Equal(first.Add(37*time.Minute)) {
+		t.Errorf("first run of the warning %+v", old)
+	}
+	if _, ok := got[id(first.Add(5*time.Minute), "FL_ZH")]; !ok {
+		t.Error("the other area's warning was folded away")
+	}
+	if e := got[id(again, "FL_ZE")]; e.Status != domain.StatusActive || !e.StartedAt.Equal(again) {
+		t.Errorf("second run of the warning %+v", e)
 	}
 }

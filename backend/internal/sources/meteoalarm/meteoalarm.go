@@ -13,7 +13,8 @@
 // Each feed is a snapshot of the country's recent warnings, expired ones
 // included. A warning is keyed by its CAP identifier; an Update or Cancel
 // names the identifiers it replaces in `references`, and those rows are
-// deleted. Expired warnings are stored as resolved.
+// deleted. Expired warnings are stored as resolved. One issuer sends the
+// same warning again under new ids instead (foldReissues).
 //
 // License: CC BY 4.0. National members may add terms (checked before the
 // external TestFlight, docs/sources-licensing.md).
@@ -25,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,13 +47,23 @@ const (
 	// FeedBase is followed by a country slug (Country.Slug).
 	FeedBase = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-"
 	// PollInterval: the feeds send no validators, and one round of every
-	// country is about 30 MB (Germany and Switzerland alone are 5–8 MB, eight
-	// languages each), so 10 minutes rather than the 5 the members update at.
+	// country is about 65 MB (the Netherlands alone is 39 MB, Switzerland
+	// and Germany 4–8 MB), so 10 minutes rather than the 5 the members
+	// update at.
 	PollInterval = 10 * time.Minute
 )
 
+// FetchOptions tunes the client for these feeds. A feed keeps several days
+// of records and nothing in it is compressed: the Dutch one was 39 MB on
+// 2026-12-22, when nearly every record was a short green one, and a
+// member's longer warnings make it larger just when they matter. It took
+// 7 s from the cluster.
+func FetchOptions(userAgent string) fetch.Options {
+	return fetch.Options{UserAgent: userAgent, MaxBody: 128 << 20, Timeout: time.Minute}
+}
+
 // PollTimeout implements ingest.SlowSource. A round reads 37 feeds (about
-// 30 MB, one request a second to the same host) and stores each country;
+// 65 MB, one request a second to the same host) and stores each country;
 // a first poll after a restart also draws every warning. Measured at
 // about 3 minutes on a heavily loaded machine; 8 leaves room inside the
 // 10-minute interval.
@@ -480,7 +492,51 @@ func Parse(body []byte, now time.Time) (Parsed, error) {
 			out = append(out, w)
 		}
 	}
-	return Parsed{Warnings: out, Skipped: skipped, Listed: listed}, nil
+	return Parsed{Warnings: foldReissues(out), Skipped: skipped, Listed: listed}, nil
+}
+
+// reissued matches an id that is a send time and a fixed key for the area
+// and hazard, such as "2.49.0.0.528.0.NL.261222135303.FL_ZH".
+var reissued = regexp.MustCompile(`^(.+)\.\d{12}\.([A-Z]{2}_[A-Z]+)$`)
+
+// foldReissues makes one warning of each that is sent again and again.
+// Rijkswaterstaat (Dutch coastal and river flooding) sends every area's
+// state every 10 minutes, valid for 17, under a new id that names no
+// earlier one; stored as sent, one yellow day would be 144 events per
+// area. Records with the same key, each sent before the last one expired,
+// are one warning: the latest record, under the first one's id and start.
+// The feed keeps about five days, so a warning longer than that goes on
+// under a later id.
+func foldReissues(ws []Warning) []Warning {
+	runs := map[string][]int{}
+	for i := range ws {
+		if m := reissued.FindStringSubmatch(ws[i].SourceEventID); m != nil && len(ws[i].Supersedes) == 0 {
+			key := m[1] + "." + m[2]
+			runs[key] = append(runs[key], i)
+		}
+	}
+	folded := map[int]bool{}
+	for _, run := range runs {
+		slices.SortStableFunc(run, func(a, b int) int { return ws[a].ObservedAt.Compare(ws[b].ObservedAt) })
+		for n := 1; n < len(run); n++ {
+			prev, cur := &ws[run[n-1]], &ws[run[n]]
+			if expires, ok := prev.Attrs["expiresAt"].(time.Time); !ok || cur.ObservedAt.After(expires) {
+				continue
+			}
+			cur.SourceEventID, cur.StartedAt = prev.SourceEventID, prev.StartedAt
+			folded[run[n-1]] = true
+		}
+	}
+	if len(folded) == 0 {
+		return ws
+	}
+	out := make([]Warning, 0, len(ws)-len(folded))
+	for i := range ws {
+		if !folded[i] {
+			out = append(out, ws[i])
+		}
+	}
+	return out
 }
 
 const skipGreen = "green"
