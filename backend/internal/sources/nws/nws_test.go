@@ -87,6 +87,20 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// A Cold Weather Advisory (CW, which replaced the Wind Chill Advisory in
+// October 2024) is cold, like the Extreme Cold Warning it sits beside.
+func TestParseColdWeather(t *testing.T) {
+	body := strings.ReplaceAll(string(fixture(t)), ".KPQR.CF.Y.0005.", ".KPQR.CW.Y.0005.")
+	p, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, ok := byKey(p)["KPQR.CW.Y.0005"]
+	if !ok || w.Event.Type != domain.TypeCold || len(p.Unknown) != 0 {
+		t.Fatalf("found %v type %q unknown %v", ok, w.Event.Type, p.Unknown)
+	}
+}
+
 // The expired watch and Red Flag Warning, put back in force: counties and
 // fire zones are named as such.
 func TestParseZoneSets(t *testing.T) {

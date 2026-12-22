@@ -48,7 +48,7 @@ func (c *container) sources() []ingest.Source {
 		gdacs.New(feeds, c.repos.Events, c.logger),
 		eonet.New(feeds, c.repos.Events, c.logger),
 		firms.New(bulk, c.repos.Fires),
-		meteoalarm.New(feeds, c.repos.Events, meteoalarm.NewResolver(c.repos.WarningAreas), c.logger),
+		meteoalarm.New(fetch.New(meteoalarm.FetchOptions(c.userAgent())), c.repos.Events, meteoalarm.NewResolver(c.repos.WarningAreas), c.logger),
 		tsunami.New(feeds, c.repos.Events, c.repos.NWSZones, c.logger),
 		nws.New(bulk, c.repos.Events, c.repos.NWSZones, c.logger),
 		nhc.New(feeds, c.repos.Events, c.logger),

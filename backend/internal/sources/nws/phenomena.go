@@ -17,6 +17,7 @@ var phenomena = map[string]domain.EventType{
 	"BH": domain.TypeOther,           // beach hazards
 	"BZ": domain.TypeSnowIce,         // blizzard
 	"CF": domain.TypeFlood,           // coastal flood
+	"CW": domain.TypeCold,            // cold weather
 	"DF": domain.TypeFlood,           // debris flow
 	"DS": domain.TypeWind,            // dust storm
 	"DU": domain.TypeWind,            // blowing dust
