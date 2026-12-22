@@ -197,7 +197,7 @@ loudest thing on screen.
 
 **Web:** MapLibre GL JS with a custom dark vector style tuned to `canvas`
 (water a step darker than land, admin-0 borders `hairline`, labels `faint`, no roads below
-z8, no POIs). Attribution stays visible bottom-right.
+z8, no POIs). Attribution stays visible bottom-right, `muted` on `panel`.
 - **Tiles: OpenFreeMap** (owner, 2026-11-19). Commercial use is allowed, with no key and no
   limits. The style is not theirs: the app builds it from the tokens at runtime
   (`features/map/basemapStyle.ts`), so the basemap carries no hex of its own. Attribution:
