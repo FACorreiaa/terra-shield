@@ -170,9 +170,11 @@ struct HazardMapView {
         }
 
         @objc func frontTapped() {
-            defer { frontDayUnderTap = nil }
-            // Not by what is selected now: an event open since before the tap may still be, as
-            // MapKit lets go of it at about the same moment.
+            // Both, so a selection the app made between taps costs one tap at most.
+            defer { touchLanded() }
+            // Not by what is selected now: on iOS MapKit answers a tap a moment after this, so an
+            // event open since before the tap still is. A marker it selects by then takes over from
+            // the day; `hasMarker` is what keeps the day from opening over one at all.
             guard let date = frontDayUnderTap, !markerTookTap else { return }
             frontDayTapped(date)
         }

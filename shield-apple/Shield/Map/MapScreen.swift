@@ -878,12 +878,13 @@ struct MapScreen: View {
         model.frontLine.open(date)
         // The week may have moved on while the tap waited to be a single one.
         guard model.frontLine.openDate == date else { return }
-        search.end() // results would cover the day
         // The day already open under Ask, or in a hidden inspector: nothing changes, so show it here.
         coveredByAsk.remove(.frontDay(date))
         revealInspector()
         #if os(iOS)
-        if !isSplit, detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
+        guard !isSplit else { return }
+        search.end() // results would cover the day in the sheet
+        if detent == .height(peekHeight) { withAnimation(ShieldMotion.spring) { detent = .medium } }
         #endif
     }
 

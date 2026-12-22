@@ -130,6 +130,11 @@ final class FrontLineOverlayTests: XCTestCase {
         map.convert(CLLocationCoordinate2D(latitude: lat, longitude: lon), toPointTo: map)
     }
 
+    /// The one marker is in its place: MapKit makes its view first, hidden in the map's corner.
+    private func isDrawn(_ map: MKMapView) -> Bool {
+        map.annotations.first.flatMap(map.view(for:)).map { !$0.isHidden && $0.center != .zero } == true
+    }
+
     func testATapOnAChangedPlaceFindsTheChosenDay() async throws {
         let (model, coordinator, map) = try await shownLayer()
         map.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 48.15, longitude: 37.15),
@@ -163,7 +168,7 @@ final class FrontLineOverlayTests: XCTestCase {
         XCTAssertEqual(coordinator.frontDay(at: spot), "2026-12-15")
         coordinator.apply(snapshot: MapSnapshot(events: [event], clusters: [], truncated: false, generatedAt: .now),
                           selectedID: nil, localClustering: false, staleSources: [])
-        try await until("the marker is drawn") { map.annotations.first.flatMap(map.view(for:)) != nil }
+        try await until("the marker is drawn") { isDrawn(map) }
         XCTAssertNil(coordinator.frontDay(at: spot))
         XCTAssertNil(coordinator.frontDay(at: CGPoint(x: spot.x + 20, y: spot.y)), "within its 44 pt target")
         XCTAssertEqual(coordinator.frontDay(at: CGPoint(x: spot.x + 60, y: spot.y)), "2026-12-15", "clear of it")
@@ -183,7 +188,7 @@ final class FrontLineOverlayTests: XCTestCase {
                                   maxSeverity: .moderate, types: [:], severities: [.moderate: 3], box: .world)
         coordinator.apply(snapshot: MapSnapshot(events: [], clusters: [circle], truncated: false, generatedAt: .now),
                           selectedID: nil, localClustering: false, staleSources: [])
-        try await until("the circle is drawn") { map.annotations.first.flatMap(map.view(for:)) != nil }
+        try await until("the circle is drawn") { isDrawn(map) }
         XCTAssertNil(coordinator.frontDay(at: aim(map, at: 48.25, 37.05)))
     }
 
@@ -223,6 +228,14 @@ final class FrontLineOverlayTests: XCTestCase {
         coordinator.touchLanded()
         coordinator.frontTapped()
         XCTAssertEqual(opened.count, 1, "a zoom opened the day")
+
+        // Should a touch's landing ever go unheard, a selection costs one tap, not every one after.
+        coordinator.mapView(map, didSelect: marker)
+        for _ in 0..<2 {
+            coordinator.mapTapped(tap)
+            coordinator.frontTapped()
+        }
+        XCTAssertEqual(opened.count, 2, "a selection blocked every later tap")
     }
 
     /// A double tap zooms the map; only a single one may open a day.

@@ -999,6 +999,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
       slider moves (owner, 2026-12-20, relayed by the Apple session).
     - **Web layout:** desktop card titled "Front line changes" under the Summary card; phone headline row in the
       sheet's strip from half height; the slider shares the Replay bar's slot.
+    - **Apple:** the web's words and behaviour. A marker within its 44 pt target wins a tap over a changed
+      place; a double tap only zooms, and a second touch cancels the first tap, so a one-finger zoom opens
+      no day. On iPhone, opening a day ends search, whose results would cover it; on Mac and iPad search
+      stays. Sources, Settings, Saved and Alerts can't close an open day on iPhone: their buttons aren't on
+      screen while a detail is open.
     - **Web deviations, for the owner's check:** at peek the phone shows no headline (the sheet keeps its one
       line; the key stays on the map); no "Not shown in Replay" entry (the controls have no place for one);
       the colour tokens were added by the web session, not the design session.
