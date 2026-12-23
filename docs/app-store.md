@@ -47,7 +47,7 @@ report adds every manifest up, so the label should not say less.
 The Settings switch does not change the label: data that is on by default is declared. The answers match `/privacy`;
 change both together, and again when another AI provider is switched on (ADR 40).
 
-**Privacy policy URL:** `https://aegis.facorreia.com/privacy`.
+**Privacy policy URL:** `https://evenwatch.facorreia.com/privacy`.
 
 ## 3. The other questions
 

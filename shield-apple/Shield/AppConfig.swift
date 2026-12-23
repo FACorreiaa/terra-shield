@@ -11,6 +11,6 @@ enum AppConfig {
     }
 
     /// The site's pages, the same in every build.
-    static let privacyURL = URL(string: "https://aegis.facorreia.com/privacy")!
-    static let supportURL = URL(string: "https://aegis.facorreia.com/support")!
+    static let privacyURL = URL(string: "https://evenwatch.facorreia.com/privacy")!
+    static let supportURL = URL(string: "https://evenwatch.facorreia.com/support")!
 }

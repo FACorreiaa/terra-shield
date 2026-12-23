@@ -1,6 +1,6 @@
 # Deploy the web app to Cloudflare Pages (docs/LAUNCH.md; DECISIONS ADR 19 and 22).
 #   "CI web" green on main                           -> the beta (https://aegis-terra-beta.pages.dev)
-#   manual run on main with deploy_production ticked -> production (https://aegis.facorreia.com)
+#   manual run on main with deploy_production ticked -> production (https://evenwatch.facorreia.com)
 # Both call the production API; there is one backend. Its ALLOWED_ORIGINS must name both addresses.
 #
 # Pages, not a Worker: a Worker takes a custom domain only from a Cloudflare zone, and facorreia.com's

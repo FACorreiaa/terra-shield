@@ -1,5 +1,5 @@
-# Indexed on https://aegis.facorreia.com only: the pages.dev copies send X-Robots-Tag: noindex.
+# Indexed on https://evenwatch.facorreia.com only: the pages.dev copies send X-Robots-Tag: noindex.
 User-agent: *
 Allow: /
 
-Sitemap: https://aegis.facorreia.com/sitemap.xml
+Sitemap: https://evenwatch.facorreia.com/sitemap.xml
