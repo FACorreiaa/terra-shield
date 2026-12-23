@@ -126,7 +126,7 @@ struct OnboardingView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShieldSpace.s4))
                 : AnyLayout(HStackLayout(alignment: .center, spacing: ShieldSpace.s5))
             layout {
-                SentinelArt(height: 180)
+                OwlArt(height: 180)
                 VStack(alignment: .leading, spacing: ShieldSpace.s2) {
                     ForEach(EventKind.allCases, id: \.self) { KindChip(kind: $0) }
                 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An empty list with the Sentinel beside its words (DESIGN.md §11): no events in view, a country
+/// An empty list with the owl beside its words (DESIGN.md §11): no events in view, a country
 /// with no active events, later no saved regions and no alerts. Never on the map canvas, at
 /// least 120 pt tall, once per screen. The words say what isn't covered, never "no threats".
 struct EmptyState<Words: View, Actions: View>: View {
@@ -15,7 +15,7 @@ struct EmptyState<Words: View, Actions: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShieldSpace.s3))
             : AnyLayout(HStackLayout(alignment: .center, spacing: ShieldSpace.s4))
         layout {
-            SentinelArt(height: 128)
+            OwlArt(height: 128)
             VStack(alignment: .leading, spacing: ShieldSpace.s2) {
                 words
                     .fixedSize(horizontal: false, vertical: true)
@@ -41,20 +41,17 @@ extension EmptyState where Actions == EmptyView {
     }
 }
 
-/// The Sentinel mascot, Version B (the canonical pose), as-is.
-struct SentinelArt: View {
+/// The mascot: an owl with binoculars (design/brand/evenwatch/owl.png).
+struct OwlArt: View {
     var height: CGFloat
 
     var body: some View {
         let h = max(height, 120)
-        // The square art has wide transparent margins. It lays out narrower than it draws, so
-        // the margins overlap the gap instead of taking the words' room; nothing is cropped.
-        Image("Sentinel")
+        Image("Owl")
             .resizable()
             .interpolation(.high)
             .scaledToFit()
-            .frame(width: h, height: h)
-            .frame(width: h * 0.72, height: h)
+            .frame(width: h * 581 / 876, height: h) // the picture's own shape
             .accessibilityHidden(true)
     }
 }
