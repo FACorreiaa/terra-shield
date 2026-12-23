@@ -64,6 +64,7 @@ func (*Source) Info() domain.SourceInfo {
 		Name:         "USGS Earthquake Hazards Program",
 		URL:          "https://earthquake.usgs.gov/earthquakes/feed/",
 		License:      "Public domain (U.S. Government work)",
+		TermsURL:     "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
 		Attribution:  "U.S. Geological Survey",
 		Scope:        "Earthquakes of magnitude 2.5 and above, worldwide",
 		Cadence:      "every minute",

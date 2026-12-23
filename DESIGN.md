@@ -409,6 +409,7 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
 - `SourceRow` per source: name, what it covers, licence, attribution text, poll interval,
   last success ("2 min ago", with an `ok` dot) or last error (`warning`/`danger` dot + time).
 - The disclaimer at the top. A link to each source's terms.
+- Any text a source's terms require, word for word, under its attribution (MeteoAlarm, ADR 44).
 - This screen must list every active source before external TestFlight (BACKLOG S3.7, M4).
 
 ### 10.8 Onboarding (first run, 3 cards, skippable)
