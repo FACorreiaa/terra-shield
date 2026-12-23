@@ -39,18 +39,19 @@ work, and the policy blocks nothing.
       browser per address.
 - [x] **Connect the address** (done 2026-12-16, live with its certificate), in this order: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
       would answer with a 522 error.
-- [ ] **Move to the new name's address**, `https://evenwatch.facorreia.com` (owner, 2026-12-23), in
-      this order. Saved regions, filters and alerts live in the browser per address, so visitors of
-      the old one start fresh on the new one.
-  - [x] Cloudflare Pages custom domain on `aegis-terra`, then the CNAME `evenwatch` at Namecheap
-        (2026-12-23). The Pages projects keep their names.
-  - [ ] `ALLOWED_ORIGINS` on the API names the new address beside the old one. Until then the new
-        address shows the site without live data.
-  - [ ] A production web deploy with the new name, and the homepage card's link.
-  - [ ] The old address redirects to the new one, path and query included, so shared `/e/<id>` links
-        and older apps' privacy and support links keep working. A `_redirects` file can't match on
-        the hostname, so `aegis.facorreia.com` moves to a small Pages project of its own that only
-        redirects. Then drop the old origin from `ALLOWED_ORIGINS`.
+- [x] **Move to the new name's address**, `https://evenwatch.facorreia.com` (owner, 2026-12-23).
+      Saved regions, filters and alerts live in the browser per address, so visitors of the old one
+      start fresh on the new one.
+  - [x] Cloudflare Pages custom domain on `aegis-terra`, then the CNAME `evenwatch` at Namecheap.
+        The Pages projects keep their names.
+  - [x] `ALLOWED_ORIGINS` on the API names the new address (LuminaVaultInfra #870).
+  - [x] A production web deploy with the new name, and the homepage card's name, link and icon.
+  - [x] `aegis.facorreia.com` redirects (301) to the new address, path and query included, so shared
+        `/e/<id>` links and older apps' privacy and support links keep working. A `_redirects` file
+        can't match on the hostname, so it has a Pages project of its own, `aegis-redirect`, with
+        the files in `hosting/aegis-redirect`. Uploaded by hand: `wrangler pages deploy
+        hosting/aegis-redirect --project-name=aegis-redirect --branch=main`.
+  - [ ] The old origin leaves `ALLOWED_ORIGINS`.
 - [x] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
       Settings: Read). Without it the first beta deploy failed on 2026-12-14
       ("Authentication error [code: 10000]"). Editing the token's permissions keeps its value, so the secret stays as it is.

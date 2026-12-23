@@ -641,7 +641,7 @@ enum HistoricFixture {
     /// A view that waited on a request in flight is asked for when that request fails.
     @Test func aViewWaitingOnAFailedRequestIsAskedForAtOnce() async {
         let p = ScriptedProvider()
-        p.historicDelay = .milliseconds(60)
+        p.historicDelay = .milliseconds(500) // still in flight when settleMap returns, on a slow machine too
         p.historicFailure = URLError(.badServerResponse)
         let m = model(p)
         m.showsHistoric = true
@@ -651,6 +651,7 @@ enum HistoricFixture {
         m.viewportDidChange(inside)
         await m.settleMap()
         #expect(p.historicRequests.count == 1)
+        p.historicDelay = .milliseconds(60) // the second request
         for _ in 0..<200 where p.historicRequests.count < 2 { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(p.historicRequests.map(\.box) == [alps.box, inside.box])
         try? await Task.sleep(for: .milliseconds(150)) // and the second failure asks nothing more
