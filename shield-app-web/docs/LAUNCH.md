@@ -39,6 +39,20 @@ work, and the policy blocks nothing.
       browser per address.
 - [x] **Connect the address** (done 2026-12-16, live with its certificate), in this order: 1. Cloudflare: Workers & Pages → `aegis-terra` → Custom domains → add `aegis.facorreia.com`. 2. Namecheap: a CNAME record, host `aegis`, value `aegis-terra.pages.dev`. Before step 1 it
       would answer with a 522 error.
+- [ ] **Move to the new name's address**, `https://evenwatch.facorreia.com` (owner, 2026-12-23), in
+      this order:
+      1. [x] Cloudflare Pages custom domain on `aegis-terra`, then the CNAME `evenwatch` at
+         Namecheap (2026-12-23). The Pages projects keep their names.
+      2. [ ] `ALLOWED_ORIGINS` on the API names the new address beside the old one. Until then the
+         new address shows the site without live data.
+      3. [ ] A production web deploy with the new name, and the homepage card's link.
+      4. [ ] The old address redirects to the new one, path and query included, so shared `/e/<id>`
+         links and older apps' privacy and support links keep working. A `_redirects` file can't
+         match on the hostname, so `aegis.facorreia.com` moves to a small Pages project of its own
+         that only redirects. Then drop the old origin from `ALLOWED_ORIGINS`.
+
+      Saved regions, filters and alerts live in the browser per address, so visitors of the old one
+      start fresh on the new one.
 - [x] **Cloudflare token:** `CLOUDFLARE_API_TOKEN` needs Cloudflare Pages: Edit (and Account
       Settings: Read). Without it the first beta deploy failed on 2026-12-14
       ("Authentication error [code: 10000]"). Editing the token's permissions keeps its value, so the secret stays as it is.
@@ -67,7 +81,8 @@ work, and the policy blocks nothing.
       `vp preview` sends the same ones, so the e2e suite runs under the policy.
 - [x] **`og:image` absolute** (`index.html`), on the production address.
 - [x] **`robots.txt`** and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`,
-      `/privacy`, `/support`): indexed from day one on `https://aegis.facorreia.com` only (owner, 2026-12-16). Both
+      `/privacy`, `/support`): indexed on `https://evenwatch.facorreia.com` only (until 2026-12-23,
+      `https://aegis.facorreia.com`). Both
       `pages.dev` addresses send `X-Robots-Tag: noindex` (`hosting/headers.ts`).
 - [x] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open
       (2026-12-16: landing, map, sources, privacy and replay; every API call 200, no console errors).

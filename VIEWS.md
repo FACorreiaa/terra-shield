@@ -272,7 +272,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        ⌥⌘ shortcut stays on its switch, so there is one place per shortcut. Absent where the map
        already groups layers in one button (narrow iPad).
      - **Share** shares the selected event as its detail's Share does: the source's record until the
-       web's address (aegis.facorreia.com) is connected, then the web's `/e/<id>`. Greyed out with
+       web's address (evenwatch.facorreia.com) is connected, then the web's `/e/<id>`. Greyed out with
        no event selected.
      - **⌥⌘I** hides the inspector and keeps the selection. A new selection (event, aircraft, base,
        site, Ask) shows it again, so a click on a marker never seems to do nothing; the web's open
@@ -643,7 +643,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        time above it.
      - **Footer attributions** are the sources section's (the landing page draws no map, so it has
        no basemap credit to give).
-     - **`og:image` is on the production address** (`https://aegis.facorreia.com`), since Open Graph
+     - **`og:image` is on the production address** (`https://evenwatch.facorreia.com`), since Open Graph
        wants an absolute URL.
    - **W9 part 1: Settings** (`/settings`, key `,` for the Mac's ⌘,). The apps have no Settings
      screen yet, so its words are new; listed here for the owner's verdict.
