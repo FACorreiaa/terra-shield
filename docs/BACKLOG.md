@@ -66,7 +66,7 @@
 ### M4 — Ship to strangers
 - [ ] S4.1 Store metadata, privacy label (no account; crash data and usage counts not linked to the person, S3.10), screenshots
     - 2026-12-23: text drafted in `shield-apple/fastlane/metadata`, label and age rating answers in `docs/app-store.md`, for the owner to review.
-    - Left, listed there: a support page with a contact, name and art clearance, Ask's permission step before a question goes to Anthropic (guideline 5.1.2(i)), a privacy manifest, screenshots.
+    - Left, listed there: the support page live in production, name and art clearance, Ask's permission step before a question goes to Anthropic (guideline 5.1.2(i)), a privacy manifest, screenshots.
 - [ ] S4.2 External TestFlight → App Store (universal purchase)
 - [ ] S4.3 Strangers-count tracked in demand-hour. **Gate: 10 strangers before Phase 2+ polish.**
 

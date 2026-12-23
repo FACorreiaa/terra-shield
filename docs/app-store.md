@@ -13,7 +13,7 @@ its [privacy details](https://developer.apple.com/app-store/app-privacy-details/
 - One text serves iPhone, iPad and Mac, in `en-GB`, the app record's language. It describes the Apple app only, so it
   leaves out what only the web has (saved regions, alerts) and what no visitor can see (the widget, front line changes).
 - There is no `release_notes.txt`: Apple has no "What's New" for a first version. Add it with the second.
-- There is no `support_url.txt` until there is a page to point at (section 4).
+- `support_url.txt` points at `/support`, which must be live in production before a submission (section 4).
 - The line about the replay record's start (13 December 2026) can go after 13 March 2027, when the record fills the
   90 days.
 - When front line changes are switched on, update the review notes, which say the layer is off.
@@ -63,15 +63,15 @@ change both together, and again when another AI provider is switched on (ADR 40)
   AI model.
 - Unrestricted web access: no. Links open in the browser.
 - Advertising, gambling, contests, loot boxes, medical information, sexual content, profanity, drugs: none.
-- **Realistic violence: the one judgement call.** The conflicts layer lists dates, places and numbers of deaths, with no
-  images. The draft answer is "None", as nothing depicts violence. "Infrequent" is the cautious answer and makes the global
-  rating 13+.
+- **Realistic violence: none** (owner, 2026-12-23). The conflicts layer lists dates, places and numbers of deaths, with no
+  images, so nothing depicts violence. If App Review disagrees, "Infrequent" makes the global rating 13+.
 
 ## 4. Before the first submission
 
 **Owner**
-- [ ] **A support page with a real contact.** Apple requires the support URL to lead to actual contact information. The
-      site has none. Choose the address to publish; the web then adds the page and `support_url.txt` points at it.
+- [ ] **The support page live in production.** Apple requires the support URL to lead to actual contact information. The
+      owner chose the address on 2026-12-23. The page is its own web change, and needs a production web deploy, which the
+      owner approves. The app needs a link to it too (guideline 1.5).
 - [ ] **Name and art** (DESIGN §11): clear the "Aegis Terra" name, confirm the art tool allows commercial use, sign off the
       icon crop.
 - [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
