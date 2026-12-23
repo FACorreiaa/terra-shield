@@ -33,6 +33,9 @@ struct SourceRow: View {
             VStack(alignment: .leading, spacing: ShieldSpace.s1) {
                 Text("Licence: \(source.license)")
                 Text("Attribution: \(source.attribution)")
+                if let notice = source.requiredNotice {
+                    Text(notice)
+                }
             }
             .font(ShieldFont.meta)
             .foregroundStyle(Color.muted)

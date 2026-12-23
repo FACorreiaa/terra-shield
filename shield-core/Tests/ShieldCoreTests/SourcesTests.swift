@@ -17,6 +17,14 @@ import Testing
         return s
     }
 
+    /// meteoalarm.org/en/live/page/terms-and-conditions, section 5, read 2026-12-23.
+    @Test func meteoAlarmsDisclaimerIsWordForWord() {
+        var s = source(success: -120)
+        #expect(s.requiredNotice == nil)
+        s.id = "meteoalarm"
+        #expect(s.requiredNotice == "Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.")
+    }
+
     @Test func anOlderErrorDoesNotMatter() {
         // Live on 2026-11-19: EONET failed at 17:03 and succeeded since at 17:41.
         let s = source(success: -120, error: -2400)

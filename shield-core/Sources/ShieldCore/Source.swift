@@ -114,4 +114,13 @@ extension Source {
         guard let cadence, !cadence.isEmpty else { return "Checked every \(every)" }
         return "\(cadence.prefix(1).uppercased())\(cadence.dropFirst()) · checked every \(every)"
     }
+
+    /// The text a source's terms require beside its data, when they do. MeteoAlarm's (section 5)
+    /// is required word for word, "website" included; do not edit it.
+    public var requiredNotice: String? {
+        guard id == "meteoalarm" else { return nil }
+        return "Time delays between this website and the www.meteoalarm.org website are possible. "
+            + "For the most up-to-date awareness information as published by the participating National "
+            + "Meteorological and Hydrological Services, please refer to www.meteoalarm.org."
+    }
 }

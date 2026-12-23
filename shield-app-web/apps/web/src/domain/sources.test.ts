@@ -1,7 +1,7 @@
 import type { Source } from "@shield/api-client";
 import { describe, expect, it } from "vite-plus/test";
 
-import { health, interval, listed, neverLoaded, overallHealth, statusLine } from "./sources.ts";
+import { health, interval, listed, neverLoaded, overallHealth, requiredNotice, statusLine } from "./sources.ts";
 
 // 2026-11-19 17:40 UTC, as in shield-core SourcesTests.
 const now = new Date(1_795_110_000_000);
@@ -149,5 +149,15 @@ describe("overallHealth without the server's stale", () => {
   it("applies the local rule: no success, or three missed polls, is stale", () => {
     expect(overallHealth([source({ success: -120 })], now)).toBe("ok");
     expect(overallHealth([source({ success: -120 }), source({})], now)).toBe("danger");
+  });
+});
+
+describe("the text a source's terms require", () => {
+  // meteoalarm.org/en/live/page/terms-and-conditions, section 5, read 2026-12-23.
+  it("gives MeteoAlarm's disclaimer word for word, and nothing for other sources", () => {
+    expect(requiredNotice({ id: "meteoalarm" })).toBe(
+      "Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.",
+    );
+    expect(requiredNotice({ id: "usgs" })).toBeUndefined();
   });
 });

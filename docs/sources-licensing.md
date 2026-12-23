@@ -4,8 +4,7 @@ Checked 2026-11-16 against each source's live endpoint. Shown in-app on the Sour
 (S3.7) from `/v1/sources`, whose license, attribution, coverage line, terms page (`termsUrl`) and publishing
 cadence come from each adapter's `Info()`. A terms page is listed only once verified live: GDACS
 (`termofuse.aspx`), NASA EONET and FIRMS (Earthdata's data use guidance), NOAA (`weather.gov/disclaimer`) and UCDP
-(the download page) were checked on 2026-11-19. USGS's policy page refuses scripted requests and MeteoAlarm's terms
-document has not been located, so neither has a `termsUrl` yet. adsb.lol (live flights) is listed too, registered by the API rather than the worker, with `onDemand: true`: it is fetched only while someone views the layer.
+(the download page) were checked on 2026-11-19, MeteoAlarm and USGS on 2026-12-23 (see the notes). adsb.lol (live flights) is listed too, registered by the API rather than the worker, with `onDemand: true`: it is fetched only while someone views the layer.
 
 | Source | Feed used | License | Attribution | Publishes | Shield polls | Conditional GET |
 |---|---|---|---|---|---|---|
@@ -14,7 +13,7 @@ document has not been located, so neither has a `termsUrl` yet. adsb.lol (live f
 | GDACS | `www.gdacs.org/xml/rss.xml` (+ `gdacsapi/api/polygons/getgeometry` for Orange/Red) | CC BY 4.0 (European Union) | GDACS (UN + European Commission) | every few minutes | 5 min | ETag → 304 |
 | NASA EONET | `eonet.gsfc.nasa.gov/api/v3/events?status=all&days=30`, plus `?status=open&category=volcanoes` | Public domain (NASA) | NASA EONET | minutes to days, per upstream | 10 min | none (store skips unchanged) |
 | NASA FIRMS | `firms.modaps.eosdis.nasa.gov/data/active_fire/*-viirs-c2/csv/*_Global_24h.csv` | NASA open data, no restrictions | NASA FIRMS | per satellite pass (~3 h NRT latency) | 15 min | ignored; HEAD + ETag |
-| Meteoalarm | `feeds.meteoalarm.org/api/v1/warnings/feeds-<country>` | CC BY 4.0 | MeteoAlarm (EUMETNET) | per national service | 5 min (planned) | none sent |
+| Meteoalarm | `feeds.meteoalarm.org/api/v1/warnings/feeds-<country>` | Terms equivalent to CC BY 4.0, plus the conditions in the note below | EUMETNET – MeteoAlarm | per national service | every index every 3 min; a full feed when its index changes, and at least every 6 min (the Netherlands 30), ADR 44 | none sent |
 | NOAA Tsunami Warning Centers | `www.tsunami.gov/events/js/previous.js` (last 40 messages) + each message's CAP and bulletin text | Public domain (U.S. Government work) | NOAA/NWS Pacific and National Tsunami Warning Centers | on each earthquake that could cause a tsunami; updates about hourly | 60 s | Last-Modified |
 | UCDP Candidate Events | `ucdp.uu.se/downloads/candidateged/GEDEvent_v<YY>_0_<M>.csv`, the months that can hold an event of the last 90 days (no token; the API needs one) | CC BY 4.0, citation required: Hegre, Croicu, Eck and Högbladh (2020), "Introducing the UCDP Candidate Events Dataset", *Research & Politics* | Uppsala Conflict Data Program | monthly, around the 20th, for the month before | 6 h | none (each file read in full; the store skips unchanged) |
 | adsb.lol (live flights, ADR 28) | `api.adsb.lol/v2/point/<lat>/<lon>/<NM>` per 5° cell, on demand from the API | ODbL 1.0 (share-alike on any database published from it; Shield publishes none, positions are cached for seconds) | "© adsb.lol contributors", in every `/v1/aircraft` answer | continuously (positions under 60 s old) | at most once a minute per cell, 450 a day (one every 3.2 min after a burst of 12) | none |
@@ -63,6 +62,28 @@ Notes:
   redistributed alongside the unmodified original. Shield keeps the source's own severity verbatim next to the
   derived one (ADR 2) and links every warning to MeteoAlarm. National members may add their own terms; check
   before the external TestFlight.
+- **MeteoAlarm's terms** (`meteoalarm.org/en/live/page/terms-and-conditions`, read 2026-12-23; the page needs
+  JavaScript, so a plain fetch finds no text). Section 5 allows use and redistribution "under terms equivalent to" CC BY
+  4.0, and nothing in it forbids charging. It adds conditions. How Shield stands on each since ADR 44:
+
+  | Condition | Shield |
+  |---|---|
+  | Modified information goes out with the unmodified original | Severity is kept verbatim (ADR 2); other fields not reviewed |
+  | Name the source as "EUMETNET – MeteoAlarm" when covering several countries | Worded so in `/v1/sources` |
+  | Name the national service when covering one country | Yes: "Issued by" in a warning's details, on the web and in the Apple apps |
+  | Show the time of issue | Partly: a warning's details show it as an observed or updated time, not labelled as the time of issue |
+  | Link to `www.meteoalarm.org` | Yes |
+  | Delay under 5 minutes on average and never over 10 | Yes by design (ADR 44): at most about 6 minutes for a warning that starts today or tomorrow, and about 9 for a later one, which the indexes leave out. **Except** a Dutch warning that starts after tomorrow, which can take about 33 |
+  | Publish the time-delay disclaimer word for word | Yes: MeteoAlarm's row on the Sources screens, web and Apple |
+
+  The disclaimer: "Time delays between this website and the www.meteoalarm.org website are possible. For the most
+  up-to-date awareness information as published by the participating National Meteorological and Hydrological Services,
+  please refer to www.meteoalarm.org."
+- **USGS** (`usgs.gov/information-policies-and-instructions/copyrights-and-credits`). The site answers 403 to scripts, so
+  this was read on 2026-12-23 from the Internet Archive's copy of 2026-12-22: "USGS-authored or produced data and
+  information are considered to be in the U.S. Public Domain." It does not mention commercial use; that it is allowed is
+  Shield's reading of public domain. Third-party material on USGS sites can be copyrighted, and the USGS identifier (its
+  logo) is trademarked, so Shield does not use it.
 - **Tsunami** (ADR 25): the Atom feeds (`PHEBAtom.xml`, `PAAQAtom.xml`) hold only each center's latest message, and
   a center sends several products per round (Kamchatka 2025: Hawaii, Guam, American Samoa and the Pacific threat
   message within minutes), so Shield reads `previous.js`, the data file behind tsunami.gov's own list of recent

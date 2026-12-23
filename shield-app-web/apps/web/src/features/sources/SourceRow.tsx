@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import type { ReactElement } from "react";
 
 import type { SourceHealth } from "@/domain/sources.ts";
-import { health, interval, statusLine } from "@/domain/sources.ts";
+import { health, interval, requiredNotice, statusLine } from "@/domain/sources.ts";
 import { useClockZone } from "@/features/settings/timePrefs.ts";
 
 import { HealthDot } from "./HealthDot.tsx";
@@ -41,12 +41,13 @@ function OutLink({ href, children, name }: OutLinkProps): ReactElement | undefin
 
 /**
  * One source (SourceRow.swift, DESIGN.md §10.7): name with its health dot, what it covers, its last
- * check, how often we check it, licence and attribution, then its terms and website. Without a
+ * check, how often we check it, licence, attribution and any notice its terms require, then its terms and website. Without a
  * terms page the one link is the website.
  */
 function SourceRow({ source, now }: { source: Source; now: Date }): ReactElement {
   const zone = useClockZone();
   const state = health(source, now);
+  const notice = requiredNotice(source);
   return (
     <li className="flex flex-col gap-1.5 py-3">
       <h3 className="flex items-baseline gap-2 text-headline text-ink">
@@ -60,6 +61,7 @@ function SourceRow({ source, now }: { source: Source; now: Date }): ReactElement
       <p className="text-meta text-muted">{interval(source)}</p>
       <p className="text-meta text-muted">{`Licence: ${source.license}`}</p>
       <p className="text-meta text-muted">{`Attribution: ${source.attribution}`}</p>
+      {notice === undefined ? undefined : <p className="text-meta text-muted">{notice}</p>}
       <div className="flex flex-wrap gap-x-4">
         {source.termsUrl === undefined ? (
           <OutLink href={source.url} name={source.name}>

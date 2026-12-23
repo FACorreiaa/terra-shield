@@ -245,7 +245,7 @@ func newTestSource(t *testing.T, handler http.HandlerFunc, countries ...Country)
 	t.Cleanup(srv.Close)
 	store := &fakeStore{}
 	s := New(fetch.New(fetch.Options{HostGap: time.Millisecond}), store, fakeAreas{}, slog.New(slog.DiscardHandler))
-	s.base, s.countries = srv.URL+"/feeds-", countries
+	s.base, s.indexBase, s.countries = srv.URL+"/feeds-", srv.URL+"/index-", countries
 	s.now = func() time.Time { return recordedAt }
 	return s, store
 }
@@ -511,82 +511,5 @@ func TestParseFoldsReissues(t *testing.T) {
 	}
 	if e := got[id(again, "FL_ZE")]; e.Status != domain.StatusActive || !e.StartedAt.Equal(again) {
 		t.Errorf("second run of the warning %+v", e)
-	}
-}
-
-// The Dutch feed is read every 30 minutes while all of it is green, and at
-// every poll while a warning is active: Rijkswaterstaat's last 17 minutes,
-// so a slower pace would end and restart one in force. Other countries,
-// and a failed read, never wait.
-func TestPollSlowsQuietDutchFeed(t *testing.T) {
-	const green, yellow = "1; green; Minor", "2; yellow; Moderate"
-	now, level, fail := recordedAt, green, false
-	reads := map[string]int{}
-	s, store := newTestSource(t, func(w http.ResponseWriter, r *http.Request) {
-		reads[r.URL.Path]++
-		if r.URL.Path == "/feeds-netherlands" {
-			if fail {
-				w.WriteHeader(http.StatusBadGateway)
-				return
-			}
-			_, _ = w.Write([]byte(`{"warnings": [` + rwsAlert(now, "FL_ZE", level) + `]}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"warnings": []}`))
-	}, Country{"NL", "netherlands"}, Country{"BE", "belgium"})
-	s.now = func() time.Time { return now }
-
-	steps := []struct {
-		after time.Duration // since the previous poll; the schedule drifts by seconds
-		level string
-		fail  bool
-		read  bool
-	}{
-		{0, green, false, true}, // the first poll after a start always reads
-		{10 * time.Minute, green, false, false},
-		{10*time.Minute - 7*time.Second, yellow, false, false},
-		{10*time.Minute - 7*time.Second, yellow, false, true}, // 30 minutes, less the drift
-		{10 * time.Minute, yellow, false, true},
-		{10 * time.Minute, green, false, true},
-		{10 * time.Minute, green, false, false},
-		{10 * time.Minute, green, false, false},
-		{10 * time.Minute, green, true, true},
-		{10 * time.Minute, green, false, true}, // the failed read is tried again at once
-		{10 * time.Minute, green, false, false},
-	}
-	for i, st := range steps {
-		now, level, fail = now.Add(st.after), st.level, st.fail
-		before := reads["/feeds-netherlands"]
-		if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
-			t.Fatalf("poll %d: %v", i, err)
-		}
-		if got := reads["/feeds-netherlands"] > before; got != st.read {
-			t.Errorf("poll %d: Dutch feed read %v, want %v", i, got, st.read)
-		}
-	}
-	if reads["/feeds-belgium"] != len(steps) {
-		t.Errorf("Belgium read %d times, want every poll (%d)", reads["/feeds-belgium"], len(steps))
-	}
-	if len(store.upserted) != 2 {
-		t.Errorf("stored %d, want the yellow of both polls that saw it", len(store.upserted))
-	}
-}
-
-// Every country read failed while another waited its turn: still a failure.
-func TestPollFailsWhenEveryReadFails(t *testing.T) {
-	fail := false
-	s, _ := newTestSource(t, func(w http.ResponseWriter, _ *http.Request) {
-		if fail {
-			w.WriteHeader(http.StatusBadGateway)
-			return
-		}
-		_, _ = w.Write([]byte(`{"warnings": []}`))
-	}, Country{"NL", "netherlands"}, Country{"BE", "belgium"})
-	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
-		t.Fatal(err)
-	}
-	fail = true
-	if _, err := s.Poll(t.Context(), domain.Validators{}); err == nil || !strings.Contains(err.Error(), "BE") {
-		t.Fatalf("err %v, want Belgium's failure", err)
 	}
 }

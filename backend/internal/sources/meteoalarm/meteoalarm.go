@@ -47,11 +47,12 @@ const (
 	ID = "meteoalarm"
 	// FeedBase is followed by a country slug (Country.Slug).
 	FeedBase = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-"
-	// PollInterval: the feeds send no validators, and one round of every
-	// country is about 65 MB (the Netherlands alone is 39 MB, Switzerland
-	// and Germany 4–8 MB), so 10 minutes rather than the 5 the members
-	// update at.
-	PollInterval = 10 * time.Minute
+	// IndexBase is followed by a country slug too (index.go).
+	IndexBase = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"
+	// PollInterval is how often every country's index is read. MeteoAlarm's
+	// terms want a warning passed on within 5 minutes on average and never
+	// later than 10 (ADR 44).
+	PollInterval = 3 * time.Minute
 )
 
 // FetchOptions tunes the client for these feeds. A feed keeps several days
@@ -63,12 +64,11 @@ func FetchOptions(userAgent string) fetch.Options {
 	return fetch.Options{UserAgent: userAgent, MaxBody: 128 << 20, Timeout: time.Minute}
 }
 
-// PollTimeout implements ingest.SlowSource. A round reads 37 feeds (about
-// 65 MB, one request a second to the same host) and stores each country;
-// a first poll after a restart also draws every warning. Measured at
-// about 3 minutes on a heavily loaded machine; 8 leaves room inside the
-// 10-minute interval.
-func (*Source) PollTimeout() time.Duration { return 8 * time.Minute }
+// PollTimeout implements ingest.SlowSource; it must stay below PollInterval.
+// The 37 indexes take about 40 s at one request a second, and reading every
+// full feed took 55 to 91 s in production (2026-12-23). A poll cut short
+// loses nothing: the countries it stored are not due at the next one.
+func (*Source) PollTimeout() time.Duration { return PollInterval - 10*time.Second }
 
 var _ ingest.SlowSource = (*Source)(nil)
 
@@ -154,6 +154,7 @@ type Store interface {
 // Source is the MeteoAlarm adapter.
 type Source struct {
 	base      string
+	indexBase string
 	countries []Country
 	client    *fetch.Client
 	store     Store
@@ -162,47 +163,14 @@ type Source struct {
 	now       func() time.Time
 
 	mu    sync.Mutex
-	quiet map[string]time.Time // ISO2 → last read that found nothing active
-}
-
-// quietEvery slows the reads of a feed, by ISO2, while none of its warnings
-// is active. The Dutch feed sends 39 MB each time, uncompressed and with no
-// validators: 5.6 GB a day at every poll, against 1.9 GB at this pace. A
-// first warning may arrive this much later (owner, 2026-12-22). While one
-// is active every poll reads the feed: Rijkswaterstaat's last 17 minutes,
-// and the sweep at the end of Poll would end one still in force.
-var quietEvery = map[string]time.Duration{"NL": 30 * time.Minute}
-
-// waits reports whether c's feed is skipped at this poll. Polls drift by
-// seconds, so half an interval early counts as due.
-func (s *Source) waits(c Country, now time.Time) bool {
-	every, ok := quietEvery[c.ISO2]
-	if !ok {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	last, ok := s.quiet[c.ISO2]
-	return ok && now.Sub(last) < every-PollInterval/2
-}
-
-// noteRead records whether a stored read of c's feed found it quiet.
-func (s *Source) noteRead(c Country, now time.Time, events []domain.Event) {
-	active := slices.ContainsFunc(events, func(e domain.Event) bool { return e.Status == domain.StatusActive })
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if active {
-		delete(s.quiet, c.ISO2)
-		return
-	}
-	s.quiet[c.ISO2] = now
+	reads map[string]lastRead // by ISO2: the last full read that was stored
 }
 
 // New builds the adapter over every member feed.
 func New(client *fetch.Client, store Store, areas AreaResolver, logger *slog.Logger) *Source {
 	return &Source{
-		base: FeedBase, countries: Countries, client: client, store: store,
-		areas: areas, logger: logger, now: time.Now, quiet: map[string]time.Time{},
+		base: FeedBase, indexBase: IndexBase, countries: Countries, client: client, store: store,
+		areas: areas, logger: logger, now: time.Now, reads: map[string]lastRead{},
 	}
 }
 
@@ -220,17 +188,21 @@ func (s *Source) Info() domain.SourceInfo {
 		Name:             "MeteoAlarm (EUMETNET)",
 		URL:              "https://meteoalarm.org/",
 		License:          "CC BY 4.0",
-		Attribution:      "MeteoAlarm (EUMETNET) and the national meteorological services",
-		Scope:            fmt.Sprintf("Official weather warnings, %d European countries", len(coverage)),
-		Cadence:          "as each national weather service issues them",
-		PollInterval:     PollInterval,
-		Enabled:          true,
+		TermsURL:         "https://meteoalarm.org/en/live/page/terms-and-conditions",
+		// The terms (section 5) fix the wording "EUMETNET – MeteoAlarm".
+		Attribution:  "EUMETNET – MeteoAlarm and the national meteorological services",
+		Scope:        fmt.Sprintf("Official weather warnings, %d European countries", len(coverage)),
+		Cadence:      "as each national weather service issues them",
+		PollInterval: PollInterval,
+		Enabled:      true,
 	}
 }
 
-// Poll implements ingest.Source. A failing country is logged and skipped,
-// so one member's outage does not hide every other country's warnings;
-// the poll fails only when every country it read failed. Each country is stored
+// Poll implements ingest.Source. It reads each country's small index, and
+// the full feed only when the index changed or the feed is due anyway. A
+// failing country is logged and skipped, so one member's outage does not
+// hide every other country's warnings; the poll fails only when no country
+// could be checked. Each country is stored
 // in its own transaction, and the warnings it supersedes are removed right
 // after, so an updated warning never sits beside its old version while the
 // other countries are read. All of Europe in one transaction would hold
@@ -248,13 +220,21 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		failures   []error
 		unresolved int
 		changed    int
-		read       int
 	)
-	for _, c := range s.countries {
-		if s.waits(c, now) {
+	for i, c := range s.countries {
+		if err := ctx.Err(); err != nil {
+			return ingest.Result{}, err // out of time: the rest are read next poll
+		}
+		index, indexErr := s.index(ctx, c)
+		if indexErr != nil {
+			s.logger.Warn("meteoalarm index failed", "country", c.ISO2, "error", indexErr)
+		}
+		if !s.due(c, index, indexErr, now) {
+			if indexErr != nil {
+				failures = append(failures, fmt.Errorf("%s index: %w", c.ISO2, indexErr))
+			}
 			continue
 		}
-		read++
 		var (
 			events     []domain.Event
 			superseded []string
@@ -315,7 +295,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 			return ingest.Result{}, fmt.Errorf("%s: %w", c.ISO2, err)
 		}
 		changed += n + d + ended
-		s.noteRead(c, now, events)
+		s.noteRead(c, i, index, now)
 	}
 	// A country whose feed keeps failing would keep its warnings past
 	// their end (Ukraine and Switzerland failed on 2026-11-19). Swept even
@@ -325,7 +305,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		return ingest.Result{}, err
 	}
 	changed += expired
-	if read > 0 && len(failures) == read {
+	if len(failures) > 0 && len(failures) == len(s.countries) {
 		return ingest.Result{}, errors.Join(failures...)
 	}
 	if unresolved > 0 {

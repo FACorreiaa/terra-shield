@@ -134,5 +134,16 @@ function overallHealth(sources: readonly Source[] | undefined, now: Date = new D
   return healths.includes("warning") ? "warning" : "ok";
 }
 
+/** MeteoAlarm's terms (section 5) require this text word for word; do not edit it. */
+const METEOALARM_NOTICE =
+  "Time delays between this website and the www.meteoalarm.org website are possible. " +
+  "For the most up-to-date awareness information as published by the participating National " +
+  "Meteorological and Hydrological Services, please refer to www.meteoalarm.org.";
+
+/** The text a source's terms require beside its data, when they do. */
+function requiredNotice(source: Pick<Source, "id">): string | undefined {
+  return source.id === "meteoalarm" ? METEOALARM_NOTICE : undefined;
+}
+
 export type { SourceHealth };
-export { health, interval, isStale, lastCheckFailed, listed, neverLoaded, overallHealth, statusLine };
+export { health, interval, isStale, lastCheckFailed, listed, neverLoaded, overallHealth, requiredNotice, statusLine };
