@@ -16,6 +16,8 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
     private var scripts: [[Step]]
     private var _requests: [AskRequest] = []
     private var _log: [String] = []
+    /// The turns whose whole script went out, by their place in `_requests`.
+    private var delivered: Set<Int> = []
     var availabilityResult: AskAvailability = .on(info)
     /// Yields a script's events as the stream is made, so they are all buffered before the model reads.
     var buffered = false
@@ -34,10 +36,10 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
     func availability() async throws -> AskAvailability { availabilityResult }
 
     func ask(_ request: AskRequest) -> AsyncThrowingStream<AskEvent, any Error> {
-        let script = lock.withLock {
+        let (turn, script) = lock.withLock {
             _requests.append(request)
             _log.append("ask")
-            return scripts.isEmpty ? [] : scripts.removeFirst()
+            return (_requests.count, scripts.isEmpty ? [] : scripts.removeFirst())
         }
         if buffered {
             return AsyncThrowingStream { c in
@@ -47,9 +49,13 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
         }
         return AsyncThrowingStream { c in
             let task = Task {
-                for step in script {
+                for (index, step) in script.enumerated() {
                     switch step {
-                    case .event(let e): c.yield(e)
+                    case .event(let e):
+                        // Before the last event goes out: the model may stop reading on it, ahead of
+                        // `finish()`, and that is a turn that ended, not one that was cancelled.
+                        if index == script.count - 1 { self.lock.withLock { _ = self.delivered.insert(turn) } }
+                        c.yield(e)
                     case .fail(let error):
                         c.finish(throwing: error)
                         return
@@ -63,7 +69,9 @@ private final class ScriptedAsk: AskService, @unchecked Sendable {
             }
             c.onTermination = { termination in
                 // Called as the model stops reading, before its turn ends.
-                if case .cancelled = termination { self.lock.withLock { self._log.append("cancelled") } }
+                if case .cancelled = termination {
+                    self.lock.withLock { if !self.delivered.contains(turn) { self._log.append("cancelled") } }
+                }
                 task.cancel()
             }
         }
