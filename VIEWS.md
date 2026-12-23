@@ -624,7 +624,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        that isn't there and, as a bar above the sidebar and the map, on the desktop map (owner,
        2026-11-26), where it replaces the sidebar's mark. The phone map keeps its capsule and its
        whole height.
-     - **Footer:** the mark and promise, the same three links, and the disclaimer.
+     - **Footer:** the mark and promise, the same three links, then Settings, Privacy and Support, and the disclaimer.
      - **Weight:** no MapLibre and no live stream on `/`: the page and everything it imports come
        to 153 KB gzipped of JavaScript. MapLibre's stylesheet now loads with the map, not with
        every page.

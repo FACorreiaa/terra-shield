@@ -12,11 +12,12 @@ const SITE_LINKS = [
   { to: "/sources", label: "Sources" },
 ] as const;
 
-/** The footer's links: the site's pages, then Settings and Privacy. */
+/** The footer's links: the site's pages, then Settings, Privacy and Support. */
 const FOOTER_LINKS = [
   ...SITE_LINKS,
   { to: "/settings", label: "Settings" },
   { to: "/privacy", label: "Privacy" },
+  { to: "/support", label: "Support" },
 ] as const;
 
 const LINK =
