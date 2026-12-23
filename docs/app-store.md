@@ -1,0 +1,94 @@
+# App Store submission (S4.1)
+
+Drafted 2026-12-23 for the owner to review. The store text is in `shield-apple/fastlane/metadata/`; this file holds what
+App Store Connect asks for by hand, and what still blocks a submission. Apple's definitions were read on 2026-12-23 from
+its [privacy details](https://developer.apple.com/app-store/app-privacy-details/),
+[age ratings](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) and
+[review guidelines](https://developer.apple.com/app-store/review/guidelines/) pages.
+
+## 1. Store text
+
+- **The folder is live, not a drafts folder.** While `fastlane/metadata/` exists, the `release` and `hotfix` lanes upload
+  it and submit the build for review. Change the text here, not in App Store Connect: the next release overwrites it.
+- One text serves iPhone, iPad and Mac, in `en-GB`, the app record's language. It describes the Apple app only, so it
+  leaves out what only the web has (saved regions, alerts) and what no visitor can see (the widget, front line changes).
+- There is no `release_notes.txt`: Apple has no "What's New" for a first version. Add it with the second.
+- There is no `support_url.txt` until there is a page to point at (section 4).
+- The line about the replay record's start (13 December 2026) can go after 13 March 2027, when the record fills the
+  90 days.
+- When front line changes are switched on, update the review notes, which say the layer is off.
+
+## 2. Privacy label
+
+**Does the app collect data?** Yes. **Is any of it used to track?** No, for every type. **Is any of it linked to the
+person?** No, for every type: there are no accounts, and nothing sent carries an identity.
+
+| Data type | Why it applies | Purpose |
+|---|---|---|
+| Diagnostics → Crash Data | Sentry crash and error reports | App Functionality |
+| Diagnostics → Performance Data | Sentry also reports app hangs (`enableAppHangTracking`) | App Functionality |
+| Usage Data → Product Interaction | PostHog: installed, updated, opened, backgrounded. Ask: the view, filters, layers and open event sent with a question | Analytics, App Functionality |
+| Identifiers → Device ID | PostHog's random number, made on the device and replaced by a reinstall | Analytics |
+| User Content → Other User Content | The text of a question to Ask, which our server keeps for 24 hours and Anthropic receives. Apple names this type for free-form text | App Functionality |
+
+The last row, Performance Data and Ask's part of Product Interaction are new: S3.10 listed crash data, product
+interaction and device ID, before Ask was counted.
+
+**Not declared, and why:**
+- **Location:** the app never asks for it. The map area it requests is the view, not where the person is.
+- **Network address:** used to limit requests and not stored, so by Apple's definition it is not collected.
+- **Search history:** place search is Apple's MapKit, and Apple says developers do not declare what Apple collects. Event
+  search runs on the device.
+- **Contact details, contacts, health, purchases, browsing history:** none.
+
+The Settings switch does not change the label: data that is on by default is declared. The answers match `/privacy`;
+change both together, and again when another AI provider is switched on (ADR 40).
+
+**Privacy policy URL:** `https://aegis.facorreia.com/privacy`.
+
+## 3. The other questions
+
+| Question | Answer |
+|---|---|
+| Primary category | Weather, as the build says |
+| Price | Free, no in-app purchases |
+| Encryption | Only the system's own (`ITSAppUsesNonExemptEncryption = NO`) |
+| Advertising identifier | Not used |
+| Content rights | The app shows third-party content, and has the rights to it: `docs/sources-licensing.md` |
+| Regulated medical device | No |
+| EU trader status | **Owner:** a legal declaration about the seller |
+
+**Age rating.** Answer "No" or "None" to everything:
+- User-generated content, messaging and chat, social media: no. Apple means people talking to each other; Ask talks to an
+  AI model.
+- Unrestricted web access: no. Links open in the browser.
+- Advertising, gambling, contests, loot boxes, medical information, sexual content, profanity, drugs: none.
+- **Realistic violence: the one judgement call.** The conflicts layer lists dates, places and numbers of deaths, with no
+  images. The draft answer is "None", as nothing depicts violence. "Infrequent" is the cautious answer and makes the global
+  rating 13+.
+
+## 4. Before the first submission
+
+**Owner**
+- [ ] **A support page with a real contact.** Apple requires the support URL to lead to actual contact information. The
+      site has none. Choose the address to publish; the web then adds the page and `support_url.txt` points at it.
+- [ ] **Name and art** (DESIGN §11): clear the "Aegis Terra" name, confirm the art tool allows commercial use, sign off the
+      icon crop.
+- [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
+- [ ] **EU trader status**, and the countries to sell in.
+- [ ] **A gate on releases:** the `app-store` environment does not exist on GitHub yet, so nothing would hold a release for
+      approval. Create it with a required reviewer.
+
+**Code**
+- [ ] **Ask's permission step.** Guideline 5.1.2(i) wants a clear notice and explicit permission before personal data is
+      shared with a third-party AI. A question is free text and can hold personal data. The Apple app sends the first
+      question to Anthropic with no such step. Proposed: once, before the first question, say what is sent and to whom,
+      with "Continue" and "Not now". The wording is the owner's. The review notes then mention it.
+- [ ] **Privacy manifest.** The app stores settings in `UserDefaults`, which Apple lists among the APIs that need a declared
+      reason, and the repository has no `PrivacyInfo.xcprivacy`. Add one that matches section 2.
+
+**Then**
+- [ ] **Screenshots:** iPhone, iPad 13-inch (2064 × 2752) and Mac (2880 × 1800), one to ten each, no transparency. Real data
+      with the credits visible, or the Sample data badge (DESIGN §15). Do not lead with the conflicts layer (ADR 27).
+      `fastlane/screenshots/` is a live switch too: create it only with the final images.
+- [ ] **External TestFlight** (S4.2), which has its own review, then the `release` lane. It has never run.

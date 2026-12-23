@@ -116,7 +116,7 @@ shield-app/
 ```
 
 
-## 6. Infra (`platform/infra` only; never a local `*-infra/` copy) — deferred to S3.9a, local-first until then
+## 6. Infra (`platform/infra` only; never a local `*-infra/` copy) — live since 2026-12-13 (S3.9a)
 
 Template: **Khepri** (web + worker from one image, namespace `horus`). Simplest reference: Postitheka.
 

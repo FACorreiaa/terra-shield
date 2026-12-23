@@ -132,7 +132,8 @@ platform :ios do
         phased_release: options[:phased],
         precheck_include_in_app_purchases: false,
         force: true,
-        # Store copy and screenshots are S4.1; until they are here they live in App Store Connect.
+        # Store copy is in metadata/ and is uploaded with every release (docs/app-store.md).
+        # Screenshots are S4.1; until screenshots/ exists they live in App Store Connect.
         skip_metadata: !File.directory?(File.join(__dir__, "metadata")),
         skip_screenshots: !File.directory?(File.join(__dir__, "screenshots")),
         app_review_information: review_information,

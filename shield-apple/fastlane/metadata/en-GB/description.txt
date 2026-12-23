@@ -1,0 +1,29 @@
+Aegis Terra shows natural hazards around the world on one live map, from official and scientific sources.
+
+See earthquakes, tropical cyclones, floods, wildfires, volcanoes, tsunami messages, droughts and severe weather as their sources report them. Open an event for its key figures, its history of changes and a link to the source.
+
+KNOW WHAT YOU ARE LOOKING AT
+Every event says what kind of record it is: Observed, Official warning, Forecast or Satellite heat detection. It names its source, shows how fresh it is, and keeps the source's own severity beside ours.
+
+WHAT IT COVERS
+- Earthquakes, cyclones, floods, volcanoes and more, worldwide
+- Official weather warnings for 37 European countries and the United States
+- Cyclone forecast tracks from the US National Hurricane Center and the Japan Meteorological Agency
+- A page for every country, with its active events and whether its official warnings are covered
+
+LOOK CLOSER
+- Filter by hazard, severity, kind and time
+- Replay the map as it was, up to 90 days back. The record begins on 13 December 2026
+- Turn on extra layers when you want them: satellite heat detections, volcanic ash, live flights, military bases, historic sites and armed conflicts. Conflict data are monthly research estimates, not live reports
+
+ASK
+Ask a question and get an answer from the data on the map, with the events it relies on. Answers are written by Claude, an AI model from Anthropic. They can be wrong, so check the source. Your question and what the map shows are sent to our server and to Anthropic to answer it.
+
+PRIVACY
+No account and no ads. The app does not ask for your location. Crash reports and app-open counts do not identify you, and you can turn both off in Settings.
+
+On iPhone, iPad and Mac.
+
+Aegis Terra does not replace your national emergency service. Always follow official instructions. It does not cover every hazard or every country, and it does not send alerts.
+
+Sources include USGS, EMSC, GDACS, NASA, NOAA, MeteoAlarm, the Japan Meteorological Agency, UCDP, adsb.lol and Wikidata. Each is credited in the app with its licence. Aegis Terra is independent: none of them runs or endorses it.

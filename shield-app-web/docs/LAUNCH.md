@@ -113,5 +113,6 @@ Listed so nothing is forgotten; the backend session owns all of it, in `backend/
       `recordedSince` (#148) since 74cc685 (infra #780, 2026-12-16).
 - [x] The `shield` alerts provisioned (2026-12-16: 44 rules, Shield's 4 among them; test messages
       reached Telegram, Slack and email).
-- [ ] The client address kept end to end (section 1), checked with a request from outside: the
-      address the API limits by is the visitor's, not a proxy's.
+- [x] The client address kept end to end (section 1): the address the API limits by is the
+      visitor's, not a proxy's. Seen 2026-12-16 in the visitor count, which reads the same address:
+      two machines on different networks counted as two, a repeat visit as none.
