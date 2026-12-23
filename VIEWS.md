@@ -20,7 +20,7 @@ routes are those in `docs/ARCHITECTURE.md` §4. If a route changes there, update
 | Sources & attribution | From capsule menu | Sidebar "Sources" | `/sources` | `GET /v1/sources` | MVP |
 | Onboarding | First run, 3 cards | First run window | Landing hero at `/` (owner, 2026-11-19), replaces the cards | none | MVP |
 | Settings | From capsule | ⌘, window | `/settings` | (local) | MVP |
-| Ask (ADR 40) | Capsule button → takes over the sheet at medium | Toolbar button, ⌘K → inspector | Not built (web waits on the owner's queue) | `GET /v1/agent`, `POST /v1/agent/messages` (SSE), `DELETE /v1/agent/conversations/{id}` | MVP (last feature before release) |
+| Ask (ADR 40) | Capsule button → takes over the sheet at medium | Toolbar button, ⌘K → inspector | `/ask` (key 6): sidebar section, the map's sheet on a phone | `GET /v1/agent`, `POST /v1/agent/messages` (SSE), `DELETE /v1/agent/conversations/{id}` | MVP (last feature before release) |
 | Saved regions | Sheet header bookmark | Sidebar "Saved regions" | `/saved`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: none | **Phase 3, gated**; web built now |
 | Front line changes (Ukraine) | Map layer; headline in the sheet; detail as a sheet route | Map layer; card under the stat card; detail in the inspector | Same; off in production until VIINA answers | `GET /v1/front-line`, its shapes file | Opt-in layer |
 | Alert center | Sheet header bell | Sidebar "Alerts" | `/alerts`, browser-local (owner, 2026-11-19) | Phase 3 API (TBD); web: `/v1/stream` | **Phase 3, gated**; web built now |

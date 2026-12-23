@@ -1,0 +1,16 @@
+No sign-in is needed: the app has no accounts, no purchases and no ads.
+
+What it is: a live map of natural hazards from official and scientific sources, on iPhone, iPad and Mac. It needs a network connection. It does not ask for location or notification permission. It does not replace an emergency service, and says so in onboarding, on the Sources screen and under every event.
+
+Where to look:
+- The map: tap a marker for the event's detail, its source and its history.
+- Filters: hazard type, severity, kind and time.
+- Layers: extra layers, all off at first. Live flights appear only when the map is zoomed in.
+- Replay: the map as it was at an earlier time. The record begins on 13 December 2026.
+- Sources: every source with its licence, attribution and last check.
+- Ask: type a question such as "Any strong earthquakes today?". The question and the map's state go to our server and to Anthropic, whose Claude model writes the answer. A conversation is deleted from our server 24 hours after its last question. Ask is limited to about 20 questions an hour from one network, and rests until midnight UTC if the day's budget is spent.
+- Settings: local time or UTC, one switch that turns off crash reports and app-open counts, and the privacy page.
+
+Armed conflicts layer: off at first. It shows monthly research estimates from the Uppsala Conflict Data Program (CC BY 4.0) as places, dates and figures, with no images and no video. It is labelled as not live, and nothing in the app is sold or promoted around it.
+
+A layer that is switched off: "Front line changes" (places in Ukraine that changed hands, from published research data) is in the app but our server keeps it off, so it does not appear. It stays off until the data's owner confirms in writing that we may show it.

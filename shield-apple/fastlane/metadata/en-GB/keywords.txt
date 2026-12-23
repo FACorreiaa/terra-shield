@@ -1,0 +1,1 @@
+earthquake,volcano,tsunami,cyclone,hurricane,typhoon,flood,storm,wildfire,warning,seismic,disaster
