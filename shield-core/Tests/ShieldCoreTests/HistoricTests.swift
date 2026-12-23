@@ -350,7 +350,7 @@ enum HistoricFixture {
     /// out too dense for chips, the zoomed-in view is asked for at once, not at the next move.
     @Test func aZoomInWaitingOnACutShortAnswerIsAskedForWhenItArrives() async {
         let p = ScriptedProvider()
-        p.historicDelay = .milliseconds(80)
+        p.historicDelay = .milliseconds(500) // still in flight when settleMap returns, on a slow machine too
         p.historicAnswer = HistoricFixture.points([HistoricFixture.fortress], truncated: true)
         let m = model(p)
         m.showsHistoric = true
@@ -372,14 +372,14 @@ enum HistoricFixture {
         m.showsHistoric = true
         m.viewportDidChange(alps)
         await m.settle()
-        p.historicDelay = .milliseconds(80)
+        p.historicDelay = .milliseconds(500) // still in flight when settleMap returns, on a slow machine too
         let away = MapViewport(box: GeoBox(minLongitude: 20, minLatitude: 47, maxLongitude: 21, maxLatitude: 48), zoom: 9)
         m.viewportDidChange(away)
         for _ in 0..<200 where p.historicRequests.count < 2 { try? await Task.sleep(for: .milliseconds(2)) }
         p.historicAnswer = HistoricFixture.points([])
         m.viewportDidChange(alps)
         await m.settleMap()
-        try? await Task.sleep(for: .milliseconds(150))
+        try? await Task.sleep(for: .milliseconds(700)) // past when its answer would have come
         #expect(m.historic?.sites.count == 3)
         #expect(p.historicRequests.count == 2)
     }
