@@ -103,7 +103,7 @@ struct CountryView: View {
             switch overview.phase {
             case .notFound:
                 message("We have no boundary for this place.",
-                        detail: "Aegis Terra can only summarise countries it has borders for.")
+                        detail: "Evenwatch can only summarise countries it has borders for.")
             case .failed(let failure):
                 VStack(alignment: .leading, spacing: ShieldSpace.s3) {
                     message(failure.message, detail: nil, color: Color.danger)

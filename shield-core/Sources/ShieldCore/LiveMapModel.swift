@@ -1507,7 +1507,7 @@ public enum LoadFailure: Equatable, Sendable {
                 self = .offline
                 return
             case .cannotConnectToHost, .cannotFindHost, .timedOut, .dnsLookupFailed:
-                self = .unreachable("Shield’s server isn’t responding.")
+                self = .unreachable("Evenwatch’s server isn’t responding.")
                 return
             default:
                 break

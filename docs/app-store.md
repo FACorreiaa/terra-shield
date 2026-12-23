@@ -75,8 +75,8 @@ change both together, and again when another AI provider is switched on (ADR 40)
 - [ ] **The support page live in production.** Apple requires the support URL to lead to actual contact information. The
       owner chose the address on 2026-12-23. The page is its own web change, and needs a production web deploy, which the
       owner approves.
-- [ ] **Name and art** (DESIGN §11): clear the "Aegis Terra" name, confirm the art tool allows commercial use, sign off the
-      icon crop.
+- [ ] **Name and art** (DESIGN §11): clear the "Evenwatch" name, rename the two App Store Connect records, and
+      confirm the art tool allows commercial use. The owner approved the icon on 2026-12-23.
 - [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
 - [ ] **EU trader status**, and the countries to sell in.
 - [ ] **A gate on releases:** the `app-store` environment does not exist on GitHub yet, so nothing would hold a release for

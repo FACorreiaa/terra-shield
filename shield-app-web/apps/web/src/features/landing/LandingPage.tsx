@@ -29,7 +29,7 @@ function Hero(): ReactElement {
       <div className="relative mx-auto flex min-h-[calc(100svh-3rem)] max-w-3xl flex-col items-center justify-center gap-6 px-4 py-12 text-center">
         <img
           src="/brand/lockup-576.webp"
-          alt="Aegis Terra"
+          alt="Evenwatch"
           width={576}
           height={576}
           fetchPriority="high"

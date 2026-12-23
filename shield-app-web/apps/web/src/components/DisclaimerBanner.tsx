@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { cn } from "@/lib/utils.ts";
 
 /** The one copy of the permanent disclaimer (DESIGN.md §2, DECISIONS #12). */
-const DISCLAIMER = "Aegis Terra does not replace your national emergency service. Always follow official instructions.";
+const DISCLAIMER = "Evenwatch does not replace your national emergency service. Always follow official instructions.";
 
 interface DisclaimerBannerProps {
   /** `inline` sits in content (Sources, landing); `footer` closes an event or a page. */

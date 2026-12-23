@@ -1,4 +1,4 @@
-# Seeds the match profiles for Aegis Terra's bundle ids (BACKLOG S3.9, ADR 24). Run once before
+# Seeds the match profiles for Evenwatch's bundle ids (BACKLOG S3.9, ADR 24). Run once before
 # the first beta, and again after an entitlement change or a certificate renewal: the beta lane
 # only reads. MATCH_GIT_BASIC_AUTHORIZATION's token needs Contents: Read AND Write on
 # NorthAIProject/north-ios-certificates. Pattern: apps/aaru/.github/workflows/seed-signing.yml.

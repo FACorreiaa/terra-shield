@@ -4,7 +4,7 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { cn } from "@/lib/utils.ts";
 
-/** shadcn/ui Button, restyled onto Aegis Terra tokens (no hex, no default palette). */
+/** shadcn/ui Button, restyled onto Evenwatch tokens (no hex, no default palette). */
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-sm text-body font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50",
   {

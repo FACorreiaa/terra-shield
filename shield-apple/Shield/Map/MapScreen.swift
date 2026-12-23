@@ -1456,7 +1456,7 @@ struct MapScreen: View {
 
 // MARK: - Status capsule
 
-/// `AEGIS TERRA` · live dot · freshness (DESIGN.md §10 shells). Re-reads the clock every 10 s.
+/// `EVENWATCH` · live dot · freshness (DESIGN.md §10 shells). Re-reads the clock every 10 s.
 private struct StatusCapsule: View {
     let model: LiveMapModel
     /// iPhone: the wordmark gives its room to replay's time.
@@ -1470,7 +1470,7 @@ private struct StatusCapsule: View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             HStack(spacing: ShieldSpace.s2) {
                     if !(isNarrow && model.isReplaying) {
-                        Text("AEGIS TERRA")
+                        Text("EVENWATCH")
                             .font(ShieldFont.micro)
                             .tracking(ShieldTracking.micro)
                             .foregroundStyle(Color.muted)

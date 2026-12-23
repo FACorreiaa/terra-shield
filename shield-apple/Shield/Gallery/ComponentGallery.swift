@@ -256,7 +256,7 @@ struct ComponentGallery: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: ShieldSpace.s1) {
-                Text("AEGIS TERRA · COMPONENTS")
+                Text("EVENWATCH · COMPONENTS")
                     .font(ShieldFont.micro)
                     .tracking(ShieldTracking.micro)
                     .foregroundStyle(Color.faint)

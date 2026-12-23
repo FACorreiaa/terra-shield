@@ -23,7 +23,7 @@ struct CoverageNotice: View {
                 }
             } else {
                 Label {
-                    Text("Limited coverage: no official warning service for \(countryName) feeds Aegis Terra, so warnings may be missing.")
+                    Text("Limited coverage: no official warning service for \(countryName) feeds Evenwatch, so warnings may be missing.")
                         .foregroundStyle(Color.ink)
                 } icon: {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.warning)

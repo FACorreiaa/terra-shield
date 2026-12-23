@@ -31,7 +31,7 @@ test.describe("replay before our record, desktop", () => {
 
     await bar.getByRole("slider").fill("0");
     await expect(
-      page.getByText(/^Aegis Terra has no record of .+ \d\d:\d\d\. It began recording on .+ \d\d:\d\d\.$/u),
+      page.getByText(/^Evenwatch has no record of .+ \d\d:\d\d\. It began recording on .+ \d\d:\d\d\.$/u),
     ).toBeVisible();
     await expect(page.getByText(/No active events/u)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Zoom out", exact: true })).toHaveCount(1);

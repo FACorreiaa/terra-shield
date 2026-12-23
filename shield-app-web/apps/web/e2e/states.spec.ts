@@ -115,7 +115,7 @@ test.describe("monitor states", () => {
   test("says the server isn't responding when nothing answers", async ({ page }) => {
     await serve(page, (route) => route.abort());
     await page.goto("/map");
-    await expect(page.getByText("Shield’s server isn’t responding.").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Evenwatch’s server isn’t responding.").first()).toBeVisible({ timeout: 10_000 });
   });
 
   test("steps through the list in the order it is shown", async ({ page }) => {

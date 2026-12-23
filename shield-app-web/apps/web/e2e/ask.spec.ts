@@ -22,7 +22,7 @@ test.describe("ask, desktop", () => {
     const served = await serve(page);
     await page.goto("/map");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Ask" }).click();
-    await expect(page.getByText("go to Shield’s server and on to Claude")).toBeVisible();
+    await expect(page.getByText("go to Evenwatch’s server and on to Claude")).toBeVisible();
     await page.getByRole("button", { name: "What’s erupting right now?" }).click();
 
     const conversation = page.getByRole("list", { name: "Conversation" });

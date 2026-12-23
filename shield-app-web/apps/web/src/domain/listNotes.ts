@@ -32,7 +32,7 @@ const NOT_SAFETY = "Absence of data is not safety. Official warnings come from n
 
 /** A replayed minute from before Shield's record: no claim about what was active then. */
 function noRecordWords(then: string, begins: string): { title: string; note: string } {
-  return { title: `Aegis Terra has no record of ${then}. It began recording on ${begins}.`, note: NOT_SAFETY };
+  return { title: `Evenwatch has no record of ${then}. It began recording on ${begins}.`, note: NOT_SAFETY };
 }
 
 /**

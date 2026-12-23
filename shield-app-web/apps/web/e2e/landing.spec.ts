@@ -117,7 +117,7 @@ test.describe("landing on a phone", () => {
   test("leads with the lockup and the live map, counts the world, and loads no map", async ({ page }) => {
     const served = await serve(page);
     await page.goto("/");
-    await expect(page.getByRole("img", { name: "Aegis Terra" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Evenwatch" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Global hazard intelligence. Official sources, live.",
     );

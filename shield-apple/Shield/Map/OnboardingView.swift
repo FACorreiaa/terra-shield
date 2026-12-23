@@ -109,7 +109,7 @@ struct OnboardingView: View {
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(maxWidth: 260)
-                .accessibilityLabel("Aegis Terra")
+                .accessibilityLabel("Evenwatch")
             Text("Global hazard intelligence. Official sources, live.")
                 .font(ShieldFont.title)
                 .tracking(ShieldTracking.title)

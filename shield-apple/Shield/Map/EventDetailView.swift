@@ -282,14 +282,14 @@ private struct HeaderArt: View {
 
 // MARK: - Severity
 
-/// `SEVERITY · AEGIS / SOURCE`: the app's badge beside the source's value, verbatim and
+/// `SEVERITY · EVENWATCH / SOURCE`: the app's badge beside the source's value, verbatim and
 /// uncoloured (DESIGN.md §4), then why the app's level reads as it does.
 private struct SeverityBlock: View {
     let event: HazardEvent
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShieldSpace.s2) {
-            Text("SEVERITY · AEGIS / SOURCE")
+            Text("SEVERITY · EVENWATCH / SOURCE")
                 .font(ShieldFont.micro)
                 .tracking(ShieldTracking.micro)
                 .foregroundStyle(Color.faint)

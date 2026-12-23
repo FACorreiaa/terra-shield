@@ -33,7 +33,7 @@ function ServerPrivacy(): ReactElement {
         the service, and doesn’t store it.
       </p>
       <p>
-        To know how many people use Aegis Terra, the server counts the browsers that use the site each day. It combines
+        To know how many people use Evenwatch, the server counts the browsers that use the site each day. It combines
         your network address and your browser’s description with a random key that changes every day, and keeps the
         result only until the day ends. After that it keeps only the day’s total. Your network address is never stored,
         and the count can’t be traced back to you or linked to your visits on other days. It uses no cookies and nothing
@@ -78,8 +78,8 @@ function PrivacyPage(): ReactElement {
         <div className="flex flex-col gap-2">
           <h1 className="text-title text-ink">Privacy</h1>
           <p className="text-body text-ink">
-            Aegis Terra has no accounts and no ads, and nothing it collects can identify you. What you save stays on
-            your device.
+            Evenwatch has no accounts and no ads, and nothing it collects can identify you. What you save stays on your
+            device.
           </p>
           <p className="text-meta text-muted">Last updated 19 December 2026.</p>
         </div>
@@ -94,7 +94,7 @@ function PrivacyPage(): ReactElement {
             <Link to="/settings" className={LINK}>
               Settings
             </Link>
-            , or by clearing this site’s data in your browser. Aegis Terra sets no cookies.
+            , or by clearing this site’s data in your browser. Evenwatch sets no cookies.
           </p>
         </Part>
         <Part title="What our server sees">
@@ -116,7 +116,7 @@ function PrivacyPage(): ReactElement {
         </Part>
         <Part title="Notifications">
           <p>
-            Alerts are checked only while Aegis Terra is open in a browser tab. A notification is shown by your browser
+            Alerts are checked only while Evenwatch is open in a browser tab. A notification is shown by your browser
             from that tab, and only if you switch notifications on. Nothing about your regions is sent to us or to a
             push service.
           </p>
@@ -130,7 +130,7 @@ function PrivacyPage(): ReactElement {
             <Link to="/sources" className={LINK}>
               Sources
             </Link>
-            . Nothing you do in Aegis Terra is sent to them.
+            . Nothing you do in Evenwatch is sent to them.
           </p>
         </Part>
       </main>

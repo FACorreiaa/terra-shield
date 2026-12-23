@@ -13,7 +13,7 @@ function blocker(permission: NotifyPermission): string | undefined {
     return "This browser can’t show notifications.";
   }
   return permission === "denied"
-    ? "This browser blocks notifications from Aegis Terra. Allow them in its site settings to get them."
+    ? "This browser blocks notifications from Evenwatch. Allow them in its site settings to get them."
     : undefined;
 }
 

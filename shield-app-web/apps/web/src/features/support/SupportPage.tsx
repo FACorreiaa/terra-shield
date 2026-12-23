@@ -23,7 +23,7 @@ function SupportPage(): ReactElement {
           <h1 className="text-title">Support</h1>
           <p>
             For a question, a problem or a correction, on the web or in the iPhone, iPad and Mac apps, write to{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}?subject=Aegis%20Terra`} className={LINK}>
+            <a href={`mailto:${SUPPORT_EMAIL}?subject=Evenwatch`} className={LINK}>
               {SUPPORT_EMAIL}
             </a>
             .

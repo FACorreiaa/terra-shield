@@ -60,7 +60,7 @@ an official warning feed covers the country (`coverage`).
 - **Refresh:** a timeline entry every 30 minutes (`.after`), well inside WidgetKit's daily reload
   budget; the API's own caching absorbs it. A failed fetch keeps the last entry and says how old
   it is, as the map does; it never blanks the widget.
-- **Tap targets:** a URL scheme (`aegisterra://country/PT`, `aegisterra://event/<id>`) handled by
+- **Tap targets:** a URL scheme (`evenwatch://country/PT`, `evenwatch://event/<id>`) handled by
   `onOpenURL` in the app, which has no deep links today. This is new app surface and needs its own
   small step (and tests for the parsing).
 - **W3 "Near me"** adds location in the widget (`NSWidgetWantsLocation`, the person's location
@@ -124,5 +124,5 @@ an official warning feed covers the country (`coverage`).
 - Is "the place I watch" the right question, or is it something else (a hazard type, the world's
   extremes)?
 - Country first, or "near me" first?
-- The URL scheme's name (`aegisterra://` follows the UI name; the bundle is `shield`).
+- The URL scheme's name (`evenwatch://` follows the UI name; the bundle is `shield`).
 - When to add the extension's signing to Khepri's fastlane.

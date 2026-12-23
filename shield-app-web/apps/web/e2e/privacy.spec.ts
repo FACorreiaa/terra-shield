@@ -16,7 +16,7 @@ test.describe("privacy", () => {
     await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
     await expect(
       page.getByText(
-        "Aegis Terra has no accounts and no ads, and nothing it collects can identify you. What you save stays on your device.",
+        "Evenwatch has no accounts and no ads, and nothing it collects can identify you. What you save stays on your device.",
       ),
     ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
@@ -35,7 +35,7 @@ test.describe("privacy", () => {
     await expect(page.getByText(/^Ask, the question box, is off\./u)).toBeVisible();
     // The API's daily count (ADR 42): said in full, since the header promises nothing that can identify you.
     await expect(
-      page.getByText(/^To know how many people use Aegis Terra, the server counts the browsers/u),
+      page.getByText(/^To know how many people use Evenwatch, the server counts the browsers/u),
     ).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((each) => each.id)).toStrictEqual([]);

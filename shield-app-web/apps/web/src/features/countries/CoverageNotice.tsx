@@ -38,7 +38,7 @@ function CoverageNotice({ countryName, coverage, sources }: CoverageNoticeProps)
         )}
         {covered
           ? `Official warnings cover ${countryName}.`
-          : `Limited coverage: no official warning service for ${countryName} feeds Aegis Terra, so warnings may be missing.`}
+          : `Limited coverage: no official warning service for ${countryName} feeds Evenwatch, so warnings may be missing.`}
       </p>
       {names.length === 0 ? undefined : <p className="text-muted">{`Sources: ${LIST.format(names)}.`}</p>}
       <p className="text-muted">Absence of data is not safety.</p>

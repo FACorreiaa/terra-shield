@@ -6,7 +6,7 @@ import SwiftUI
 struct DisclaimerBanner: View {
     enum Style { case inline, footer }
 
-    static let text = "Aegis Terra does not replace your national emergency service. Always follow official instructions."
+    static let text = "Evenwatch does not replace your national emergency service. Always follow official instructions."
 
     var style: Style = .inline
     @Environment(\.dynamicTypeSize) private var typeSize

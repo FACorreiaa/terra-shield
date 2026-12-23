@@ -472,7 +472,7 @@ enum ReplayFixture {
         await m.settle()
         #expect(m.replayIsBeforeRecord && m.countedSnapshot == nil && m.recordedSince == since)
         #expect(ReplayWords.noRecord(at: m.replay!.at, since: since)
-                == "Aegis Terra has no record of 30 Nov, 18:00 UTC. It began recording on 3 Dec, 10:25 UTC.")
+                == "Evenwatch has no record of 30 Nov, 18:00 UTC. It began recording on 3 Dec, 10:25 UTC.")
         #expect(ReplayWords.noRecordBefore(since) == "No record before 3 Dec, 10:25 UTC.")
 
         // Once the record covers the 90 days the server leaves the field out.
