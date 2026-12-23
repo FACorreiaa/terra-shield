@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as AppAlertsRouteImport } from './routes/_app.alerts'
 import { Route as AppAskRouteImport } from './routes/_app.ask'
 import { Route as AppMapRouteImport } from './routes/_app.map'
@@ -37,6 +38,11 @@ const AppRoute = AppRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAlertsRoute = AppAlertsRouteImport.update({
@@ -103,6 +109,7 @@ const AppSavedNewRoute = AppSavedNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/alerts': typeof AppAlertsRoute
   '/ask': typeof AppAskRoute
   '/map': typeof AppMapRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/alerts': typeof AppAlertsRoute
   '/ask': typeof AppAskRoute
   '/map': typeof AppMapRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/privacy': typeof PrivacyRoute
+  '/support': typeof SupportRoute
   '/_app/alerts': typeof AppAlertsRoute
   '/_app/ask': typeof AppAskRoute
   '/_app/map': typeof AppMapRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/privacy'
+    | '/support'
     | '/alerts'
     | '/ask'
     | '/map'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/privacy'
+    | '/support'
     | '/alerts'
     | '/ask'
     | '/map'
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/privacy'
+    | '/support'
     | '/_app/alerts'
     | '/_app/ask'
     | '/_app/map'
@@ -206,6 +218,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   PrivacyRoute: typeof PrivacyRoute
+  SupportRoute: typeof SupportRoute
   CIso2Route: typeof CIso2Route
   EIdRoute: typeof EIdRoute
 }
@@ -231,6 +244,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/alerts': {
@@ -352,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   PrivacyRoute: PrivacyRoute,
+  SupportRoute: SupportRoute,
   CIso2Route: CIso2Route,
   EIdRoute: EIdRoute,
 }

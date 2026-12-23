@@ -67,7 +67,7 @@ work, and the policy blocks nothing.
       `vp preview` sends the same ones, so the e2e suite runs under the policy.
 - [x] **`og:image` absolute** (`index.html`), on the production address.
 - [x] **`robots.txt`** and a sitemap of the public pages (`/`, `/map`, `/countries`, `/sources`,
-      `/privacy`): indexed from day one on `https://aegis.facorreia.com` only (owner, 2026-12-16). Both
+      `/privacy`, `/support`): indexed from day one on `https://aegis.facorreia.com` only (owner, 2026-12-16). Both
       `pages.dev` addresses send `X-Robots-Tag: noindex` (`hosting/headers.ts`).
 - [x] **Smoke test on the real addresses** at 390 and 1280 px, with the browser console open
       (2026-12-16: landing, map, sources, privacy and replay; every API call 200, no console errors).

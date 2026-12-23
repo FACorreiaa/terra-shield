@@ -23,7 +23,17 @@ test.describe("content security policy", () => {
     expect(policy).toContain("frame-ancestors 'none'");
   });
 
-  for (const path of ["/", "/map", "/countries", "/saved/new", "/ask", "/sources", "/settings", "/privacy"]) {
+  for (const path of [
+    "/",
+    "/map",
+    "/countries",
+    "/saved/new",
+    "/ask",
+    "/sources",
+    "/settings",
+    "/privacy",
+    "/support",
+  ]) {
     test(`blocks nothing the app needs on ${path}`, async ({ page }) => {
       const reports = blocked(page);
       await page.goto(path);

@@ -340,6 +340,8 @@ alerts through a short drop, Replay). Where a slice differs from the plan below,
 ### Launch (web first, ADR 22)
 
 - [x] **Privacy page** (`/privacy`), linked from the footer and Settings, and a 1200×630 PNG share image.
+- [x] **Support page** (`/support`), linked from the footer: the public contact address (owner, 2026-12-23), which the App Store
+      asks for.
 - [x] **Cloudflare Pages** deploy workflow and security headers. The API is called cross-origin on
       its own hostname; Pages serves files only and never passes `/v1` on.
 - [ ] Everything else before strangers: [LAUNCH.md](LAUNCH.md).
