@@ -8,8 +8,8 @@ Where to look:
 - Layers: extra layers, all off at first. Live flights appear only when the map is zoomed in.
 - Replay: the map as it was at an earlier time. The record begins on 13 December 2026.
 - Sources: every source with its licence, attribution and last check.
-- Ask: type a question such as "Any strong earthquakes today?". The question and the map's state go to our server and to Anthropic, whose Claude model writes the answer. A conversation is deleted from our server 24 hours after its last question. Ask is limited to about 20 questions an hour from one network, and rests until midnight UTC if the day's budget is spent.
-- Settings: local time or UTC, one switch that turns off crash reports and app-open counts, and the privacy page.
+- Ask: type a question such as "Any strong earthquakes today?". The question and the map's state go to our server and to Anthropic, whose Claude model writes the answer. Before the first question, the app says so and asks: Continue sends it, Not now sends nothing. A conversation is deleted from our server 24 hours after its last question. Ask is limited to about 20 questions an hour from one network, and rests until midnight UTC if the day's budget is spent.
+- Settings: local time or UTC, one switch that turns off crash reports and app-open counts, the privacy page, and a way to contact us.
 
 Armed conflicts layer: off at first. It shows monthly research estimates from the Uppsala Conflict Data Program (CC BY 4.0) as places, dates and figures, with no images and no video. It is labelled as not live, and nothing in the app is sold or promoted around it.
 

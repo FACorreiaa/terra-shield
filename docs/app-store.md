@@ -27,12 +27,15 @@ person?** No, for every type: there are no accounts, and nothing sent carries an
 |---|---|---|
 | Diagnostics → Crash Data | Sentry crash and error reports | App Functionality |
 | Diagnostics → Performance Data | Sentry also reports app hangs (`enableAppHangTracking`) | App Functionality |
+| Diagnostics → Other Diagnostic Data | The device model and system version sent with a crash report | App Functionality |
 | Usage Data → Product Interaction | PostHog: installed, updated, opened, backgrounded. Ask: the view, filters, layers and open event sent with a question | Analytics, App Functionality |
+| Usage Data → Other Usage Data | Sent with PostHog's counts: app version, device model, system version, language, region, time zone, screen size | Analytics |
 | Identifiers → Device ID | PostHog's random number, made on the device and replaced by a reinstall | Analytics |
 | User Content → Other User Content | The text of a question to Ask, which our server keeps for 24 hours and Anthropic receives. Apple names this type for free-form text | App Functionality |
 
-The last row, Performance Data and Ask's part of Product Interaction are new: S3.10 listed crash data, product
-interaction and device ID, before Ask was counted.
+S3.10 listed only crash data, product interaction and device ID. Ask's questions and app hangs were added on 2026-12-23.
+So were the two "Other" rows: the Sentry and PostHog kits declare them in their own privacy manifests, and Xcode's privacy
+report adds every manifest up, so the label should not say less.
 
 **Not declared, and why:**
 - **Location:** the app never asks for it. The map area it requests is the view, not where the person is.
@@ -71,7 +74,7 @@ change both together, and again when another AI provider is switched on (ADR 40)
 **Owner**
 - [ ] **The support page live in production.** Apple requires the support URL to lead to actual contact information. The
       owner chose the address on 2026-12-23. The page is its own web change, and needs a production web deploy, which the
-      owner approves. The app needs a link to it too (guideline 1.5).
+      owner approves.
 - [ ] **Name and art** (DESIGN §11): clear the "Aegis Terra" name, confirm the art tool allows commercial use, sign off the
       icon crop.
 - [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
@@ -80,12 +83,12 @@ change both together, and again when another AI provider is switched on (ADR 40)
       approval. Create it with a required reviewer.
 
 **Code**
-- [ ] **Ask's permission step.** Guideline 5.1.2(i) wants a clear notice and explicit permission before personal data is
-      shared with a third-party AI. A question is free text and can hold personal data. The Apple app sends the first
-      question to Anthropic with no such step. Proposed: once, before the first question, say what is sent and to whom,
-      with "Continue" and "Not now". The wording is the owner's. The review notes then mention it.
-- [ ] **Privacy manifest.** The app stores settings in `UserDefaults`, which Apple lists among the APIs that need a declared
-      reason, and the repository has no `PrivacyInfo.xcprivacy`. Add one that matches section 2.
+- [x] **Ask's permission step** (2026-12-23, owner's wording). Guideline 5.1.2(i) wants explicit permission before personal
+      data is shared with a third-party AI. The first question waits behind a notice that says what is sent and to whom,
+      with Continue and Not now (DESIGN §10.9).
+- [x] **Privacy manifest** (2026-12-23): `shield-apple/Shield/PrivacyInfo.xcprivacy`, matching section 2, with the declared
+      reason for `UserDefaults`. Change the two together.
+- [x] **A support link in the app** (2026-12-23): Settings → Contact us.
 
 **Then**
 - [ ] **Screenshots:** iPhone, iPad 13-inch (2064 × 2752) and Mac (2880 × 1800), one to ten each, no transparency. Real data
