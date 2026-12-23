@@ -89,7 +89,7 @@ function SettingsView(): ReactElement {
         <div className="flex items-center gap-3">
           <img src="/brand/lockup-576.webp" alt="" width={576} height={576} loading="lazy" className="size-20" />
           <div className="flex flex-col">
-            <p className="text-body font-semibold text-ink">Aegis Terra</p>
+            <p className="text-body font-semibold text-ink">Evenwatch</p>
             <p className="font-mono text-meta text-muted">Build {BUILD}</p>
           </div>
         </div>

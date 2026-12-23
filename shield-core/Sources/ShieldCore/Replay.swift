@@ -138,10 +138,10 @@ public enum ReplayWords {
         Freshness.dayAndClock(at, style: style)
     }
 
-    /// Before Shield's record: "Aegis Terra has no record of 6 Dec, 14:00 UTC. It began recording on
+    /// Before Shield's record: "Evenwatch has no record of 6 Dec, 14:00 UTC. It began recording on
     /// 13 Dec, 11:25 UTC." (agreed with the web, VIEWS.md W10 part 3).
     public static func noRecord(at: Date, since: Date, style: TimeStyle = .utc) -> String {
-        "Aegis Terra has no record of \(time(at, style: style)). It began recording on \(time(since, style: style))."
+        "Evenwatch has no record of \(time(at, style: style)). It began recording on \(time(since, style: style))."
     }
 
     /// The bar's line, in place of `areasNote`, while it stands before the record.

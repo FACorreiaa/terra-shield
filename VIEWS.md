@@ -1,6 +1,6 @@
-# Aegis Terra — Views
+# Evenwatch — Views
 
-This file lists the surfaces and the component catalog. `DESIGN.md` says what Aegis Terra should feel like; this file says
+This file lists the surfaces and the component catalog. `DESIGN.md` says what Evenwatch should feel like; this file says
 what gets built, what each component takes, which API route backs it, and in what order.
 
 `docs/DECISIONS.md` bounds everything here: two severities never merged, `kind` on every
@@ -203,7 +203,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
 5. **S3.5 Detail.** `EventSheet`/`EventInspector`, `KeyFigures`, `RevisionTimeline`, and the
    type backgrounds (DESIGN §12). *Built (2026-11-19), as `EventDetailView`:*
    - Order per §10.3: header (glyph in shape, title, every country as a link to its overview),
-     `SEVERITY · AEGIS / SOURCE` with the source text wrapping beside the badge, the backend's
+     `SEVERITY · EVENWATCH / SOURCE` with the source text wrapping beside the badge, the backend's
      labels ("Rated by wind speed · 241 km/h", "Rated by burned area · 48,484 ha", "Prescribed
      burn") and one line on why, kind + status + times, the source's summary, key figures,
      Show on map, the source block, the timeline, the disclaimer and Share.
@@ -387,7 +387,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        keyboard over the sheet at full height still needs a check on a real phone.
    - **W5, part 1: event detail.** `EventDetailView` after `EventDetailView.swift`, in the
      inspector on a wide screen and in the sheet on a phone. Sections in order: what and where (marker,
-     title, every country, location note, the type's art at 30% under a vignette), `SEVERITY · AEGIS /
+     title, every country, location note, the type's art at 30% under a vignette), `SEVERITY · EVENWATCH /
      SOURCE`, kind with status and times, the source's summary, key figures, the area on a small
      still map with "Show on map", the full source badge with "Open official source", the timeline,
      then the disclaimer and Share. The selection lives in the address (`?event=<id>` on every
@@ -633,7 +633,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        app icon.
      - **Error page** (launch prep, 2026-12-12; new words for the owner's verdict): a part that
        fails to draw shows, in its own place (a sidebar section, the sheet, a whole page), "Error",
-       "This part of Aegis Terra couldn’t be shown.", "Try again" and "Open the live map" (a reload
+       "This part of Evenwatch couldn’t be shown.", "Try again" and "Open the live map" (a reload
        onto the map). It replaces the router's default, which shows the raw error with an
        exclamation mark.
      - **Settings and Alerts not in the header or footer yet.** They arrive with W9; no link goes
@@ -671,7 +671,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Notifications** (W9 part 3): one line for this browser's permission. "Not asked yet.
        Switch them on for a saved region, on its page, and this browser will ask." / "Allowed in
        this browser. Each saved region chooses whether to notify, on its own page." / "Blocked in
-       this browser’s site settings for Aegis Terra." / "This browser can’t show notifications."
+       this browser’s site settings for Evenwatch." / "This browser can’t show notifications."
      - **About:** the lockup, "Build" and the commit, and the credits: OpenFreeMap © OpenMapTiles
        Data from OpenStreetMap, Natural Earth when the map can't load, and each source's credit on
        Sources.
@@ -732,7 +732,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      words, for the owner's verdict:
      - **Only while a tab is open.** The tab holding the live stream judges each change against
        the saved regions; there is no push. The center says so in its header ("Alerts are checked
-       while Aegis Terra is open in a browser tab."), and so does each region's Alerts section.
+       while Evenwatch is open in a browser tab."), and so does each region's Alerts section.
      - **What alerts:** a new event in a region, one seen for the first time after the region was
        seeded, one raised above the severity last seen for it, or one that becomes an official
        warning, each through the region's filters and its alert preferences (default: severe and
@@ -742,7 +742,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        page just opened, a laptop asleep) are labelled "While you were away" and never notify. A
        shorter drop's replay counts as live, so an extreme warning during a 5-second drop still
        notifies (W10, part 2). After a reset, within a day, one notice: "Some changes may have been
-       missed while Aegis Terra wasn’t connected." A replayed row shows when the source last updated the event, not when the tab heard
+       missed while Evenwatch wasn’t connected." A replayed row shows when the source last updated the event, not when the tab heard
        it.
      - **A region edited** (its area or filters) is seeded again silently, as a new one. A seed
        the server cut short (over 2,000 events) alerts only events created after it.
@@ -758,11 +758,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        alerts go before an unread extreme one.
      - **Screen readers** hear a new alert on any page, politely: "New alert: {title}, {region}".
      - **Preferences** on each region's page, under "Alerts" ("Which changes here become alerts.
-       Alerts are checked while Aegis Terra is open in a browser tab."): minimum severity and
+       Alerts are checked while Evenwatch is open in a browser tab."): minimum severity and
        kinds, "Browser notifications", "Quiet hours" (22:00–07:00 when first switched on, From /
        To), and "Extreme alerts come through quiet hours". The browser asks for permission only
        when notifications are switched on; blocked or unsupported, the switch says why ("This
-       browser blocks notifications from Aegis Terra. Allow them in its site settings to get
+       browser blocks notifications from Evenwatch. Allow them in its site settings to get
        them." / "This browser can’t show notifications."). Quiet hours hold back the browser's
        notification only; the alert is still in the center.
      - **Notification:** the event's title, then "{severity} · {kind} · {region}"; clicking it
@@ -822,7 +822,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        page gives the source's own time (ADR 39), so the two can differ.
      - **Areas aren't drawn differently.** Dashes already mean a forecast; the bar's line says it.
      - **Before our record** (it began on 2026-12-13, `recordedSince`): an empty frame says nothing about
-       what was active, so the list reads "Aegis Terra has no record of {time}. It began
+       what was active, so the list reads "Evenwatch has no record of {time}. It began
        recording on {time}." (agreed with the apps), the counts are dashes, and the bar's line is "No
        record before {time}." ("No record" on the one-row bar), in `warning`. The bar keeps its ranges. The list offers "Back to live" and no reset or zoom out:
        neither would find anything. Goes by itself once the record covers 90 days.
@@ -849,7 +849,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        - **Before our record** (2026-12-16): the web's words and rules, from `recordedSince`.
    - **Privacy** (`/privacy`; 2026-12-16: "The site is delivered through Cloudflare", no longer "the
      site and our server": the API isn't behind Cloudflare), a page of the site like the landing page, with no map: linked from the
-     footer and from Settings' "On this device". New words, for the owner's verdict: "Aegis Terra has no
+     footer and from Settings' "On this device". New words, for the owner's verdict: "Evenwatch has no
      accounts, no tracking and no ads. What you save stays in this browser.", then what is kept in
      this browser (and that it sets no cookies), what the server sees (the view and filters asked
      for; the network address, used only against overload and not stored), who else sees requests
@@ -1019,8 +1019,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
 - **Cluster status split.** With resolved events included, `/v1/events` clusters count active and
   resolved together, so the strip shows "–" at low zoom. A per-cluster resolved count would let it
   show real numbers (asked of the backend, 2026-11-19).
-- **App icon crop.** Owner sign-off on the shield crop on `canvas` (DESIGN §11).
-- **Trademark / licence** for "Aegis Terra" and the AI-generated art, before M4 store submission.
+- **Owl mascot.** Final art, then it replaces the Sentinel on onboarding and empty screens (DESIGN §11).
+- **Trademark / licence** for "Evenwatch" and the AI-generated art, before M4 store submission.
 - **Pointers for the backend session** (not edited from the design session):
   ARCHITECTURE "Clients → Design tokens" should point to `design/tokens.json` + `DESIGN.md`, and
   BACKLOG S3.1 should name the token generator copy and the app-icon crop.

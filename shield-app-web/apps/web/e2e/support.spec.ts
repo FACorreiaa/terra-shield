@@ -11,7 +11,7 @@ test("support gives a contact address, from the footer, at phone width", async (
   // The App Store's support URL must lead to a real contact (S4.1).
   await expect(page.getByRole("link", { name: "fernando@facorreia.com" })).toHaveAttribute(
     "href",
-    "mailto:fernando@facorreia.com?subject=Aegis%20Terra",
+    "mailto:fernando@facorreia.com?subject=Evenwatch",
   );
   await expect(page.getByText(/^This address is not for emergencies\./u)).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();

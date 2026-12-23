@@ -7,7 +7,7 @@ import type { BasemapPalette } from "./basemapPalette.ts";
 import { BLEND, palette } from "./basemapPalette.ts";
 
 /**
- * The Aegis Terra basemap (DESIGN.md §9): OpenFreeMap's OpenMapTiles vector tiles under a quiet
+ * The Evenwatch basemap (DESIGN.md §9): OpenFreeMap's OpenMapTiles vector tiles under a quiet
  * navy style built from tokens, so the hazard layer is the loudest thing on screen. Water is a step
  * darker than land, admin-0 borders are `hairline`, labels `faint`, no roads below z8, no POIs.
  * OpenFreeMap allows commercial use without a key; a customised style must be self-hosted, which

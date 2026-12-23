@@ -77,7 +77,7 @@ liveTest.describe("alerts, phone", () => {
     const extreme = page.getByRole("link", { name: /M 7\.9 - Extreme/u });
     await expect(severe).toContainText("Family in Chile");
     await expect(severe).toContainText("Unread.");
-    await expect(page.getByText("Alerts are checked while Aegis Terra is open in a browser tab.")).toBeVisible();
+    await expect(page.getByText("Alerts are checked while Evenwatch is open in a browser tab.")).toBeVisible();
     expect(await violations(page)).toStrictEqual([]);
 
     // An extreme alert stays unread until it is opened.

@@ -23,11 +23,11 @@ struct CountryWidgetView: View {
             message("Watched country", "Choose a country: touch and hold the widget, then Edit Widget.")
             #endif
         case .noAPI:
-            message("No live data", "This build of Aegis Terra has no server to read from.")
+            message("No live data", "This build of Evenwatch has no server to read from.")
         case .unknownCountry:
-            message("Not covered", "Aegis Terra has no data for this country.")
+            message("Not covered", "Evenwatch has no data for this country.")
         case .unavailable:
-            message("Can’t reach Aegis Terra", "It will try again later.")
+            message("Can’t reach Evenwatch", "It will try again later.")
         }
     }
 

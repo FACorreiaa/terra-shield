@@ -2,7 +2,7 @@
 
 // TestFlight. A separate app (bundle id + .beta) that talks to the production API.
 APP_BUNDLE_ID = com.fernandocorreia.shield.beta
-APP_DISPLAY_NAME = Aegis Terra Beta
+APP_DISPLAY_NAME = Evenwatch Beta
 APP_ICON_NAME = AppIcon
 // The production API (S3.9a, live since 2026-12-13). `$()` keeps `//` from starting a comment.
 API_BASE_URL = https:/$()/shield-api.facorreia.com

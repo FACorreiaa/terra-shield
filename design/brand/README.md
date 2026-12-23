@@ -1,4 +1,20 @@
-# Aegis Terra brand assets
+# Brand assets
+
+## Evenwatch (current, owner 2026-12-23)
+
+| Path | What | Exported to |
+|---|---|---|
+| `evenwatch/icon.svg` | The mark on opaque `#080E1A` | `AppIcon.appiconset` (every size), the web's `favicon.png` and `apple-touch-icon.png` |
+| `evenwatch/lockup.svg` | The mark above the word "Evenwatch", transparent | `BrandLockup.imageset`, the web's `brand/lockup*.webp` and `brand/og.png` |
+| `evenwatch/mark.svg` | The mark alone, transparent | Nothing yet |
+
+The mark is redrawn by hand from a concept made with Gemini. The word is Figtree SemiBold turned into outlines; Figtree is
+under the SIL Open Font License 1.1, which allows logos. Apple's SF fonts are not licensed for that. Export with
+`rsvg-convert -w <px>`; app icons must have no alpha channel.
+
+## Aegis Terra (the name until 2026-12-23)
+
+The logo is retired. The Sentinel stays in the apps until the owl mascot replaces it; the backgrounds stay in use.
 
 These files were imported on 2026-11-16 from the owner's asset pack
 (`~/Downloads/Aegis_Terra_Complete_Asset_Library`, manifest v1.1). The sha256 of every copied
@@ -7,7 +23,7 @@ what is here.
 
 | Path | What | Use |
 |---|---|---|
-| `logo/Aegis_Terra_Original_Logo_Transparent.png` | Full lockup: chrome shield, globe, orbit, "AEGIS TERRA" wordmark, 1254² transparent | Onboarding, About, landing hero, marketing. The app icon and nav mark are a **crop of the shield without the wordmark** on opaque `#080E1A` |
+| `logo/Aegis_Terra_Original_Logo_Transparent.png` | Full lockup: chrome shield, globe, orbit, "AEGIS TERRA" wordmark, 1254² transparent | Retired; not used anywhere |
 | `mascot/…_Version_B_User_Reference.png` | Sentinel, canonical pose | Onboarding, empty states, About, marketing |
 | `mascot/…_Version_A.png` | Sentinel, alternate render | Marketing only |
 | `backgrounds/01_Orbital_Earth.{svg,png}` | Wireframe globe + orbit, starfield | Onboarding / About / landing hero |
@@ -30,7 +46,5 @@ Use the SVG backgrounds in the apps (they are small and scale cleanly). The PNGs
 
 The logo, mascot and backgrounds are AI-generated originals made for this project. Before the
 App Store submission (BACKLOG M4):
-- clear the "Aegis Terra" name and mark in the target stores and markets.
+- clear the "Evenwatch" name and mark in the target stores and markets.
 - confirm the generation tool's terms allow commercial use of the art.
-
-The app icon crop needs the owner's sign-off.

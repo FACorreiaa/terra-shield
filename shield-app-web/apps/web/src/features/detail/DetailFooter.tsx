@@ -24,7 +24,7 @@ async function copied(link: string): Promise<Copy> {
   }
 }
 
-/** The disclaimer, then Share: the event's own address on Aegis Terra, `/e/<id>`, copied. */
+/** The disclaimer, then Share: the event's own address on Evenwatch, `/e/<id>`, copied. */
 function DetailFooter({ eventId }: { eventId: string }): ReactElement {
   const [copy, setCopy] = useState<Copy>("idle");
   const share = useCallback(() => {

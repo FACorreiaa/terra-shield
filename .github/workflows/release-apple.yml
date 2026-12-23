@@ -1,6 +1,6 @@
-# Aegis Terra iOS + macOS release pipeline (BACKLOG S3.9). Every lane builds and uploads twice:
+# Evenwatch iOS + macOS release pipeline (BACKLOG S3.9). Every lane builds and uploads twice:
 # iPhone/iPad, then the Mac. Pattern: apps/aaru/.github/workflows/release-apple.yml.
-#   "CI apple" green on main -> TestFlight builds of Aegis Terra Beta (beta lane, internal)
+#   "CI apple" green on main -> TestFlight builds of Evenwatch Beta (beta lane, internal)
 #   manual dispatch          -> App Store release or hotfix, gated by the GitHub environment
 #                               "app-store" (give it a required reviewer)
 #
@@ -48,7 +48,7 @@ jobs:
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
-    name: TestFlight (Aegis Terra Beta)
+    name: TestFlight (Evenwatch Beta)
     runs-on: macos-15
     timeout-minutes: 120 # two archives: iOS, then macOS
     steps:

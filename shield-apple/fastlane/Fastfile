@@ -1,9 +1,9 @@
-# Aegis Terra (Shield) release lanes (BACKLOG S3.9). One multiplatform target, shipped to
+# Evenwatch (Shield) release lanes (BACKLOG S3.9). One multiplatform target, shipped to
 # iPhone/iPad and to the Mac: every lane runs once per entry of PLATFORMS.
 # Pattern: apps/aaru/aaru-ios/fastlane/Fastfile.
 #
-#   beta         Beta config ("Aegis Terra Beta", bundle id + .beta) -> TestFlight, internal testers
-#   release      Release config ("Aegis Terra") -> App Store, phased, submitted for review
+#   beta         Beta config ("Evenwatch Beta", bundle id + .beta) -> TestFlight, internal testers
+#   release      Release config ("Evenwatch") -> App Store, phased, submitted for review
 #   hotfix       Release config -> App Store, not phased
 #   seed_signing creates (or reissues) Shield's App Store profiles in the match repo it shares
 #                with Khepri, Aaru and ScanItNow (ADR 24). Run once before the first beta and

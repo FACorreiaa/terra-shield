@@ -1,8 +1,8 @@
-# Aegis Terra Web — Implementation Plan
+# Evenwatch Web — Implementation Plan
 
 > **For agentic workers:** use superpowers:executing-plans (or subagent-driven-development) slice by slice. Steps use `- [ ]`.
 
-**Goal:** Build a complete, production-grade Aegis Terra web dashboard in `shield-app-web/`. It mirrors the iOS/macOS app's design and behaviour, consumes the Go API, and runs locally.
+**Goal:** Build a complete, production-grade Evenwatch web dashboard in `shield-app-web/`. It mirrors the iOS/macOS app's design and behaviour, consumes the Go API, and runs locally.
 
 **Architecture:** React 19 + TanStack Router/Query on Vite+ (ADR 19). MapLibre GL JS 6 draws an OpenFreeMap vector basemap restyled from tokens, with globe/flat projection. Pure domain logic is ported from `shield-core` with matching tests. One SSE stream per browser is shared across tabs. Saved regions and the Alert center are browser-local.
 
@@ -44,7 +44,7 @@ The owner made the web app the first thing to launch (ADR 22, 2026-11-19), so it
 
 - **Copy is verbatim from DESIGN §2.**
   - Kind words: **Observed**, **Official warning**, **Forecast**, **Satellite heat detection**.
-  - Disclaimer: _"Aegis Terra does not replace your national emergency service. Always follow official instructions."_ It has one source: `DisclaimerBanner`.
+  - Disclaimer: _"Evenwatch does not replace your national emergency service. Always follow official instructions."_ It has one source: `DisclaimerBanner`.
   - Never use exclamation marks, emoji, "No threats", or "fire" for a FIRMS detection.
 - **Two severities, never merged.** The badge reads `▲ Severe · GDACS Orange`. With no source value it reads "Source: no level".
 - **Severity encoding is always colour + shape + word.** Kind changes form, never colour.
@@ -161,7 +161,7 @@ alerts through a short drop, Replay). Where a slice differs from the plan below,
 
 - [x] **`useBreakpoint`:** the split is at 1024 px.
 - [x] **DesktopShell** (≥ 1024, after Mac.dc.html):
-  - Sidebar 240–260 px: nav mark + `AEGIS TERRA` micro, nav (Monitor, Countries, Saved regions, Alerts with an unread badge), the section body (Monitor: search + list; Countries: searchable list), Sources pinned at the bottom with the overall health dot.
+  - Sidebar 240–260 px: nav mark + `EVENWATCH` micro, nav (Monitor, Countries, Saved regions, Alerts with an unread badge), the section body (Monitor: search + list; Countries: searchable list), Sources pinned at the bottom with the overall health dot.
   - Map canvas with `StatStrip` top-left, `FilterChips` top-centre and `MapControls` top-right (layers, locate, fit world, zoom ±), all on `floating` material.
   - Right `Inspector`, 320–380 px, floating material, toggle `i`.
 - [x] **MobileShell** (< 1024, after Main.dc.html): `StatusCapsule` + chips on top, plus a `BottomSheet`.
@@ -218,7 +218,7 @@ alerts through a short drop, Replay). Where a slice differs from the plan below,
 
 - [x] **`EventDetailView`** (inspector / sheet large; deep link `/e/$id`), per §10.3 and the accepted S3.5 deviations:
   - Header: glyph in shape, title, every country as a link; type art at 30% under a vignette (Precipitation / Wildfire SVG).
-  - `SEVERITY · AEGIS / SOURCE` row; rating labels and provisional note.
+  - `SEVERITY · EVENWATCH / SOURCE` row; rating labels and provisional note.
   - Kind, status, times.
   - `KeyFigures` (attrs only; tsunami bands; conflict precision + UCDP copy).
   - `EventMapSnippet` (small non-interactive MapLibre) + Show on map.
@@ -313,8 +313,8 @@ alerts through a short drop, Replay). Where a slice differs from the plan below,
   - Rows grouped Today / Yesterday / Earlier; unread accent dot; click or swipe marks read.
   - "Mark all read" skips extreme.
   - Row opens the detail.
-  - Header copy: "Alerts are checked while Aegis Terra is open in a browser tab."
-  - Alerts replayed after more than 5 minutes out of touch are labelled "While you were away" (W10, part 2). On `reset`, one notice: "Some changes may have been missed while Aegis Terra wasn’t connected."
+  - Header copy: "Alerts are checked while Evenwatch is open in a browser tab."
+  - Alerts replayed after more than 5 minutes out of touch are labelled "While you were away" (W10, part 2). On `reset`, one notice: "Some changes may have been missed while Evenwatch wasn’t connected."
   - Empty copy per §10.5.
 - [x] **`AlertPreferences`** (in region detail).
   - Minimum severity, kinds, quiet hours, extreme bypass (opt-in).

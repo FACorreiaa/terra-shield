@@ -1,12 +1,11 @@
-# Aegis Terra — Design
+# Evenwatch — Design
 
 What the app should look and feel like, on every platform. `VIEWS.md` says what gets built
 and in what order. `design/tokens.json` holds every value; this file explains them.
 Domain rules come from `docs/DECISIONS.md` and win over anything visual here.
 
-**Owner calls (2026-11-16):** the user-facing name is **Aegis Terra**. "Shield" stays the
-codename in the repo, bundle IDs, the Go module and infra, so do not rename any of those.
-The logo and the Sentinel mascot are used as they are. All five screens are specified in full,
+**Owner calls:** the user-facing name is **Evenwatch** (2026-12-23). It was Aegis Terra until then.
+"Shield" stays the codename in the repo, bundle IDs, the Go module and infra, so do not rename any of those. All five screens are specified in full,
 but Saved regions and the Alert center are *built* only in Phase 3, after the 10-strangers gate.
 
 ---
@@ -35,8 +34,8 @@ gradients and glass.
 
 ## 2. Identity and voice
 
-- **Name:** "Aegis Terra" in UI, store listing and marketing. The nav micro-label is
-  `AEGIS TERRA`, with the tagline `GLOBAL HAZARD INTELLIGENCE` on onboarding and About only.
+- **Name:** "Evenwatch" in UI, store listing and marketing. The nav micro-label is
+  `EVENWATCH`, with the tagline `GLOBAL HAZARD INTELLIGENCE` on onboarding and About only.
 - **Voice:** a calm duty officer. It is factual, short and specific, and it gives times in relative + absolute
   form ("12 min ago · 14:02 UTC").
   - **Amended 2026-12-16 (owner, after a visitor's comment; web first):** the absolute time is on the
@@ -48,7 +47,7 @@ gradients and glass.
   called a "fire" or "wildfire" (DECISIONS #3).
 - **Never:** "Danger!", "Stay safe!", exclamation marks, emoji, or "No threats" (say
   "No active events in this view from covered sources").
-- **Permanent disclaimer** (DECISIONS #12): *"Aegis Terra does not replace your national
+- **Permanent disclaimer** (DECISIONS #12): *"Evenwatch does not replace your national
   emergency service. Always follow official instructions."* It sits in onboarding, the
   Sources screen, every event's footer, and the web footer.
 
@@ -234,7 +233,7 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 ### Platform shells
 
 **iOS:** one full-screen map, always present.
-- Top: a compact status capsule (`AEGIS TERRA` micro-label · live dot · "Updated 30 s ago")
+- Top: a compact status capsule (`EVENWATCH` micro-label · live dot · "Updated 30 s ago")
   and below it a horizontal row of `FilterChips` (type, severity, kind, time window).
 - Bottom: an interactive **sheet with three detents**:
   - *peek* (≈ 96 pt): search field + the `StatStrip` in its compact one-line style
@@ -326,7 +325,7 @@ components, names and copy.
      place + countries. On iOS large, a background matches the type, at 30% under a vignette
      (§12).
   2. **Severity row:** `SeverityBadge` (app) **and** the verbatim source value side by side,
-     under the micro-label `SEVERITY · AEGIS / SOURCE`.
+     under the micro-label `SEVERITY · EVENWATCH / SOURCE`.
   3. **Kind + status:** `KindChip` · status (Active / Resolved) · started, observed and
      updated times (`meta` mono, relative + clock time, local by default; §2).
   4. **Key figures** (type-specific, from `attrs`): earthquake → magnitude (statHero),
@@ -412,9 +411,9 @@ in for push; its deviations are listed in VIEWS.md (W9 part 3).
 - This screen must list every active source before external TestFlight (BACKLOG S3.7, M4).
 
 ### 10.8 Onboarding (first run, 3 cards, skippable)
-1. The full logo lockup on the Orbital Earth background, with "Global hazard intelligence. Official
+1. The lockup on the Orbital Earth background, with "Global hazard intelligence. Official
    sources, live."
-2. The Sentinel mascot beside the four kind chips: "Know what you're looking at: observed,
+2. The mascot beside the four kind chips: "Know what you're looking at: observed,
    official warning, forecast, satellite detection."
 3. The disclaimer, with a "Show me the map" button.
 
@@ -515,24 +514,22 @@ taps Locate.
 
 ---
 
-## 11. Brand art (owner: used as-is)
+## 11. Brand art (owner, 2026-12-23)
 
-Source files are in `design/brand/` (see its README).
+Source files are in `design/brand/evenwatch/` (see `design/brand/README.md` for the exports).
 
-- **App icon:** the shield-and-globe portion of the logo, **without the wordmark**, centred on
-  opaque `canvas #080E1A`, exported at 1024². iOS icons cannot be transparent, and the
-  wordmark is illegible at icon sizes. This is a crop of the as-is art, not a redraw. The owner
-  signs off on the crop.
-- **Full lockup** (shield + "AEGIS TERRA" wordmark) appears on onboarding, About, the macOS About
-  window, the web landing hero, marketing and store screenshots.
-- **Nav mark:** the same shield crop at 20–28 pt in the iOS status capsule, the macOS sidebar
-  header and the web header.
-- **Sentinel mascot:** onboarding card 2, `EmptyState` (no events in view, no saved regions,
-  no alerts), About, and marketing. Version B is the canonical pose. Show it at most once per
-  screen, never smaller than 120 pt tall.
-- **Never on the map canvas, inside an event or alert, or next to a severity.** The art's
-  chrome reds and cyans must not compete with hazard markers. This is the asset pack's own rule.
-- Clear the trademark for "Aegis Terra" and confirm the AI-art licence before App Store submission
+- **The mark:** a dot, an `ink` ring, an `accent` ring and two open `ink` arcs: something observed, and word of it
+  spreading. The gaps in the outer ring are part of it; without them it reads as a target.
+- **App icon:** the mark on opaque `canvas #080E1A`, with no words. iOS icons cannot be transparent.
+- **Lockup** (the mark above the word "Evenwatch") appears on onboarding, About, the macOS About window, the web
+  landing hero, marketing and store screenshots.
+- **Nav mark:** the icon at 20–28 pt in the iOS status capsule, the macOS sidebar header and the web header.
+- **Mascot:** an owl with binoculars, chosen by the owner; its final art is still to come. Until then the armoured
+  Sentinel stays on onboarding card 2 and `EmptyState` (no events in view, no saved regions, no alerts). Show a mascot
+  at most once per screen, never smaller than 120 pt tall.
+- **Never on the map canvas, inside an event or alert, or next to a severity.** Brand art
+  must not compete with hazard markers, and uses no red, orange or amber (§1).
+- Clear the trademark for "Evenwatch" and confirm the AI-art licence before App Store submission
   (M4).
 
 ---

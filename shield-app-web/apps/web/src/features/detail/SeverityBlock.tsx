@@ -8,7 +8,7 @@ import { SeverityBadge } from "@/features/events/SeverityBadge.tsx";
 import { Eyebrow } from "./Eyebrow.tsx";
 
 /**
- * `SEVERITY · AEGIS / SOURCE` (DESIGN.md §4): the app's badge beside the source's value, verbatim
+ * `SEVERITY · EVENWATCH / SOURCE` (DESIGN.md §4): the app's badge beside the source's value, verbatim
  * and uncoloured, then what the level rests on and why it reads as it does.
  */
 function SeverityBlock({ event }: { event: HazardEvent }): ReactElement {
@@ -17,7 +17,7 @@ function SeverityBlock({ event }: { event: HazardEvent }): ReactElement {
   const RatingIcon = isPrescribed(event) ? Flame : Ruler;
   return (
     <section aria-label="Severity" className="flex flex-col gap-2">
-      <Eyebrow>Severity · Aegis / source</Eyebrow>
+      <Eyebrow>Severity · Evenwatch / source</Eyebrow>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <SeverityBadge severity={event.severity} provisional={showsProvisional(event)} />
         {event.sourceSeverity === undefined || event.sourceSeverity === "" ? undefined : (

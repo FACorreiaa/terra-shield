@@ -1,4 +1,4 @@
-# Aegis Terra Apple app (shield-apple, one iOS + macOS target) and its packages: shield-core
+# Evenwatch Apple app (shield-apple, one iOS + macOS target) and its packages: shield-core
 # (domain) and shield-api (client generated from backend/api/openapi.yaml).
 # Pattern: apps/aaru/.github/workflows/ci-apple.yml and ci-brand.yml.
 # Merging to main deploys nothing; release (fastlane beta) arrives with M4.

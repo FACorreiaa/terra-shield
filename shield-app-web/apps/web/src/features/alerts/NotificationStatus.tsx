@@ -7,7 +7,7 @@ import { notifyPermission } from "./notifications.ts";
 const WORDS: Readonly<Record<NotifyPermission, string>> = {
   granted: "Allowed in this browser. Each saved region chooses whether to notify, on its own page.",
   default: "Not asked yet. Switch them on for a saved region, on its page, and this browser will ask.",
-  denied: "Blocked in this browser’s site settings for Aegis Terra.",
+  denied: "Blocked in this browser’s site settings for Evenwatch.",
   unsupported: "This browser can’t show notifications.",
 };
 

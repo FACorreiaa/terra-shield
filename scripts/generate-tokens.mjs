@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes Aegis Terra's design tokens from design/tokens.json to the Apple app:
+// Writes Evenwatch's design tokens from design/tokens.json to the Apple app:
 //   shield-apple/Shield/Assets.xcassets/<Name>.colorset   (one per `apple` name)
 //   shield-apple/Shield/Design/Tokens.gen.swift           (radius, space, alpha, motion, type,
 //                                                          severity / kind / hazard-type mappings)

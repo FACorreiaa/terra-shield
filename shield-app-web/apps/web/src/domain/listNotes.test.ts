@@ -23,7 +23,7 @@ describe(listFootnote, () => {
 describe(noRecordWords, () => {
   it("says there is no record, never that nothing was active", () => {
     expect(noRecordWords("6 Dec, 14:00 UTC", "13 Dec, 09:20 UTC").title).toBe(
-      "Aegis Terra has no record of 6 Dec, 14:00 UTC. It began recording on 13 Dec, 09:20 UTC.",
+      "Evenwatch has no record of 6 Dec, 14:00 UTC. It began recording on 13 Dec, 09:20 UTC.",
     );
   });
 });

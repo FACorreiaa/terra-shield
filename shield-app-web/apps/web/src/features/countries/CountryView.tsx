@@ -28,7 +28,7 @@ function Unloaded({ state, onRetry }: { state: CountryState; onRetry: () => void
     return (
       <div className="flex flex-col gap-1">
         <p className="text-body text-ink">We have no boundary for this place.</p>
-        <p className="text-meta text-muted">Aegis Terra can only summarise countries it has borders for.</p>
+        <p className="text-meta text-muted">Evenwatch can only summarise countries it has borders for.</p>
       </div>
     );
   }

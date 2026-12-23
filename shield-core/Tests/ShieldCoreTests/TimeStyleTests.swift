@@ -30,7 +30,7 @@ struct TimeStyleTests {
         #expect(ReplayWords.time(late, style: kolkata) == "2 Dec, 01:30")
         #expect(ReplayWords.noRecordBefore(late, style: kolkata) == "No record before 2 Dec, 01:30.")
         #expect(ReplayWords.noRecord(at: early, since: late, style: stJohns)
-                == "Aegis Terra has no record of 1 Dec, 21:30. It began recording on 1 Dec, 16:30.")
+                == "Evenwatch has no record of 1 Dec, 21:30. It began recording on 1 Dec, 16:30.")
     }
 
     /// Dates without a time stay as the source gives them, whatever the clock.
