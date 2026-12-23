@@ -459,6 +459,12 @@ taps Locate.
   - `filters.set` changes the app's own filters (they persist as usual), with a "Filters changed · Undo" toast.
   - `layer.set` turns a layer on or off. For flights when the view is too large, the layer's own hint says so.
   - `events.highlight` rings events like the selection ring, until the next question or any map tap.
+- **Permission** (owner, 2026-12-23; App Store guideline 5.1.2(i)). The first question waits, and a notice under the
+  turns says: "Ask sends your question and what the map shows to our server and to Anthropic, whose AI model writes
+  the answer. Don't include personal details." It has a Privacy link, **Continue** and **Not now**.
+  - *Continue* sends the question and is remembered on the device. *Not now* sends nothing; what was typed stays in the
+    field, and the next question asks again.
+  - It names every company that can answer. When another provider is switched on, it asks once more.
 - **What it is told** (the request's `context`): the view, zoom, filters, layers, selection and the open
   country. Never a location: the apps have no Locate button (VIEWS, W4). Saved regions are Phase 3 on Apple.
 - **States:**

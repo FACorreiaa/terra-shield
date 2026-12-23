@@ -32,13 +32,22 @@ final class AskController {
     private(set) var undo: Undo?
     /// The question being typed: kept while something stacks over the panel, and across closing.
     var draft = ""
+    /// A question waiting for the reader's permission, and the providers its notice names. Held
+    /// here, so it survives something stacking over the panel.
+    struct Waiting: Identifiable, Equatable {
+        let id = UUID()
+        let question: String
+        let providers: [AskProvider]
+    }
+
+    private(set) var waiting: Waiting?
     /// The event a citation or `event.open` is opening, so the panel says only its failure.
     var opening: UUID?
 
-    init(service: any AskService, map: LiveMapModel) {
+    init(service: any AskService, map: LiveMapModel, permission: AskPermission = AskPermission()) {
         self.map = map
         self.citations = AskCitations(provider: map.provider)
-        self.model = AskModel(service: service, capabilities: map.askCapabilities) { [weak self] action in
+        self.model = AskModel(service: service, capabilities: map.askCapabilities, permission: permission) { [weak self] action in
             self?.perform(action)
         }
     }
@@ -62,6 +71,7 @@ final class AskController {
     func close() {
         model.stop()
         model.clearHighlight()
+        waiting = nil
         isOpen = false
     }
 
@@ -69,15 +79,35 @@ final class AskController {
         if isOpen { close() } else { open() }
     }
 
-    /// Sends a question with what the map shows. `country` is the open overview, if any.
-    func send(_ text: String, country: String?) {
+    /// Sends a question with what the map shows. `country` is the open overview, if any. Without
+    /// the reader's permission the question waits, and this returns false: nothing went out.
+    @discardableResult
+    func send(_ text: String, country: String?) -> Bool {
+        if model.needsPermission, let info = model.info {
+            waiting = Waiting(question: text, providers: info.providers)
+            return false
+        }
+        waiting = nil
         undo = nil
         opening = nil
         model.send(text, context: map.askContext(country: country))
+        return true
+    }
+
+    /// "Continue": remembers the yes. The caller sends the question.
+    func agree(to waiting: Waiting) {
+        model.agree(to: waiting.providers)
+        self.waiting = nil
+    }
+
+    /// "Not now": nothing was sent, and the next question asks again.
+    func declinePermission() {
+        waiting = nil
     }
 
     func startOver() async {
         opening = nil
+        waiting = nil
         await model.startOver()
         // A question sent while the server cleared may already have cited events.
         if model.turns.isEmpty { citations.reset() }

@@ -14,6 +14,7 @@ import Observation
 /// - The server saves a turn only when it completes, so a conversation id is kept only from a turn
 ///   that ended with `done`. After a stopped or failed turn the next question goes with the last
 ///   saved id (none for a first turn, which sends the chosen provider again).
+/// - Nothing is sent until the reader has agreed to every provider that is on (`AskPermission`).
 /// - Actions are handed to `perform` as they arrive. The app decides how; the model only keeps
 ///   the highlight, which ends with the turn's successor or a tap on the map.
 @Observable @MainActor
@@ -51,6 +52,17 @@ public final class AskModel {
         conversationProvider ?? chosenProvider ?? info?.defaultProvider
     }
 
+    /// The providers the reader agreed to send questions to.
+    private var agreedProviders: Set<String>
+
+    /// Whether the reader has still to agree before a question goes out: a provider that is on is
+    /// not among those they agreed to.
+    public var needsPermission: Bool {
+        guard let info else { return false }
+        return !info.providers.allSatisfy { agreedProviders.contains($0.id) }
+    }
+
+    private let permission: AskPermission
     private let service: any AskService
     private let capabilities: [AskCapability]
     private let perform: @MainActor (AskAction) -> Void
@@ -65,11 +77,14 @@ public final class AskModel {
 
     /// - Parameters:
     ///   - capabilities: the actions `perform` applies. The server assumes each listed one was done.
+    ///   - permission: where the reader's agreement is kept.
     ///   - perform: applies an action to the app (map, filters, layers, detail).
-    public init(service: any AskService, capabilities: [AskCapability],
+    public init(service: any AskService, capabilities: [AskCapability], permission: AskPermission,
                 perform: @escaping @MainActor (AskAction) -> Void) {
         self.service = service
         self.capabilities = capabilities
+        self.permission = permission
+        self.agreedProviders = permission.agreed
         self.perform = perform
     }
 
@@ -109,10 +124,18 @@ public final class AskModel {
         return trimmed.unicodeScalars.count <= info.messageLimit
     }
 
-    /// Sends one question with what the reader is looking at. Ignored while a turn runs.
+    /// The reader agreed to the providers named in the notice they read, and only to those: one
+    /// switched on since then is asked about again.
+    public func agree(to providers: [AskProvider]) {
+        permission.agree(to: providers.map(\.id))
+        agreedProviders = permission.agreed
+    }
+
+    /// Sends one question with what the reader is looking at. Ignored while a turn runs, and
+    /// until the reader has agreed (`needsPermission`).
     public func send(_ text: String, context: AskContext) {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend(message) else { return }
+        guard canSend(message), !needsPermission else { return }
         highlighted = []
         let turn = AskTurn(question: message)
         turns.append(turn)

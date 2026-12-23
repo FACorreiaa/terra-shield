@@ -70,8 +70,16 @@ struct ShieldApp: App {
 
     private static func makeAsk(map: LiveMapModel) -> AskController? {
         guard let url = AppConfig.apiBaseURL, !map.provider.isSampleData else { return nil }
+        var permission = AskPermission()
+        #if DEBUG
+        // UI tests: `SHIELD_ASK_PERMISSION=reset` starts as if the reader was never asked.
+        if ProcessInfo.processInfo.environment["SHIELD_ASK_PERMISSION"] == "reset" {
+            permission = AskPermission(key: "ask.agreedProviders.uitest")
+            UserDefaults.standard.removeObject(forKey: permission.key)
+        }
+        #endif
         return AskController(service: APIAskService(client: .shield(baseURL: url), stream: LiveStreamConfig(baseURL: url)),
-                             map: map)
+                             map: map, permission: permission)
     }
 
     /// Whose clock times are shown in (Settings; local unless UTC was chosen).

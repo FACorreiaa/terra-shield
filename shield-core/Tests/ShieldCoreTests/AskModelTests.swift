@@ -95,9 +95,15 @@ private let context = AskContext(
 
 @MainActor
 private func ready(_ service: ScriptedAsk, performed: @escaping @MainActor (AskAction) -> Void = { _ in }) async -> AskModel {
-    let m = AskModel(service: service, capabilities: AskCapability.allCases, perform: performed)
+    let m = AskModel(service: service, capabilities: AskCapability.allCases, permission: freshPermission(), perform: performed)
     await m.refresh()
+    m.agree(to: info.providers)
     return m
+}
+
+/// A permission nobody has given yet, in its own defaults.
+private func freshPermission() -> AskPermission {
+    AskPermission(suiteName: "ask-tests-\(UUID().uuidString)")
 }
 
 /// Lets the turn's task run until the model has nothing running.
@@ -112,6 +118,76 @@ private func conversation(_ id: String, _ provider: String = "anthropic") -> Scr
 }
 
 private let lisbon = GeoBox(minLongitude: -9.6, minLatitude: 38.6, maxLongitude: -9, maxLatitude: 39)
+
+/// The permission asked before a question goes to another company's AI model (guideline 5.1.2(i)).
+@MainActor @Suite struct AskPermissionTests {
+    private static let claude = AskProvider(id: "anthropic", model: "m", label: "Claude")
+    private static let gemini = AskProvider(id: "gemini", model: "g", label: "Gemini")
+
+    private static func on(_ providers: [AskProvider]) -> AskAvailability {
+        .on(AskInfo(providers: providers, defaultProvider: "anthropic", messageLimit: 20, disclaimer: ""))
+    }
+
+    private func model(_ s: ScriptedAsk, _ permission: AskPermission) async -> AskModel {
+        let m = AskModel(service: s, capabilities: [], permission: permission) { _ in }
+        await m.refresh()
+        return m
+    }
+
+    @Test func nothingIsSentUntilTheReaderAgrees() async {
+        let s = ScriptedAsk([[conversation("c1"), .event(.done(citations: [], provider: "anthropic"))]])
+        s.availabilityResult = Self.on([Self.claude])
+        let m = await model(s, freshPermission())
+        #expect(m.needsPermission)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(s.requests.isEmpty)
+        #expect(m.turns.isEmpty)
+
+        m.agree(to: [Self.claude])
+        #expect(!m.needsPermission)
+        m.send("volcanoes?", context: context)
+        await settle(m)
+        #expect(s.requests.map(\.message) == ["volcanoes?"])
+    }
+
+    @Test func theYesIsKeptForTheNextLaunch() async {
+        let s = ScriptedAsk()
+        s.availabilityResult = Self.on([Self.claude])
+        let permission = freshPermission()
+        await model(s, permission).agree(to: [Self.claude])
+        #expect(await !model(s, permission).needsPermission)
+    }
+
+    /// Any provider that is on can answer after a failover, so a new one is asked about, and an
+    /// earlier yes never covers it.
+    @Test func aProviderSwitchedOnLaterIsAskedAbout() async {
+        let s = ScriptedAsk()
+        s.availabilityResult = Self.on([Self.claude])
+        let m = await model(s, freshPermission())
+        m.agree(to: [Self.claude])
+        s.availabilityResult = Self.on([Self.claude, Self.gemini])
+        await m.refresh()
+        #expect(m.needsPermission)
+        m.send("volcanoes?", context: context)
+        #expect(s.requests.isEmpty)
+        m.agree(to: [Self.claude, Self.gemini])
+        #expect(!m.needsPermission)
+        // One switched off again changes nothing.
+        s.availabilityResult = Self.on([Self.claude])
+        await m.refresh()
+        #expect(!m.needsPermission)
+    }
+
+    @Test func theNoticeNamesEveryCompany() {
+        let openai = AskProvider(id: "openai", model: "o", label: "GPT")
+        let later = AskProvider(id: "later", model: "l", label: "Later AI")
+        #expect(AskPermission.notice(for: [Self.claude])
+            == "Ask sends your question and what the map shows to our server and to Anthropic, whose AI model writes the answer. Don’t include personal details.")
+        #expect(AskPermission.notice(for: [Self.claude, Self.gemini, openai]).contains("to Anthropic, Google or OpenAI, whose"))
+        #expect(AskPermission.notice(for: [Self.claude, later]).contains("to Anthropic or Later AI, whose"))
+    }
+}
 
 @MainActor @Suite struct AskModelTests {
     /// The server asks the model again after an empty reply and withdraws the text so far, with no

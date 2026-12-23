@@ -32,7 +32,7 @@ struct AskPanel: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: ShieldSpace.s5) {
                         stateNotice
-                        if model.turns.isEmpty, case .on = model.status {
+                        if model.turns.isEmpty, ask.waiting == nil, case .on = model.status {
                             examples
                         }
                         ForEach(model.turns) { turn in
@@ -52,6 +52,7 @@ struct AskPanel: View {
                                 }
                         }
                         openingNotice
+                        permissionNotice
                         Color.clear.frame(height: 1).id(Self.bottom)
                     }
                     .padding(ShieldSpace.s4)
@@ -63,6 +64,7 @@ struct AskPanel: View {
                 .onChange(of: model.turns.last?.answer) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                 .onChange(of: model.turns.count) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                 .onChange(of: model.turns.last?.outcome) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                .onChange(of: ask.waiting) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
             }
             Rectangle().fill(Color.ink.opacity(ShieldAlpha.hairline)).frame(height: 1)
             AskComposer(text: Bindable(ask).draft, limit: model.info?.messageLimit,
@@ -226,10 +228,25 @@ struct AskPanel: View {
 
     private func send(_ question: String) {
         guard model.canSend(question) else { return }
-        ask.send(question, country: country)
-        if question == text { text = "" }
+        // Not agreed yet: the notice asks, and what was typed stays in the field until it is sent.
+        let went = ask.send(question, country: country)
+        if went, question == text { text = "" }
         composerFocused = false
-        sent()
+        if went { sent() }
+    }
+
+    /// Before the first question: what is sent and to whom, and a choice (guideline 5.1.2(i)).
+    @ViewBuilder
+    private var permissionNotice: some View {
+        if let waiting = ask.waiting {
+            AskPermissionNotice(text: AskPermission.notice(for: waiting.providers),
+                                agree: {
+                                    ask.agree(to: waiting)
+                                    send(waiting.question)
+                                },
+                                decline: ask.declinePermission)
+                .id(waiting.id)
+        }
     }
 
     private func openCitation(_ id: UUID) {
@@ -523,6 +540,44 @@ private struct AskNotice: View {
         .padding(ShieldSpace.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.raised, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
+    }
+}
+
+/// Asked once, before the first question goes out: what Ask sends, to whom, and Continue or Not now.
+struct AskPermissionNotice: View {
+    var text: String
+    var agree: () -> Void
+    var decline: () -> Void
+
+    @AccessibilityFocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ShieldSpace.s2) {
+            Text(text)
+                .font(ShieldFont.body)
+                .foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityFocused($focused)
+            Link("Privacy", destination: AppConfig.privacyURL)
+                .font(ShieldFont.meta)
+                .foregroundStyle(Color.accent)
+                .frame(minHeight: 44)
+            HStack(spacing: ShieldSpace.s5) {
+                Button("Continue", action: agree)
+                    .foregroundStyle(Color.accent)
+                    .frame(minHeight: 44)
+                Button("Not now", action: decline)
+                    .foregroundStyle(Color.muted)
+                    .frame(minHeight: 44)
+            }
+            .font(ShieldFont.body.weight(.semibold))
+            .buttonStyle(.plain)
+        }
+        .padding(ShieldSpace.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.raised, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
+        // VoiceOver goes to the notice: the question it follows did not go out.
+        .onAppear { focused = true }
     }
 }
 

@@ -61,12 +61,12 @@
     - Apple only for now: crash reports, and PostHog's app lifecycle events (installed, opened, backgrounded) to count the installs that use the app. No screen views, taps, searches, Ask text or places.
     - Owner approved the privacy wording (2026-12-19) and a Settings switch, on by default: "Send crash reports and app-open counts" stops both at once and links to /privacy.
     - 2026-12-19 done: #174 (both, with the Settings switch) and web #175 (/privacy) merged. Sentry project `aegis-terra-apple` made with the Sentry CLI (owner's handoff); a test error from a local Beta build arrived and was resolved. Secrets `SENTRY_DSN` and `SENTRY_AUTH_TOKEN` (org token "Aegis Terra CI", `org:ci`): the release lanes upload each build's dSYMs. Sentry's session counts are off, as the page promises crash reports only.
-    - Left: the App Store privacy label, drafted 2026-12-23 in `docs/app-store.md` (S4.1). Ask's questions and app hangs add two types to crash data, product interaction and device ID; none linked to the person, none used to track.
+    - Left: the App Store privacy label, drafted 2026-12-23 in `docs/app-store.md` (S4.1). It adds Ask's questions, app hangs and the device details sent with both to crash data, product interaction and device ID; none linked to the person, none used to track.
 
 ### M4 — Ship to strangers
 - [ ] S4.1 Store metadata, privacy label (no account; crash data and usage counts not linked to the person, S3.10), screenshots
     - 2026-12-23: text drafted in `shield-apple/fastlane/metadata`, label and age rating answers in `docs/app-store.md`, for the owner to review.
-    - Left, listed there: the support page live in production, name and art clearance, Ask's permission step before a question goes to Anthropic (guideline 5.1.2(i)), a privacy manifest, screenshots.
+    - Left, listed there: the support page live in production, name and art clearance, screenshots. Done 2026-12-23: Ask's permission step before a question goes to Anthropic (guideline 5.1.2(i)), the privacy manifest, a support link in Settings.
 - [ ] S4.2 External TestFlight → App Store (universal purchase)
 - [ ] S4.3 Strangers-count tracked in demand-hour. **Gate: 10 strangers before Phase 2+ polish.**
 

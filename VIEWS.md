@@ -291,8 +291,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      takes the height it is given (minimum 480): the window opens at 1200 × 800 and shrinks to 592.
      The 4647 pt width no longer reproduces from a clean state (fresh bundle id, no saved frame).
    - DEBUG: `SHIELD_SECTION=2` selects a section at launch (screenshots on iPad).
-   - **Settings and local time** (owner, 2026-12-16; the web's W9 part 1 words). Settings holds only
-     Time for now: "Show times in", Local time (the default) or UTC, stored under `shield.time`.
+   - **Settings and local time** (owner, 2026-12-16; the web's W9 part 1 words). Settings holds
+     Time: "Show times in", Local time (the default) or UTC, stored under `shield.time`; Privacy, the
+     crash-report and app-open-count switch (S3.10); and Support, "Contact us" (2026-12-23), to `/support`.
      - **Where:** iPhone, a gear beside Sources in the sheet's header, opening a sheet with Done;
        iPad, a "Settings" row under Sources in the sidebar; Mac, ⌘, (the app menu's Settings…).
      - **What follows it:** every clock time: freshness lines, Sources, the capsule's offline and
