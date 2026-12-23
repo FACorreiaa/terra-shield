@@ -75,9 +75,12 @@ change both together, and again when another AI provider is switched on (ADR 40)
 - [x] **The support page live in production** (2026-12-23): `/support`, with the address the owner chose.
 - [x] **Name and art** (2026-12-23): both App Store Connect records are renamed, and the owner cleared the name. Google's
       consumer terms claim no ownership of generated images; a work or school account may have other terms.
-- [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
+- [ ] **App Review contact:** typed into App Store Connect on both the iOS and the macOS version page, or set as the
+      `REVIEW_*` repository secrets.
 - [x] **EU trader status:** App Store Connect already lists the seller as a non-trader (read 2026-12-23).
-- [ ] **The countries to sell in.** China mainland asks for a security assessment and an AI services declaration.
+- [x] **The countries to sell in** (2026-12-23): 174, everywhere but China mainland, which asks for a security assessment
+      and an AI services declaration.
+- [x] **The privacy label published** (2026-12-23), as in section 2.
 - [x] **A gate on releases** (2026-12-23): the `app-store` environment on GitHub needs the owner's approval and accepts
       only `main`.
 
@@ -90,7 +93,10 @@ change both together, and again when another AI provider is switched on (ADR 40)
 - [x] **A support link in the app** (2026-12-23): Settings → Contact us.
 
 **Then**
-- [ ] **Screenshots:** iPhone, iPad 13-inch (2064 × 2752) and Mac (2880 × 1800), one to ten each, no transparency. Real data
-      with the credits visible, or the Sample data badge (DESIGN §15). Do not lead with the conflicts layer (ADR 27).
+- [x] **Screenshots** (2026-12-23): six each for iPhone (1320 × 2868, in the large slot; Apple reuses them for the medium
+      one), iPad 13-inch (2064 × 2752) and Mac (2880 × 1800), uploaded in App Store Connect. A new set needs real data with
+      the credits visible, or the Sample data badge (DESIGN §15), and does not lead with the conflicts layer (ADR 27).
       `fastlane/screenshots/` is a live switch too: create it only with the final images.
-- [ ] **External TestFlight** (S4.2), which has its own review, then the `release` lane. It has never run.
+- [ ] **The first release:** run "Apple release" by hand with lane `hotfix` and version `1.0`. Not `release`: that one asks
+      for a phased rollout, and Apple phases updates only, never an app's first version. Use `release` from 1.0.1 on.
+- [ ] **External TestFlight** (S4.2), which has its own review.
