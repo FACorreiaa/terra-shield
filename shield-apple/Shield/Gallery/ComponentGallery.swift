@@ -125,7 +125,7 @@ struct ComponentGallery: View {
         .background(Color.panel, in: RoundedRectangle(cornerRadius: ShieldRadius.md))
     }
 
-    /// DESIGN.md §11: the Sentinel beside the words of an empty list or country.
+    /// DESIGN.md §11: the owl beside the words of an empty list or country.
     /// The Watched-country widget's states at the iPhone's small and medium sizes (W1), on the
     /// gallery's sample countries: a full one, an empty one, a failed refresh, and the messages.
     private var widgetStates: some View {

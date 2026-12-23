@@ -12,9 +12,13 @@ The mark is redrawn by hand from a concept made with Gemini. The word is Figtree
 under the SIL Open Font License 1.1, which allows logos. Apple's SF fonts are not licensed for that. Export with
 `rsvg-convert -w <px>`; app icons must have no alpha channel.
 
+`owl.png` is the mascot, made with Gemini and chosen by the owner (2026-12-23). It was cut out of its dark background, and
+the post under the log removed because the picture's edge cut through it; nothing else is changed. The apps use it as it
+is (`Owl.imageset`); the web uses a 640 px tall WebP (`public/brand/owl.webp`).
+
 ## Aegis Terra (the name until 2026-12-23)
 
-The logo is retired. The Sentinel stays in the apps until the owl mascot replaces it; the backgrounds stay in use.
+The logo and the Sentinel mascot are retired; the backgrounds stay in use.
 
 These files were imported on 2026-11-16 from the owner's asset pack
 (`~/Downloads/Aegis_Terra_Complete_Asset_Library`, manifest v1.1). The sha256 of every copied
@@ -24,8 +28,8 @@ what is here.
 | Path | What | Use |
 |---|---|---|
 | `logo/Aegis_Terra_Original_Logo_Transparent.png` | Full lockup: chrome shield, globe, orbit, "AEGIS TERRA" wordmark, 1254² transparent | Retired; not used anywhere |
-| `mascot/…_Version_B_User_Reference.png` | Sentinel, canonical pose | Onboarding, empty states, About, marketing |
-| `mascot/…_Version_A.png` | Sentinel, alternate render | Marketing only |
+| `mascot/…_Version_B_User_Reference.png` | Sentinel, canonical pose | Retired; not used anywhere |
+| `mascot/…_Version_A.png` | Sentinel, alternate render | Retired; not used anywhere |
 | `backgrounds/01_Orbital_Earth.{svg,png}` | Wireframe globe + orbit, starfield | Onboarding / About / landing hero |
 | `backgrounds/02_Radar_Grid.{svg,png}` | Radar sweep grid | Loading, empty states |
 | `backgrounds/03_Precipitation_Atmosphere.{svg,png}` | Rain streaks, isobars, magenta core | Storm / cyclone / rain / flood / wind detail header |

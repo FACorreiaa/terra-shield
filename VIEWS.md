@@ -62,7 +62,7 @@ and once in React (`shield-app-web/`, ADR 19) with the same name and props. Prop
 | `DisclaimerBanner` | `style: inline \| footer` | Fixed disclaimer copy (DESIGN §2) | none |
 | `NewEventToast` | `event` | One-line top toast for severe+ arrivals in view | stream |
 | `MapControls` | `isRefreshing, layers: [MapLayer], groupsLayers, fitWorld, refresh` | Floating material buttons: a switch per layer on Mac and iPad, one Layers menu on iPhone | local |
-| `EmptyState` | `title, message, action?, art: mascot \| radar` | Sentinel mascot or radar grid, coverage-aware copy | none |
+| `EmptyState` | `title, message, action?, art: mascot \| radar` | Owl mascot or radar grid, coverage-aware copy | none |
 | `SampleDataBadge` | none | Required on every non-live number | none |
 | `AskPanel` | `ask: AskController, country, openEvent, close, editingChanged, sent` | Ask (DESIGN §10.9): header, turns, composer, disclaimer. One view, two hosts: the iPhone sheet and the Mac/iPad inspector; a citation stacks `EventDetailView` with "‹ Ask" | `/v1/agent` |
 | `AskTurnView` | `turn: AskTurn, citations, sources, isStale, providerLabel, openEvent` | One question and its answer: streaming text, progress line, citations as compact `EventRow`s, "Map moved", the ending | stream |
@@ -615,7 +615,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        "+" when the server cut the list short; "Updated now" by this browser's clock, kept
        current. The cells filter nothing.
      - **Kinds (card 2):** "Know what you're looking at: observed, official warning, forecast,
-       satellite detection." over the Sentinel beside the four kind chips.
+       satellite detection." over the owl beside the four kind chips.
      - **Sources:** every active source by name (linking to it) with the attribution it asks for,
        as the Sources screen lists them, and "How each source is doing". Nothing while they load
        or if they fail; no name is written into the page.
@@ -1019,7 +1019,6 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
 - **Cluster status split.** With resolved events included, `/v1/events` clusters count active and
   resolved together, so the strip shows "–" at low zoom. A per-cluster resolved count would let it
   show real numbers (asked of the backend, 2026-11-19).
-- **Owl mascot.** Final art, then it replaces the Sentinel on onboarding and empty screens (DESIGN §11).
 - **Trademark / licence** for "Evenwatch" and the AI-generated art, before M4 store submission.
 - **Pointers for the backend session** (not edited from the design session):
   ARCHITECTURE "Clients → Design tokens" should point to `design/tokens.json` + `DESIGN.md`, and

@@ -360,7 +360,7 @@ or API; its deviations are listed in VIEWS.md (W9 part 2).
   pick filters (types, minimum severity, kinds). The default is official warnings + observed,
   severity ≥ moderate, with detections off.
 - **Detail:** reuses the Country overview layout (§10.2) scoped to the region's geometry.
-- **Empty:** the Sentinel mascot `EmptyState`, "Watch the places that matter to you", and an
+- **Empty:** the owl mascot `EmptyState`, "Watch the places that matter to you", and an
   Add region button.
 - On iOS it opens from the sheet header's bookmark button. On macOS it is a sidebar item.
 
@@ -525,9 +525,8 @@ Source files are in `design/brand/evenwatch/` (see `design/brand/README.md` for 
 - **Lockup** (the mark above the word "Evenwatch") appears on onboarding, About, the macOS About window, the web
   landing hero, marketing and store screenshots.
 - **Nav mark:** the mark, no background, at 20–28 pt in the iOS status capsule, the macOS sidebar header and the web header.
-- **Mascot:** an owl with binoculars, chosen by the owner; its final art is still to come. Until then the armoured
-  Sentinel stays on onboarding card 2 and `EmptyState` (no events in view, no saved regions, no alerts). Show a mascot
-  at most once per screen, never smaller than 120 pt tall.
+- **Mascot:** a snowy owl with binoculars on a log (owner, 2026-12-23), on onboarding card 2 and `EmptyState` (no
+  events in view, no saved regions, no alerts). Show it at most once per screen, never smaller than 120 pt tall.
 - **Never on the map canvas, inside an event or alert, or next to a severity.** Brand art
   must not compete with hazard markers, and uses no red, orange or amber (§1).
 - Clear the trademark for "Evenwatch" and confirm the AI-art licence before App Store submission

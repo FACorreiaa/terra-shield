@@ -35,7 +35,7 @@ struct EventList: View {
         if let snapshot = model.snapshot {
             if snapshot.totalCount == 0, model.conflicts?.events.isEmpty ?? true, model.ash?.events.isEmpty ?? true {
                 message {
-                    // The list, not the map, so the Sentinel may stand here (DESIGN.md §11).
+                    // The list, not the map, so the owl may stand here (DESIGN.md §11).
                     EmptyState {
                         EmptyViewWords(filtered: !model.shownQuery.isDefault, replayed: model.replayFrame)
                     } actions: {

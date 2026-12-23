@@ -31,7 +31,7 @@ function useCell(summary: CountrySummary): [MatrixCell | undefined, (cell: Matri
 
 /**
  * A loaded overview after its numbers (DESIGN.md §10.2 items 3–6): the matrix, coverage, recent
- * changes and the events; with none active, the Sentinel and the coverage notice.
+ * changes and the events; with none active, the owl and the coverage notice.
  */
 function CountryBody({ summary, sources, selectedId, onSelect, now }: CountryBodyProps): ReactElement {
   const [cell, setCell] = useCell(summary);
