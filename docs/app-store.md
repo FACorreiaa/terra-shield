@@ -59,7 +59,7 @@ change both together, and again when another AI provider is switched on (ADR 40)
 | Advertising identifier | Not used |
 | Content rights | The app shows third-party content, and has the rights to it: `docs/sources-licensing.md` |
 | Regulated medical device | No |
-| EU trader status | **Owner:** a legal declaration about the seller |
+| EU trader status | Non-trader, as App Store Connect already says. The owner's legal declaration |
 
 **Age rating.** Answer "No" or "None" to everything:
 - User-generated content, messaging and chat, social media: no. Apple means people talking to each other; Ask talks to an
@@ -72,15 +72,14 @@ change both together, and again when another AI provider is switched on (ADR 40)
 ## 4. Before the first submission
 
 **Owner**
-- [ ] **The support page live in production.** Apple requires the support URL to lead to actual contact information. The
-      owner chose the address on 2026-12-23. The page is its own web change, and needs a production web deploy, which the
-      owner approves.
-- [ ] **Name and art** (DESIGN §11): clear the "Evenwatch" name, rename the two App Store Connect records, and
-      confirm the art tool allows commercial use. The owner approved the icon on 2026-12-23.
+- [x] **The support page live in production** (2026-12-23): `/support`, with the address the owner chose.
+- [x] **Name and art** (2026-12-23): both App Store Connect records are renamed, and the owner cleared the name. Google's
+      consumer terms claim no ownership of generated images; a work or school account may have other terms.
 - [ ] **App Review contact:** the `REVIEW_*` repository secrets, or typed into App Store Connect.
-- [ ] **EU trader status**, and the countries to sell in.
-- [ ] **A gate on releases:** the `app-store` environment does not exist on GitHub yet, so nothing would hold a release for
-      approval. Create it with a required reviewer.
+- [x] **EU trader status:** App Store Connect already lists the seller as a non-trader (read 2026-12-23).
+- [ ] **The countries to sell in.** China mainland asks for a security assessment and an AI services declaration.
+- [x] **A gate on releases** (2026-12-23): the `app-store` environment on GitHub needs the owner's approval and accepts
+      only `main`.
 
 **Code**
 - [x] **Ask's permission step** (2026-12-23, owner's wording). Guideline 5.1.2(i) wants explicit permission before personal

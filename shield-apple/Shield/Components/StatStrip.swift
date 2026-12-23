@@ -129,7 +129,7 @@ struct StatStrip: View {
                         tappable(cell) {
                             VStack(alignment: .leading, spacing: 0) {
                                 number(cell)
-                                words(cell)
+                                columnWords(cell)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,11 +178,27 @@ struct StatStrip: View {
     }
 
     private func words(_ cell: Cell) -> some View {
-        Text(cell.label.uppercased())
+        micro(cell.label).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The words under a number: on one line, else a word per line. A plain wrapping text would
+    /// hyphenate in the Mac sidebar, whose columns are a point too narrow ("OB-SERVED EVENTS").
+    private func columnWords(_ cell: Cell) -> some View {
+        ViewThatFits(in: .horizontal) {
+            micro(cell.label).fixedSize()
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(cell.label.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                    micro(String(word)).fixedSize()
+                }
+            }
+        }
+    }
+
+    private func micro(_ text: String) -> some View {
+        Text(text.uppercased())
             .font(ShieldFont.micro)
             .tracking(ShieldTracking.micro)
             .foregroundStyle(Color.muted)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
