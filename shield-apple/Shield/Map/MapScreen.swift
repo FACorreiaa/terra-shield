@@ -219,6 +219,8 @@ struct MapScreen: View {
                         continue
                     }
                     for _ in 0..<120 where ask.model.isRunning { try? await Task.sleep(for: .milliseconds(250)) }
+                    // Asked for by whoever launched it so: no notice to tap.
+                    if let info = ask.model.info { ask.model.agree(to: info.providers) }
                     ask.send(question, country: country?.iso2)
                 }
                 if let action = env["SHIELD_ASK_SIMULATE"] {

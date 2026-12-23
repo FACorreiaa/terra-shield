@@ -12,9 +12,6 @@ struct SettingsView: View {
     @AppStorage(ClockZone.key) private var clockZone = ClockZone.local
     @AppStorage(Telemetry.enabledKey) private var sharesDiagnostics = true
 
-    /// The privacy page names both services and says what each gets.
-    private static let privacyURL = URL(string: "https://aegis.facorreia.com/privacy")!
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ShieldSpace.s3) {
@@ -35,6 +32,8 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 privacy
+                    .padding(.top, ShieldSpace.s5)
+                support
                     .padding(.top, ShieldSpace.s5)
             }
             .padding(ShieldSpace.s5)
@@ -73,8 +72,22 @@ struct SettingsView: View {
             Text("Neither can identify you.")
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)
-            Link("What is sent", destination: Self.privacyURL)
+            // The privacy page names both services and says what each gets.
+            Link("What is sent", destination: AppConfig.privacyURL)
                 .font(ShieldFont.meta)
+        }
+    }
+
+    /// A way to reach a person from inside the app (App Store guideline 1.5).
+    private var support: some View {
+        VStack(alignment: .leading, spacing: ShieldSpace.s3) {
+            Text("SUPPORT")
+                .font(ShieldFont.micro)
+                .tracking(ShieldTracking.micro)
+                .foregroundStyle(Color.muted)
+                .accessibilityAddTraits(.isHeader)
+            Link("Contact us", destination: AppConfig.supportURL)
+                .font(ShieldFont.body)
         }
     }
 }

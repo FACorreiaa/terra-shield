@@ -9,4 +9,8 @@ enum AppConfig {
               !raw.isEmpty else { return nil }
         return URL(string: raw)
     }
+
+    /// The site's pages, the same in every build.
+    static let privacyURL = URL(string: "https://aegis.facorreia.com/privacy")!
+    static let supportURL = URL(string: "https://aegis.facorreia.com/support")!
 }
