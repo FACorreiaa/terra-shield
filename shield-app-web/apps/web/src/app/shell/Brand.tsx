@@ -14,7 +14,7 @@ function Brand({ compact = false }: { compact?: boolean | "narrow" }): ReactElem
       to="/"
       className="flex h-11 shrink-0 items-center gap-2.5 rounded-sm pr-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <img src="/favicon.png" alt="" className="size-7" />
+      <img src="/brand/mark.svg" alt="" className="size-7" />
       <span className={words}>Evenwatch</span>
     </Link>
   );

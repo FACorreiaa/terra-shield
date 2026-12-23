@@ -15,7 +15,7 @@ interface WorldCounts {
   cells: StatCell[];
   /** When the numbers arrived, by this browser's clock: "Updated 2 min ago". */
   updatedAt: Date | undefined;
-  /** Why a number is missing, in the map's own words ("Shield’s server isn’t responding."). */
+  /** Why a number is missing, in the map's own words ("Evenwatch’s server isn’t responding."). */
   failure: string | undefined;
 }
 

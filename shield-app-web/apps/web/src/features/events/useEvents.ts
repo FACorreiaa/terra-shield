@@ -24,7 +24,7 @@ class LoadFailureError extends Error {
   public override readonly name = "LoadFailureError";
 }
 
-const UNREACHABLE = "Shield’s server isn’t responding.";
+const UNREACHABLE = "Evenwatch’s server isn’t responding.";
 const FAILED = "Something went wrong loading events.";
 
 async function request(query: ListEventsQuery, signal: AbortSignal): Promise<EventList> {

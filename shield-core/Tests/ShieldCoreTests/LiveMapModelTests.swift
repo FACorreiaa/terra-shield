@@ -298,13 +298,13 @@ private func viewport(zoom: Int) -> MapViewport {
 
     @Test func describesFailuresInWordsForPeople() {
         #expect(LoadFailure(URLError(.notConnectedToInternet)) == .offline)
-        #expect(LoadFailure(URLError(.cannotConnectToHost)).message == "Shield’s server isn’t responding.")
+        #expect(LoadFailure(URLError(.cannotConnectToHost)).message == "Evenwatch’s server isn’t responding.")
         struct Opaque: Error {}
         #expect(LoadFailure(Opaque()).message == "Something went wrong loading events.")
         // A library error with a debug-dump description stays generic.
         struct Dump: LocalizedError { var errorDescription: String? { "Unexpected response body, expected…" } }
         #expect(LoadFailure(Dump()).message == "Something went wrong loading events.")
-        struct Worded: UserFacingError { var userMessage: String { "Shield’s server had a problem (503)." } }
-        #expect(LoadFailure(Worded()).message == "Shield’s server had a problem (503).")
+        struct Worded: UserFacingError { var userMessage: String { "Evenwatch’s server had a problem (503)." } }
+        #expect(LoadFailure(Worded()).message == "Evenwatch’s server had a problem (503).")
     }
 }

@@ -337,7 +337,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      apps' `StatStrip`, `FilterChips`, `FilterSheet`, `EventList` and `MapScreen`.
      - **Copy is the apps':** "Loading events…", "Offline · showing data from 14:02 UTC", "Updated
        2 min ago", and "Last update 14 min ago" after three missed 60 s refreshes. Load failures read
-       "Shield’s server isn’t responding." or "Something went wrong loading events.", never the
+       "Evenwatch’s server isn’t responding." or "Something went wrong loading events.", never the
        server's own text. The empty view reads "No active events in this view from covered sources."
        (or "…match your filters." with Reset filters), then "Absence of data is not safety. Official
        warnings come from national services.", with Zoom out. The footnote counts clustered events.
@@ -908,7 +908,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Intro:** "Ask about what’s happening, and the map follows.", three questions to start with
        ("What’s erupting right now?", "Any strong earthquakes today?", "Zoom to the biggest
        storm"), and "Your question and the map’s state (the view, filters, layers and what is open)
-       go to Shield’s server and on to {model}. Nothing that identifies you is sent." with a Privacy
+       go to Evenwatch’s server and on to {model}. Nothing that identifies you is sent." with a Privacy
        link.
      - **A turn:** the question on the right; the answer streams in below it with the lookup
        running ("Looking up events…", "Reading the event…", "Looking at the country…", "Looking up

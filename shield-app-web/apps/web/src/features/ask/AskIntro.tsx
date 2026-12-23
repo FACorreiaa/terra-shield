@@ -40,7 +40,7 @@ function AskIntro({ onAsk, provider, disclaimer }: AskIntroProps): ReactElement 
         ))}
       </ul>
       <p className="text-meta text-muted">
-        {`Your question and the map’s state (the view, filters, layers and what is open) go to Shield’s server and on to ${provider ?? "an AI model"}. Nothing that identifies you is sent. `}
+        {`Your question and the map’s state (the view, filters, layers and what is open) go to Evenwatch’s server and on to ${provider ?? "an AI model"}. Nothing that identifies you is sent. `}
         <Link to="/privacy" className="text-accent underline">
           Privacy
         </Link>

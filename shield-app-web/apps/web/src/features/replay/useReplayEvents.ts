@@ -19,7 +19,7 @@ const SETTLING_FRAME_MS = 15_000;
 /** A scrub leaves dozens of frames behind, each up to a few thousand events. */
 const FRAME_GC_MS = 60_000;
 
-const UNREACHABLE = "Shield’s server isn’t responding.";
+const UNREACHABLE = "Evenwatch’s server isn’t responding.";
 const FAILED = "Something went wrong loading this time.";
 const TOO_OLD = "Replay goes back 90 days.";
 

@@ -6,7 +6,7 @@
 |---|---|---|
 | `evenwatch/icon.svg` | The mark on opaque `#080E1A` | `AppIcon.appiconset` (every size), the web's `favicon.png` and `apple-touch-icon.png` |
 | `evenwatch/lockup.svg` | The mark above the word "Evenwatch", transparent | `BrandLockup.imageset`, the web's `brand/lockup*.webp` and `brand/og.png` |
-| `evenwatch/mark.svg` | The mark alone, transparent | Nothing yet |
+| `evenwatch/mark.svg` | The mark alone, transparent | the web's `brand/mark.svg` (nav mark) |
 
 The mark is redrawn by hand from a concept made with Gemini. The word is Figtree SemiBold turned into outlines; Figtree is
 under the SIL Open Font License 1.1, which allows logos. Apple's SF fonts are not licensed for that. Export with

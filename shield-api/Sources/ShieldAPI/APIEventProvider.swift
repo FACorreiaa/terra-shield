@@ -347,7 +347,7 @@ extension APIError: UserFacingError {
     public var userMessage: String {
         switch self {
         case .server(let status, _) where status >= 500:
-            "Shield’s server had a problem (\(status)). Try again shortly."
+            "Evenwatch’s server had a problem (\(status)). Try again shortly."
         case .server(let status, let reason):
             reason.map { "Shield couldn’t answer that request: \($0)" } ?? "Shield couldn’t answer that request (\(status))."
         case .unexpectedNotModified:
@@ -357,7 +357,7 @@ extension APIError: UserFacingError {
         case .rateLimited(nil):
             "Shield is getting too many requests from this network. Try again shortly."
         case .unavailable:
-            "Shield’s server is busy. Try again shortly."
+            "Evenwatch’s server is busy. Try again shortly."
         }
     }
 }

@@ -78,8 +78,8 @@ function PrivacyPage(): ReactElement {
         <div className="flex flex-col gap-2">
           <h1 className="text-title text-ink">Privacy</h1>
           <p className="text-body text-ink">
-            Evenwatch has no accounts and no ads, and nothing it collects can identify you. What you save stays on
-            your device.
+            Evenwatch has no accounts and no ads, and nothing it collects can identify you. What you save stays on your
+            device.
           </p>
           <p className="text-meta text-muted">Last updated 19 December 2026.</p>
         </div>

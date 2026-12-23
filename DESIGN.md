@@ -523,7 +523,7 @@ Source files are in `design/brand/evenwatch/` (see `design/brand/README.md` for 
 - **App icon:** the mark on opaque `canvas #080E1A`, with no words. iOS icons cannot be transparent.
 - **Lockup** (the mark above the word "Evenwatch") appears on onboarding, About, the macOS About window, the web
   landing hero, marketing and store screenshots.
-- **Nav mark:** the icon at 20–28 pt in the iOS status capsule, the macOS sidebar header and the web header.
+- **Nav mark:** the mark, no background, at 20–28 pt in the iOS status capsule, the macOS sidebar header and the web header.
 - **Mascot:** an owl with binoculars, chosen by the owner; its final art is still to come. Until then the armoured
   Sentinel stays on onboarding card 2 and `EmptyState` (no events in view, no saved regions, no alerts). Show a mascot
   at most once per screen, never smaller than 120 pt tall.
