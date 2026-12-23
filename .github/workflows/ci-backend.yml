@@ -18,11 +18,25 @@ defaults:
 
 jobs:
   test:
-    name: Test & Build
+    # The pg19 leg is an early warning for the Postgres 19 upgrade and is allowed
+    # to fail, so read that job itself: the run stays green either way. The pg18
+    # leg keeps the original job name.
+    name: Test & Build${{ matrix.pg != '18' && format(' (pg{0}, allowed to fail)', matrix.pg) || '' }}
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg: "18"
+            image: postgis/postgis:18-3.6
+            experimental: false
+          - pg: "19"
+            image: postgis/postgis:19-3.7
+            experimental: true
     services:
       postgres:
-        image: postgis/postgis:18-3.6
+        image: ${{ matrix.image }}
         env:
           POSTGRES_USER: shield
           POSTGRES_PASSWORD: shield
