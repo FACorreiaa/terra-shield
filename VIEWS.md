@@ -609,6 +609,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Hero (card 1):** the full lockup (a 576 px encode for a 224–288 px slot) on Orbital Earth
        at the apps' 45 % under a vignette that never clears to the art, so the words over it sit
        on a scrim; "Global hazard intelligence. Official sources, live." and "Open the live map".
+       Under it, the App Store and Google Play badges (owner, 2026-12-24): the stores' own artwork,
+       each a link once that store has a listing (`StoreBadges.tsx`), until then muted, "Coming soon"
+       and no link.
      - **World strip:** under the hero, on a panel ("Worldwide · active now"), the strip counts the
        whole world under the default filters from `/v1/events?zoom=1`, events plus everything
        clustered. Official warnings come from a second `kind=warning` answer, so they are exact

@@ -99,4 +99,6 @@ change both together, and again when another AI provider is switched on (ADR 40)
       `fastlane/screenshots/` is a live switch too: create it only with the final images.
 - [ ] **The first release:** run "Apple release" by hand with lane `hotfix` and version `1.0`. Not `release`: that one asks
       for a phased rollout, and Apple phases updates only, never an app's first version. Use `release` from 1.0.1 on.
+- [ ] **The store link on the website:** once 1.0 is live, add the listing in
+      `shield-app-web/apps/web/src/features/landing/StoreBadges.tsx` and deploy the web to production.
 - [ ] **External TestFlight** (S4.2), which has its own review.
