@@ -18,7 +18,7 @@ Does our own reader see the 20 s heartbeat, keep its cursor, and notice a dead c
 
 ## Result
 
-**Pass.** 9 decoder tests and 8 connection tests. From the local API:
+**Pass.** 11 decoder tests and 9 connection tests. From the local API:
 
 ```
    0.3 s  ready 164800 (2 characters)
@@ -30,13 +30,14 @@ Does our own reader see the 20 s heartbeat, keep its cursor, and notice a dead c
 ```
 
 - Silence longer than the timeout ends the stream; heartbeats keep it open; cancelling closes the connection within a second.
+- A stream cut in the middle of a block leaves the cursor at the last complete one, so nothing is lost on reconnecting. An unexpected error ends the stream instead of leaving it silent.
 - `okhttp sse misses the heartbeat` proves why OkHttp's own reader won't do: it reports nothing for the heartbeat.
 
 Not checked: a live `event.updated` (the local data was not changing), the 45 s timeout itself (tests use 200 ms), and Android's own network changes.
 
 ## Decision
 
-Keep both classes for Phase 1: the decoder in `core:model`, the connection in `core:network`. Reconnecting and backoff belong to `LiveConnection` (Phase 2).
+Keep both classes for Phase 1: the decoder in `core:model`, the connection in `core:network`. The server's `retry:` line is ignored, as the iPhone app does in practice. Reconnecting and backoff belong to `LiveConnection` (Phase 2).
 
 ## Follow-ups
 

@@ -29,7 +29,7 @@ My calls, open to correction:
 - **Place:** `shield-android/` in this repo, beside `shield-apple/`. It reads `backend/api/openapi.yaml` and `design/tokens.json` directly.
 - **Application id:** `com.fernandocorreia.shield`, as on iOS. **Permanent once uploaded to Play.** Debug adds `.debug`.
 - **Android versions:** minSdk 28, target/compile 37, as North. MapLibre itself allows 23.
-- **Map:** MapLibre Native 13.8.1 in an `AndroidView`, in its **OpenGL** build (`android-sdk-opengl`). The default Vulkan build dies on a phone without a working Vulkan driver, and the app can't catch it (`shield-android/docs/spikes/S1-map.md`). The manifest requires OpenGL ES 3.0. `maplibre-compose` is 0.22, with an unstable API.
+- **Map:** MapLibre Native 13.8.1 in an `AndroidView`, in its **OpenGL** build (`android-sdk-opengl`). The default Vulkan build dies on a phone without a working Vulkan driver, and the app can't catch it (`shield-android/docs/spikes/S1-map.md`). The manifest will require OpenGL ES 3.0. `maplibre-compose` is 0.22, with an unstable API.
 - **Basemap:** the web's OpenFreeMap style, so the map looks like the web's, not Apple's. The credit is always visible above the sheet.
 - **Release:** public only at parity. Internal testing starts with the first live map.
 
@@ -85,7 +85,7 @@ Enforced by a module-graph check: `core:model` is pure JVM, only `core:map` sees
 2. **Live stream.** Our 20 s heartbeat is an `id`-only line. I checked OkHttp's SSE reader: it reports nothing for such lines and does not advance the id, so the 45 s watchdog and the cursor would both fail. Port `ServerSentEvents.swift` and `LiveStream.swift` over a raw OkHttp body with a 45 s read timeout **(F)**.
 3. **Clustering from zoom 6.** Our own, in pure Kotlin, recomputed when the camera settles or data changes **(F)**.
    - MapLibre's clustering can't follow the iOS rules: hazards and conflicts apart; ash, resolved and selected events never join.
-   - One pass yields clusters, member lists, collision losers and the visible set. It runs off the main thread, and a newer run replaces an older one: 5,000 points took 37 to 99 ms on an emulator.
+   - One pass yields clusters, member lists, collision losers and the visible set. It runs off the main thread, and a newer run replaces an older one: 5,000 points took 37 to 74 ms on an emulator.
    - Drawn with symbol layers and cached bitmaps. The server still clusters below zoom 6.
    - The API counts zoom in 256 px tiles, so send `floor(mapLibreZoom) + 1`, as the web does.
 4. **Sheet.** Custom `AnchoredDraggable` over the map: measured peek, medium, large. The map stays usable through medium, and the sheet's height sets the map's bottom inset.

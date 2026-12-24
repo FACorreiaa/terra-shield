@@ -75,6 +75,10 @@ class MapHost(context: Context, private val points: List<MapPoint>, start: LatLn
     private var applied = MapInsets()
     private var moving = false
 
+    /** For the test: new insets came while the map was moving, and had to wait. */
+    var insetsWaited = false
+        private set
+
     init {
         MapLibre.getInstance(context) // before anything else of MapLibre's
         source = GeoJsonSource(MARKERS)
@@ -124,7 +128,7 @@ class MapHost(context: Context, private val points: List<MapPoint>, start: LatLn
     /** Moves the map's centre to the middle of what the panels leave free, once any gesture or fling has ended. */
     fun setInsets(insets: MapInsets) {
         this.insets = insets
-        if (!moving) settle()
+        if (moving) insetsWaited = true else settle()
     }
 
     fun select(id: String?) {

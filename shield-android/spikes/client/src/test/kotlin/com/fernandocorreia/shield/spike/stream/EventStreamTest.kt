@@ -21,10 +21,14 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
+import okio.Buffer
 import okio.BufferedSink
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -91,6 +95,26 @@ class EventStreamTest {
         server.enqueue(MockResponse.Builder().code(500).build())
         val failure = assertThrows<IOException> { runBlocking { stream().open(null).toList() } }
         assertTrue(failure !is StreamUnavailable)
+    }
+
+    @Test
+    fun `an unexpected error ends the stream`() {
+        server.enqueue(answer("id: 1\n\n"))
+        val broken =
+            client
+                .newBuilder()
+                .addInterceptor { chain ->
+                    val response = chain.proceed(chain.request())
+                    val source =
+                        object : ForwardingSource(response.body.source()) {
+                            override fun read(sink: Buffer, byteCount: Long): Long = error("broken")
+                        }
+                    response.newBuilder().body(source.buffer().asResponseBody()).build()
+                }
+                .build()
+        val stream = EventStream(broken, server.url("/"))
+        val failure = assertThrows<IllegalStateException> { runBlocking { withTimeout(3.seconds) { stream.open(null).toList() } } }
+        assertEquals("broken", failure.message)
     }
 
     @Test

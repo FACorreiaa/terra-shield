@@ -52,7 +52,8 @@ class EventStream(client: OkHttpClient, baseUrl: HttpUrl, readTimeout: Duration 
                     try {
                         response.use { it.read(cursor) { output -> trySendBlocking(output).isSuccess } }
                         close()
-                    } catch (e: IOException) {
+                    } catch (e: Exception) {
+                        // Every kind: OkHttp reports nothing that goes wrong from here on, and the flow would never end.
                         close(e)
                     }
                 }

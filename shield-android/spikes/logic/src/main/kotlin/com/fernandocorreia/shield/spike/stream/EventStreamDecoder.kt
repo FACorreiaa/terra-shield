@@ -17,7 +17,10 @@ sealed interface StreamOutput {
  * nothing about a block without data, so it would miss the heartbeat and its cursor.
  */
 class EventStreamDecoder(lastEventId: String? = null) {
-    /** Moves on every `id:` line. Reconnect with it. */
+    /**
+     * Reconnect with it. Moves when a block ends, not on its `id:` line: a stream cut between the two has not delivered
+     * that change, and resuming after it would lose it.
+     */
     var lastEventId: String? = lastEventId
         private set
 
@@ -26,6 +29,7 @@ class EventStreamDecoder(lastEventId: String? = null) {
 
     private var event = ""
     private val data = mutableListOf<String>()
+    private var blockId = lastEventId
     private var blockHasId = false
 
     fun feed(byte: Byte): StreamOutput? {
@@ -56,13 +60,14 @@ class EventStreamDecoder(lastEventId: String? = null) {
             "data" -> data += value
             "id" -> {
                 blockHasId = true
-                if ('\u0000' !in value) lastEventId = value.ifEmpty { null }
+                if ('\u0000' !in value) blockId = value.ifEmpty { null }
             }
         }
     }
 
     private fun endBlock(): StreamOutput? {
-        val id = lastEventId
+        val id = blockId
+        lastEventId = id
         val output =
             when {
                 data.isNotEmpty() -> StreamOutput.Message(id, event.ifEmpty { "message" }, data.joinToString("\n"))

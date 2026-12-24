@@ -17,7 +17,7 @@ Can North's generator setup read `backend/api/openapi.yaml`, with its open enums
 **Pass.** 15 operations, 7 tests. All 16 fixtures with a type in the contract decode. The 17th, the front line's shapes, is GeoJSON for the map.
 
 - Nanoseconds in dates survive. An unknown event type stays as text, an unknown severity becomes `UNKNOWN`, and unknown fields are ignored.
-- The build stops if the number of operations changes or a new kind of `anyOf` appears. Checked by changing the expected number.
+- The build stops if the number of operations changes or a new kind of `anyOf` appears. The first was checked by changing the expected number: `normalizeSpec: 15 operations, expected 14`. The second was not.
 
 The generator got three things wrong. The build works around each:
 
@@ -36,4 +36,5 @@ Keep this setup for `core:api` in Phase 1. An event's `type` and `category` are 
 ## Follow-ups
 
 - Phase 1: one test per interface against a stub server, starting with `listEvents` and its dates in the query.
+- Phase 1: test the `UNKNOWN` fallback for every enum the server sends, not only severity, and count the `anyOf` and free-form sites as the operations are counted.
 - The fixtures are copies. When the contract changes, change them and the Swift tests together (`fixtures/api/README.md`).

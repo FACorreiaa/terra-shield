@@ -58,6 +58,21 @@ class EventStreamDecoderTest {
     }
 
     @Test
+    fun `a cut stream leaves the cursor at the last complete block`() {
+        val decoder = EventStreamDecoder()
+        assertEquals(listOf(Cursor("42")), decode("id: 42\n\nid: 43\nevent: x\ndata: half", decoder))
+        assertEquals("42", decoder.lastEventId)
+    }
+
+    @Test
+    fun `a stream cut inside a character sends nothing`() {
+        val decoder = EventStreamDecoder("41")
+        val cut = "id: 42\ndata: São".toByteArray().dropLast(2) // ends on the first of the two bytes of "ã"
+        assertEquals(emptyList<StreamOutput>(), cut.mapNotNull(decoder::feed))
+        assertEquals("41", decoder.lastEventId)
+    }
+
+    @Test
     fun `an empty id resets the cursor and one with NUL is ignored`() {
         val decoder = EventStreamDecoder("41")
         assertEquals("41", decoder.lastEventId)
