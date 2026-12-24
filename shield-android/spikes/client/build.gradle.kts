@@ -5,6 +5,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
+    `java-library`
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.openapi.generator)
@@ -140,12 +141,16 @@ val generateClient by
 sourceSets.main { kotlin.srcDir(files(generatedDir.map { it.dir("src/main/kotlin") }).builtBy(generateClient)) }
 
 dependencies {
+    api(project(":logic"))
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockwebserver)
+    testImplementation(libs.okhttp.sse)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -153,4 +158,11 @@ tasks.test {
     useJUnitPlatform()
     inputs.dir(fixtures)
     systemProperty("fixtures", fixtures.asFile.absolutePath)
+}
+
+tasks.register<JavaExec>("probeStream") {
+    description = "Prints what a running API's stream sends for two minutes: -Pbase=http://localhost:8080"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "com.fernandocorreia.shield.spike.stream.StreamProbeKt"
+    args(providers.gradleProperty("base").getOrElse("http://localhost:8080"))
 }
