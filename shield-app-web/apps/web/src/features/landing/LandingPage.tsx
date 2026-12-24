@@ -58,11 +58,6 @@ function LandingPage(): ReactElement {
         <Hero />
         <KindsSection />
         <SourcesSection />
-        <section className="flex flex-col items-center gap-4 px-4 pt-4 pb-16 text-center">
-          <Link to="/map" className={CTA}>
-            Show me the map
-          </Link>
-        </section>
       </main>
       <SiteFooter />
     </div>

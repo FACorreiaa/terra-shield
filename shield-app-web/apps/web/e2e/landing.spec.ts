@@ -204,6 +204,8 @@ test.describe("landing", () => {
   test("opens the live map", async ({ page }) => {
     await serve(page);
     await page.goto("/");
+    // One button for it on the page; the header and the footer have their links.
+    await expect(page.getByRole("main").locator('a[href="/map"]')).toHaveCount(1);
     await page.getByRole("link", { name: "Open the live map" }).click();
     await expect(page).toHaveURL(/\/map$/u);
     await expect(page.getByTestId("hazard-map").locator("canvas")).toBeVisible();
@@ -240,12 +242,13 @@ test("an unknown address says so, keeps the site's header and footer, and offers
 });
 
 test.describe("the site header over the map", () => {
-  test("sits above the desktop map, marking where you are", async ({ page }) => {
+  test("sits above the desktop map, leaving the pages to the sidebar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await serve(page);
     await page.goto("/map");
     const nav = page.getByRole("navigation", { name: "Site" });
-    await expect(nav.getByRole("link", { name: "Live map" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link")).toHaveCount(1);
+    await expect(nav.getByRole("link")).toHaveAccessibleName("Settings");
     const header = await page.getByRole("banner").boundingBox();
     const map = await page.getByTestId("hazard-map").boundingBox();
     expect((map?.y ?? 0) >= (header?.y ?? 0) + (header?.height ?? 0)).toBe(true);
@@ -255,8 +258,8 @@ test.describe("the site header over the map", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await serve(page);
     await page.goto("/map?event=a1");
-    await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Countries" }).click();
-    await expect(page).toHaveURL(/\/countries\?event=a1$/u);
+    await page.getByRole("banner").getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/settings\?event=a1$/u);
   });
 
   test("leaves the phone map its whole height", async ({ page }) => {

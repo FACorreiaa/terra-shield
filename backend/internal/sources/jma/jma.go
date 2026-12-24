@@ -103,7 +103,7 @@ func (s *Source) Info() domain.SourceInfo {
 		Name:         "Japan Meteorological Agency (RSMC Tokyo)",
 		URL:          "https://www.jma.go.jp/jma/indexe.html",
 		License:      "Public Data License 1.0 (compatible with CC BY 4.0)",
-		Attribution:  "Based on Japan Meteorological Agency typhoon information (cone drawn by Shield from JMA's forecast circles)",
+		Attribution:  "Based on Japan Meteorological Agency typhoon information (cone drawn by Evenwatch from JMA's forecast circles)",
 		TermsURL:     "https://www.jma.go.jp/jma/en/copyright.html",
 		Scope:        "Official typhoon forecasts (track and 70% forecast circles) for the western North Pacific and the South China Sea",
 		Cadence:      "every 3 hours per storm; hourly near Japan",

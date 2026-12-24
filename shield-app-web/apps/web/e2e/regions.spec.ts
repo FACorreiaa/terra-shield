@@ -125,6 +125,8 @@ test.describe("saved regions, desktop", () => {
     await form.getByRole("button", { name: "Save region" }).click();
     await expect(page.getByRole("article", { name: "Work trip" })).toBeVisible();
     await expect(page.getByRole("article", { name: "Work trip" }).getByText("Drawn box")).toBeVisible();
+    // The region has its own totals, so the map's leave.
+    await expect(page.getByRole("region", { name: "Summary" }).getByText("Observed events")).toHaveCount(0);
     expect(await stored(page)).toMatchObject([{ name: "Work trip", area: { kind: "box" } }]);
     await expect.poll(() => requests.some((query) => query.has("bbox"))).toBe(true);
     expect(await violations(page)).toStrictEqual([]);

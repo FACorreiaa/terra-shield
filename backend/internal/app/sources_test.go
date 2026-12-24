@@ -3,6 +3,7 @@ package app
 import (
 	"log/slog"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 
 // TestSourcesDescribeThemselves keeps the Sources screen (S3.7) complete:
 // every adapter the worker schedules says what it covers and how often
-// it publishes, and any terms page it names is an absolute https URL.
+// it publishes, and any terms page it names is an absolute https URL. Visitors
+// know the product as Evenwatch, so no text shown there says Shield.
 func TestSourcesDescribeThemselves(t *testing.T) {
 	c := &container{cfg: config.Base{}, logger: slog.New(slog.DiscardHandler), repos: store.New(nil)}
 	seen := map[string]bool{}
@@ -29,6 +31,11 @@ func TestSourcesDescribeThemselves(t *testing.T) {
 		seen[info.ID] = true
 		if info.Scope == "" || info.Cadence == "" {
 			t.Errorf("%s: scope %q, cadence %q; both are required", info.ID, info.Scope, info.Cadence)
+		}
+		for _, text := range []string{info.Name, info.License, info.Attribution, info.Scope, info.Cadence} {
+			if strings.Contains(text, "Shield") {
+				t.Errorf("%s: %q shows visitors the internal name", info.ID, text)
+			}
 		}
 		if info.TermsURL == "" {
 			continue // unverified terms page: omitted, never guessed

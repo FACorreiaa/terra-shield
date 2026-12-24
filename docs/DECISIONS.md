@@ -144,7 +144,7 @@
         - positions, radii, winds and pressure are relayed exactly as JMA states them, with each value in the unit JMA gives (knots, km, hPa) and no recomputation;
         - the cone (below) is a drawing of JMA's circles, as on JMA's own chart;
         - the severity level is an explanation, not a forecast;
-        - the attribution reads "Based on Japan Meteorological Agency typhoon information (cone drawn by Shield from JMA's forecast circles)", with a link to JMA.
+        - the attribution reads "Based on Japan Meteorological Agency typhoon information (cone drawn by Evenwatch from JMA's forecast circles)", with a link to JMA.
     - **One event per storm, keyed by `EventID`** (`TC1725`). The ID stays the same from "tropical depression expected to become a typhoon" through the typhoon to its end. It is a different number from the typhoon's own: the sample for 2017 Typhoon No. 18 (Talim) has EventID `TC1725` and `Number` `1718`. The key comes only from `EventID`, and the title only from `Name` and `Number` ("Typhoon TALIM (1718)"); neither is derived from the other. A depression has no name. The event has `kind=forecast` and `type=tropical_cyclone`, beside GDACS's impact event for the same storm; they merge in Phase 5 (ADR 5), as with NHC.
     - **Geometry: the forecast cone from JMA's 70% forecast circles** (予報円).
       - Each circle is drawn as a geodesic polygon.

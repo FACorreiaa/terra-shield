@@ -43,6 +43,19 @@ test.describe("countries, desktop", () => {
     await expect(sidebar.getByRole("link", { name: "Countries" })).toHaveAttribute("aria-current", "page");
   });
 
+  test("its totals stand alone: the map's leave the map until the country closes", async ({ page }) => {
+    await stubCountries(page, { CL: chileSummary() });
+    await page.goto("/countries/CL");
+    await expect(page.getByRole("article", { name: "Chile" }).getByText("Severe+", { exact: true })).toBeVisible();
+    const summary = page.getByRole("region", { name: "Summary" });
+    // How fresh the map is still shows; only its numbers go.
+    await expect(summary.getByText(/^Updated/u)).toBeVisible();
+    await expect(summary.getByText("Observed events")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/countries$/u);
+    await expect(summary.getByText("Observed events")).toBeVisible();
+  });
+
   test("shows a country's numbers, matrix, coverage, changes and events", async ({ page }) => {
     await stubCountries(page, { CL: chileSummary() });
     await page.goto("/countries/CL");

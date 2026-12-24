@@ -419,7 +419,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      count, the rest under "No active events", with its own filter field; the map's search field
      steps aside there. `/countries/<iso2>` (`/c/<iso2>` redirects) shows the overview from
      `/v1/countries/{iso2}/summary`, refreshed every 60 s: name with the ISO code, "Updated …",
-     Active · Severe+ · Official warnings ("100+" when capped), the type × severity matrix (a cell
+     Active · Severe+ · Official warnings ("100+" when capped; on a desktop the map's own strip
+     leaves while a country or a saved region is open, owner, 2026-12-24), the type × severity matrix (a cell
      filters the events below, with a chip to remove it), the coverage notice with "Absence of data
      is not safety." once, changes in the last 24 h (four, then "Show all N"), and the events, each
      "Near Chile, 38 km offshore" where it is offshore. A capped list says how many it shows. A quiet
@@ -620,11 +621,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Sources:** every active source by name (linking to it) with the attribution it asks for
        (left out where it is the name again), as the Sources screen lists them, and "How each
        source is doing". Nothing while they load or if they fail; no name is written into the page.
-     - **Close:** "Show me the map", then the footer.
      - **Header:** a thin header with the nav mark (DESIGN.md §11) and Live map, Countries and
        Sources (each 44 px tall, the current one in `ink`). It sits on the landing page, on a page
        that isn't there and, as a bar above the sidebar and the map, on the desktop map (owner,
-       2026-11-26), where it replaces the sidebar's mark. The phone map keeps its capsule and its
+       2026-11-26), where it replaces the sidebar's mark. There it holds only the mark and Settings:
+       the sidebar lists the pages (owner, 2026-12-24). The phone map keeps its capsule and its
        whole height.
      - **Footer:** the mark and promise, the same three links, then Settings, Privacy and Support, and the disclaimer.
      - **Weight:** no MapLibre and no live stream on `/`: the page and everything it imports come
@@ -639,9 +640,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        exclamation mark.
      - **Settings and Alerts not in the header or footer yet.** They arrive with W9; no link goes
        nowhere meanwhile.
-     - **One closing link, no "Before you start".** The apps' third card shows the disclaimer over
-       "Show me the map"; the web puts the disclaimer in every page's footer instead of a second
-       time above it.
+     - **One button, no "Before you start".** The apps' third card shows the disclaimer over
+       "Show me the map"; the web puts the disclaimer in every page's footer, and the hero's "Open
+       the live map" is the page's only button (owner, 2026-12-24).
      - **Footer attributions** are the sources section's (the landing page draws no map, so it has
        no basemap credit to give).
      - **`og:image` is on the production address** (`https://evenwatch.facorreia.com`), since Open Graph
