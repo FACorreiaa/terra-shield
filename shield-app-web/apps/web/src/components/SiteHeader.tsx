@@ -26,14 +26,17 @@ const LINK =
 const PLACEMENT = {
   /** Over a scrolling page: stays at the top, content centred. */
   page: { header: "sticky top-0", row: "mx-auto max-w-6xl" },
-  /** Over the desktop map: a bar above the sidebar and the map, edge to edge. */
+  /**
+   * Over the desktop map: a bar above the sidebar and the map, edge to edge. The sidebar lists the
+   * pages, so only the mark and Settings are here.
+   */
   shell: { header: "shrink-0", row: "" },
 } as const;
 
 /**
- * The site's thin header (owner, 2026-11-26): the nav mark (DESIGN.md §11) and the site's pages, on
- * the landing page, a page that isn't there and over the desktop map. The phone map keeps its
- * capsule and the whole height.
+ * The site's thin header (owner, 2026-11-26): the nav mark (DESIGN.md §11), the site's pages and
+ * Settings, on the site's own pages and over the desktop map (there without the pages). The phone map
+ * keeps its capsule and the whole height.
  */
 function SiteHeader({ placement = "page" }: { placement?: keyof typeof PLACEMENT }): ReactElement {
   const { header, row } = PLACEMENT[placement];
@@ -45,7 +48,7 @@ function SiteHeader({ placement = "page" }: { placement?: keyof typeof PLACEMENT
         <Brand compact="narrow" />
         <nav aria-label="Site">
           <ul className="flex items-center">
-            {SITE_LINKS.map(({ to, label }) => (
+            {(placement === "page" ? SITE_LINKS : []).map(({ to, label }) => (
               <li key={to}>
                 <Link to={to} search={keepSelection} className={LINK}>
                   {label}

@@ -249,7 +249,7 @@ func (*Historic) Info() domain.SourceInfo {
 		NonHazard:    true,
 		Scope:        "Forts, castles, war cemeteries, palaces, cathedrals, temples and other historic sites and landmarks listed on Wikidata, with World Heritage Sites",
 		TermsURL:     "https://www.wikidata.org/wiki/Wikidata:Licensing",
-		Cadence:      "edited continuously by volunteers; Shield refreshes weekly",
+		Cadence:      "edited continuously by volunteers; Evenwatch refreshes weekly",
 	}
 }
 

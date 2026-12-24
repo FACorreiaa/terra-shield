@@ -126,7 +126,7 @@ func (*Source) Info() domain.SourceInfo {
 		NonHazard:    true,
 		Scope:        "Military installations listed on Wikidata with coordinates and no recorded closure",
 		TermsURL:     "https://www.wikidata.org/wiki/Wikidata:Licensing",
-		Cadence:      "edited continuously by volunteers; Shield refreshes weekly",
+		Cadence:      "edited continuously by volunteers; Evenwatch refreshes weekly",
 	}
 }
 
