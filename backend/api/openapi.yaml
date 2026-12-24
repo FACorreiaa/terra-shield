@@ -1030,6 +1030,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Cluster" }
         truncated: { type: boolean, description: "More events matched than limit." }
+        conflictDeaths: { $ref: "#/components/schemas/ConflictDeaths" }
         generatedAt: { type: string, format: date-time }
         asOf: { type: string, format: date-time, description: "Only on replay: the minute the list shows (`at` rounded down)." }
         recordedSince:
@@ -1041,6 +1042,31 @@ components:
             before it has no record: say so, never that nothing was active.
             It is one time for the whole service; a source that loaded later
             has its own gap.
+    ConflictDeaths:
+      type: object
+      description: >
+        Only on `/v1/events` with `type=conflict` alone, narrowed by nothing but
+        `bbox`, `country` and `kind=observed` (ADR 46). UCDP's best estimates of
+        deaths, added up by the server. `placed` and `unplaced` never hold the
+        same death twice: show them apart, since `unplaced` is the whole
+        country's, however small the view.
+      required: [placed, unplaced]
+      properties:
+        placed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Deaths in every event that matched, including those merged into clusters or left out by `limit`.
+        unplaced:
+          type: array
+          description: Deaths UCDP places only in a country, for each country the view touches, most first. Empty when there are none.
+          items: { $ref: "#/components/schemas/CountryDeaths" }
+    CountryDeaths:
+      type: object
+      required: [iso2, deaths]
+      properties:
+        iso2: { type: string, description: "ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died." }
+        deaths: { type: integer, format: int64, minimum: 1 }
     Geometry:
       type: object
       description: A GeoJSON geometry (RFC 7946), WGS 84, longitude first.

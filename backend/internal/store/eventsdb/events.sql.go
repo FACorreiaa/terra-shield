@@ -301,6 +301,15 @@ func (q *Queries) DeleteEventsByID(ctx context.Context, ids []uuid.UUID) ([]uuid
 	return items, nil
 }
 
+const deleteExpiredCountryDeaths = `-- name: DeleteExpiredCountryDeaths :exec
+DELETE FROM conflict_country_deaths WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredCountryDeaths(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredCountryDeaths)
+	return err
+}
+
 const eventSnapshot = `-- name: EventSnapshot :one
 SELECT id, severity, status, source_severity, title, ended_at,
        md5(ST_AsBinary(geom)) AS geom_hash
@@ -666,6 +675,44 @@ func (q *Queries) Superseded(ctx context.Context, arg SupersededParams) (Superse
 	var i SupersededRow
 	err := row.Scan(&i.Severity, &i.AnyActive)
 	return i, err
+}
+
+const upsertCountryDeaths = `-- name: UpsertCountryDeaths :execrows
+INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, expires_at)
+SELECT d.id, c.iso2, ($1::int[])[d.idx], ($2::timestamptz[])[d.idx]
+FROM unnest($3::text[]) WITH ORDINALITY AS d(id, idx)
+JOIN LATERAL (
+    SELECT co.iso2 FROM countries co
+    WHERE ST_Intersects(co.geom, ST_SetSRID(ST_MakePoint(($4::float8[])[d.idx], ($5::float8[])[d.idx]), 4326)::geography)
+    ORDER BY co.iso2 LIMIT 1
+) c ON true
+ON CONFLICT (source_event_id) DO UPDATE
+SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, expires_at = EXCLUDED.expires_at
+`
+
+type UpsertCountryDeathsParams struct {
+	Deaths  []int32
+	Expires []time.Time
+	Ids     []string
+	Lons    []float64
+	Lats    []float64
+}
+
+// Parallel arrays. The country is the one holding the source's reference
+// point (ADR 46); a row whose point is in none is not stored, so the count
+// says how many were.
+func (q *Queries) UpsertCountryDeaths(ctx context.Context, arg UpsertCountryDeathsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upsertCountryDeaths,
+		arg.Deaths,
+		arg.Expires,
+		arg.Ids,
+		arg.Lons,
+		arg.Lats,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertEvent = `-- name: UpsertEvent :one
