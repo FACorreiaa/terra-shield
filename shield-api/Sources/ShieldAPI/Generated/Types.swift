@@ -1668,6 +1668,8 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EventList/truncated`.
             public var truncated: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/EventList/conflictDeaths`.
+            public var conflictDeaths: Components.Schemas.ConflictDeaths?
             /// - Remark: Generated from `#/components/schemas/EventList/generatedAt`.
             public var generatedAt: Foundation.Date
             /// Only on replay: the minute the list shows (`at` rounded down).
@@ -1685,6 +1687,7 @@ public enum Components {
             ///   - events:
             ///   - clusters:
             ///   - truncated: More events matched than limit.
+            ///   - conflictDeaths:
             ///   - generatedAt:
             ///   - asOf: Only on replay: the minute the list shows (`at` rounded down).
             ///   - recordedSince: Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
@@ -1692,6 +1695,7 @@ public enum Components {
                 events: [Components.Schemas.Event],
                 clusters: [Components.Schemas.Cluster],
                 truncated: Swift.Bool,
+                conflictDeaths: Components.Schemas.ConflictDeaths? = nil,
                 generatedAt: Foundation.Date,
                 asOf: Foundation.Date? = nil,
                 recordedSince: Foundation.Date? = nil
@@ -1699,6 +1703,7 @@ public enum Components {
                 self.events = events
                 self.clusters = clusters
                 self.truncated = truncated
+                self.conflictDeaths = conflictDeaths
                 self.generatedAt = generatedAt
                 self.asOf = asOf
                 self.recordedSince = recordedSince
@@ -1707,9 +1712,65 @@ public enum Components {
                 case events
                 case clusters
                 case truncated
+                case conflictDeaths
                 case generatedAt
                 case asOf
                 case recordedSince
+            }
+        }
+        /// Only on `/v1/events` with `type=conflict` alone, narrowed by nothing but `bbox`, `country` and `kind=observed` (ADR 46). UCDP's best estimates of deaths, added up by the server. `placed` and `unplaced` never hold the same death twice: show them apart, since `unplaced` is the whole country's, however small the view.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConflictDeaths`.
+        public struct ConflictDeaths: Codable, Hashable, Sendable {
+            /// Deaths in every event that matched, including those merged into clusters or left out by `limit`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictDeaths/placed`.
+            public var placed: Swift.Int64
+            /// Deaths UCDP places only in a country, for each country the view touches, most first. Empty when there are none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictDeaths/unplaced`.
+            public var unplaced: [Components.Schemas.CountryDeaths]
+            /// Creates a new `ConflictDeaths`.
+            ///
+            /// - Parameters:
+            ///   - placed: Deaths in every event that matched, including those merged into clusters or left out by `limit`.
+            ///   - unplaced: Deaths UCDP places only in a country, for each country the view touches, most first. Empty when there are none.
+            public init(
+                placed: Swift.Int64,
+                unplaced: [Components.Schemas.CountryDeaths]
+            ) {
+                self.placed = placed
+                self.unplaced = unplaced
+            }
+            public enum CodingKeys: String, CodingKey {
+                case placed
+                case unplaced
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CountryDeaths`.
+        public struct CountryDeaths: Codable, Hashable, Sendable {
+            /// ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CountryDeaths/iso2`.
+            public var iso2: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CountryDeaths/deaths`.
+            public var deaths: Swift.Int64
+            /// Creates a new `CountryDeaths`.
+            ///
+            /// - Parameters:
+            ///   - iso2: ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died.
+            ///   - deaths:
+            public init(
+                iso2: Swift.String,
+                deaths: Swift.Int64
+            ) {
+                self.iso2 = iso2
+                self.deaths = deaths
+            }
+            public enum CodingKeys: String, CodingKey {
+                case iso2
+                case deaths
             }
         }
         /// A GeoJSON geometry (RFC 7946), WGS 84, longitude first.

@@ -142,12 +142,16 @@ public struct MapSnapshot: Sendable, Hashable {
     /// More events matched than the server returned.
     public let truncated: Bool
     public let generatedAt: Date
+    /// Only on the conflicts layer, and only from a server that adds them up (ADR 46).
+    public let conflictDeaths: ConflictDeaths?
 
-    public init(events: [HazardEvent], clusters: [EventCluster], truncated: Bool, generatedAt: Date) {
+    public init(events: [HazardEvent], clusters: [EventCluster], truncated: Bool, generatedAt: Date,
+                conflictDeaths: ConflictDeaths? = nil) {
         self.events = events
         self.clusters = clusters
         self.truncated = truncated
         self.generatedAt = generatedAt
+        self.conflictDeaths = conflictDeaths
     }
 
     /// Events plus every event inside a cluster.
@@ -155,6 +159,7 @@ public struct MapSnapshot: Sendable, Hashable {
 
     /// The same snapshot with `events` patched by a live change.
     public func replacing(events: [HazardEvent]) -> MapSnapshot {
-        MapSnapshot(events: events, clusters: clusters, truncated: truncated, generatedAt: generatedAt)
+        MapSnapshot(events: events, clusters: clusters, truncated: truncated, generatedAt: generatedAt,
+                    conflictDeaths: conflictDeaths)
     }
 }

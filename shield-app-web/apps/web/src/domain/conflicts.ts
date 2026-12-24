@@ -1,5 +1,8 @@
 import type { EventList } from "@shield/api-client";
 
+import { formatNumber } from "./attrs.ts";
+import { countryName } from "./place.ts";
+
 /**
  * The armed-conflicts layer's words (ADR 27; `ConflictLegend` in MapScreen.swift, `conflictSection`
  * in EventList.swift). UCDP data are monthly research estimates, so the layer never says "live",
@@ -20,6 +23,8 @@ function conflictCount(list: Pick<EventList, "events" | "clusters">): number {
   }
   return count;
 }
+
+type ConflictDeaths = NonNullable<EventList["conflictDeaths"]>;
 
 interface ConflictLegendState {
   /** The answer shown; undefined before the first one since the layer was turned on. */
@@ -45,6 +50,60 @@ function conflictHeadline({ list, failed, noData = false }: ConflictLegendState)
   return `Armed conflicts, past 90 days · ${shown}${list.truncated ? " · zoom in for all" : ""}`;
 }
 
+const TEN = 10;
+const HUNDRED = 100;
+const THOUSAND = 1000;
+
+/** An estimate added up is no exact count: 1196 → "About 1,200", 544 → "About 540", 57 → "About 57". */
+function about(count: number): string {
+  let step = 1;
+  if (count >= THOUSAND) {
+    step = HUNDRED;
+  } else if (count >= HUNDRED) {
+    step = TEN;
+  }
+  return `About ${formatNumber(Math.round(count / step) * step)}`;
+}
+
+/** "death" or "deaths". */
+function noun(count: number): string {
+  return count === 1 ? "death" : "deaths";
+}
+
+/** Deaths known only by country: more of them in Ukraine, or several countries' together. */
+function unplacedLine(unplaced: ConflictDeaths["unplaced"], after: boolean): string | undefined {
+  let total = 0;
+  for (const country of unplaced) {
+    total += country.deaths;
+  }
+  const [most] = unplaced;
+  if (most === undefined || total === 0) {
+    return undefined;
+  }
+  const many = `${about(total)} ${after ? "more" : noun(total)}`;
+  if (unplaced.length === 1) {
+    return `${many} in ${countryName(most.iso2)} with no exact place`;
+  }
+  return most.deaths * 2 > total
+    ? `${many} with no exact place, mostly in ${countryName(most.iso2)}`
+    : `${many} in ${unplaced.length} countries with no exact place`;
+}
+
+/**
+ * The deaths behind the layer (ADR 46), a line each: at the places on the map, then those UCDP knows
+ * only by country, which belong to no marker and don't shrink as the map zooms in. "In Ukraine" is
+ * where people died, not who they were. Nothing when the server gives no total.
+ */
+function conflictDeathLines(deaths: ConflictDeaths | undefined): string[] {
+  if (deaths === undefined) {
+    return [];
+  }
+  const { placed, unplaced } = deaths;
+  const lines = placed > 0 ? [`${about(placed)} ${noun(placed)} at mapped places`] : [];
+  const rest = unplacedLine(unplaced, placed > 0);
+  return rest === undefined ? lines : [...lines, rest];
+}
+
 /** The list section's line under its header: what the data are, and what the map grouped. */
 function conflictSectionNote(clustered: number): string {
   return clustered > 0
@@ -52,4 +111,4 @@ function conflictSectionNote(clustered: number): string {
     : "Monthly research estimates (UCDP), not live reports.";
 }
 
-export { CONFLICT_NOTE, CONFLICT_SECTION, conflictCount, conflictHeadline, conflictSectionNote };
+export { CONFLICT_NOTE, CONFLICT_SECTION, conflictCount, conflictDeathLines, conflictHeadline, conflictSectionNote };

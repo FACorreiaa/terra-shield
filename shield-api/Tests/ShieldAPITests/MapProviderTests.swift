@@ -98,6 +98,20 @@ private let firePoints = """
         #expect(q["type"] == "conflict" && q["kind"] == "observed" && q["since"] == nil)
     }
 
+    /// ADR 46. An older server sends no total: nothing is claimed.
+    @Test func conflictDeathsComeWithTheLayer() async throws {
+        let viewport = MapViewport(box: .world, zoom: 2)
+        let answer = worldView.replacingOccurrences(
+            of: #""truncated": false"#,
+            with: #""truncated": false, "conflictDeaths": {"placed": 1196, "unplaced": [{"iso2": "UA", "deaths": 15506}]}"#)
+        let (p, _) = provider(["/v1/events": (.ok, answer)])
+        let s = try await p.snapshot(matching: .conflicts, in: viewport)
+        #expect(s.conflictDeaths == ConflictDeaths(placed: 1196, unplaced: [.init(iso2: "UA", deaths: 15_506)]))
+
+        let (old, _) = provider(["/v1/events": (.ok, worldView)])
+        #expect(try await old.snapshot(matching: .conflicts, in: viewport).conflictDeaths == nil)
+    }
+
     // MARK: Replay (ADR 39)
 
     @Test func replaySaysWhereTheRecordBegins() async throws {
