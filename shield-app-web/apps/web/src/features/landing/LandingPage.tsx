@@ -35,7 +35,6 @@ function Hero(): ReactElement {
           fetchPriority="high"
           className="size-56 sm:size-72"
         />
-        <p className="text-micro tracking-[0.08em] text-muted uppercase">Global hazard intelligence</p>
         <h1 className="max-w-xl text-title text-ink">Global hazard intelligence. Official sources, live.</h1>
         <Link to="/map" className={CTA}>
           Open the live map

@@ -75,7 +75,8 @@ function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerPr
       <label htmlFor={fieldId} className="sr-only">
         Ask a question
       </label>
-      <div className="flex items-end gap-2">
+      {/* Beside the field on a phone; under it in the sidebar, where the hint would be cut off. */}
+      <div className="flex items-end gap-2 lg:flex-col">
         <textarea
           id={fieldId}
           value={text}
@@ -87,7 +88,7 @@ function AskComposer({ running, disabled, limit, onSend, onStop }: AskComposerPr
           onKeyDown={onKeyDown}
           onFocus={toFull}
           onPointerDown={toFull}
-          className="min-h-11 flex-1 resize-none rounded-md border border-hairline bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-accent"
+          className="min-h-11 flex-1 resize-none rounded-md border border-hairline bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-accent lg:w-full lg:flex-none"
         />
         {running ? (
           <button

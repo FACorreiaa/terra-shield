@@ -9,8 +9,9 @@ interface SearchFieldProps {
   editing: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   /**
-   * The phone's field: shows Cancel while editing, as on iPhone (elsewhere Escape ends the search),
-   * and a short hint until then, since the sheet's header buttons share its row.
+   * The phone's field: shows Cancel while editing, as on iPhone (elsewhere Escape ends the search).
+   * Only then has the field room for the full hint; beside the sheet's buttons and in the desktop
+   * sidebar it would be cut off.
    */
   cancel: boolean;
   onText: (text: string) => void;
@@ -86,7 +87,7 @@ function SearchField({ text, editing, inputRef, cancel, onText, onEditing, onEnd
           onBlur={blur}
           onKeyDown={keys}
           aria-label={SEARCH_WORDS.placeholder}
-          placeholder={cancel && !editing ? SEARCH_WORDS.shortPlaceholder : SEARCH_WORDS.placeholder}
+          placeholder={cancel && editing ? SEARCH_WORDS.placeholder : SEARCH_WORDS.shortPlaceholder}
           enterKeyHint="search"
           autoComplete="off"
           autoCapitalize="none"

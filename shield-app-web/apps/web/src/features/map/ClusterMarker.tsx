@@ -64,7 +64,7 @@ function ClusterMarker({ cluster, onActivate, conflict = false }: ClusterMarkerP
           />
         ))}
       </svg>
-      <span className="relative px-1.5 font-mono text-meta font-semibold text-ink tabular-nums">
+      <span className="relative px-1.5 text-meta font-semibold text-ink tabular-nums">
         {clusterCount(cluster.count)}
       </span>
       {conflict ? (

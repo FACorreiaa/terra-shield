@@ -21,7 +21,7 @@ function MonitorSection(): ReactElement {
       {wide ? (
         <div className="flex items-baseline justify-between px-4 py-3">
           <h1 className="text-title text-ink">{title}</h1>
-          <span className="font-mono text-meta text-muted">{count}</span>
+          <span className="text-meta text-muted tabular-nums">{count}</span>
         </div>
       ) : undefined}
       <MonitorBody />

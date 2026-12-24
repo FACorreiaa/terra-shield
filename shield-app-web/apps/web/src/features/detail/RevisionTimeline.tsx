@@ -35,7 +35,7 @@ function Revisions({ revisions, now }: { revisions: readonly EventRevision[]; no
           </span>
           <span className={`flex flex-col gap-0.5 ${index === last ? "" : "pb-3"}`}>
             <span className="text-body text-ink">{changeSentence(revision.changes, "timeline")}</span>
-            <span className="font-mono text-meta text-muted">{stamp(revision.at, zone, now)}</span>
+            <span className="text-meta text-muted tabular-nums">{stamp(revision.at, zone, now)}</span>
           </span>
         </li>
       ))}

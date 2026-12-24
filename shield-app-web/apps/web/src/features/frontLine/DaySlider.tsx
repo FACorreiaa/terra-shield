@@ -88,7 +88,7 @@ function FullSlider(props: StepsProps): ReactElement {
       <p className="flex items-baseline justify-between px-3 text-meta leading-tight">
         <span className="text-muted">{dayLabel(days[0]?.date ?? "")}</span>
         {/* Read when a step button moves it: focus is on the button, not the range. */}
-        <span aria-live="polite" className="font-mono text-ink">
+        <span aria-live="polite" className="text-ink tabular-nums">
           {chosen}
         </span>
         <span className="text-muted">{dayLabel(days[last]?.date ?? "")}</span>
@@ -105,7 +105,7 @@ function CompactSlider(props: StepsProps): ReactElement {
     <div className="flex h-full items-center gap-1">
       <StepButton later={false} disabled={day === 0} onClick={earlier} />
       {/* Read when a step moves it. */}
-      <p aria-live="polite" className="min-w-0 flex-1 truncate text-center font-mono text-meta text-ink">
+      <p aria-live="polite" className="min-w-0 flex-1 truncate text-center text-meta text-ink tabular-nums">
         {dayLabel(days[day]?.date ?? "")}
       </p>
       <StepButton later disabled={day === last} onClick={later} />

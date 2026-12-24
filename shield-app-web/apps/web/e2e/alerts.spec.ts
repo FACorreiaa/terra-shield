@@ -130,9 +130,9 @@ liveTest.describe("alerts, phone", () => {
     await expect(page.getByRole("link", { name: /^Alerts/u })).toHaveAccessibleName("Alerts, 1 unread");
 
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Clear saved settings" }).click();
+    await page.getByRole("button", { name: "Clear saved data" }).click();
     await page.getByRole("button", { name: "Clear", exact: true }).click();
-    await expect(page.getByText(/Saved regions and alerts are gone/u)).toBeVisible();
+    await expect(page.getByText(/^Cleared\./u)).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("shield.alerts"))).toBeNull();
   });
 });

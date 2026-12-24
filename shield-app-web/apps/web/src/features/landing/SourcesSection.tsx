@@ -6,7 +6,8 @@ import { useSources } from "@/features/sources/useSources.ts";
 
 /**
  * The official sources by name, with the attribution each asks for, as the Sources screen lists
- * them. Nothing while they load or if they fail: the names are never written into the page.
+ * them; an attribution that is the name again is left out. Nothing while they load or if they fail:
+ * the names are never written into the page.
  */
 function SourcesSection(): ReactElement | undefined {
   const { data } = useSources();
@@ -30,7 +31,9 @@ function SourcesSection(): ReactElement | undefined {
               className="group flex min-h-11 flex-col justify-center gap-0.5 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span className="text-body text-ink underline-offset-4 group-hover:underline">{source.name}</span>
-              <span className="text-micro text-muted">{source.attribution}</span>
+              {source.attribution === source.name ? undefined : (
+                <span className="text-meta text-muted">{source.attribution}</span>
+              )}
             </a>
           </li>
         ))}

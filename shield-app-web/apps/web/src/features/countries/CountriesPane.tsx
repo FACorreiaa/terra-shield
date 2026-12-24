@@ -39,7 +39,7 @@ function Row({ country }: { country: Country }): ReactElement {
               className={`size-3 ${SHAPE[worst]}`}
               fill="currentColor"
             />
-            <span aria-hidden className="font-mono text-meta text-muted tabular-nums">
+            <span aria-hidden className="text-meta text-muted tabular-nums">
               {country.activeEvents}
             </span>
           </>

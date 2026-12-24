@@ -104,6 +104,7 @@ test.describe("search on a wide screen", () => {
     await page.keyboard.press("/");
     const field = page.getByRole("searchbox", { name: "Search countries or events" });
     await expect(field).toBeFocused();
+    expect(await hintOverflow(field)).toBeLessThanOrEqual(0);
     // On a wide screen the list stays until there is text, so Tab walks on into it (as on the Mac).
     await expect(page.getByRole("button", { name: new RegExp(QUAKE, "u") })).toBeVisible();
     await page.keyboard.press("Tab");

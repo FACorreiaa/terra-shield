@@ -20,7 +20,7 @@ function Status({ event, gone, now }: KindAndTimesProps): ReactElement | undefin
   const resolved = resolvedWords(event, now);
   if (resolved !== undefined) {
     return (
-      <span className="flex items-center gap-1 font-mono text-meta text-ok">
+      <span className="flex items-center gap-1 text-meta text-ok tabular-nums">
         <CircleCheck className="size-3.5" aria-hidden />
         {resolved}
       </span>
@@ -50,9 +50,7 @@ function KindAndTimes({ event, gone, now }: KindAndTimesProps): ReactElement {
         {detailTimes(event, now).map((time) => (
           <div key={time.label} className="contents">
             <dt className="text-muted">{time.label}</dt>
-            <dd className="font-mono text-ink tabular-nums">
-              {time.dateOnly ? utcDay(time.date) : stamp(time.date, zone, now)}
-            </dd>
+            <dd className="text-ink tabular-nums">{time.dateOnly ? utcDay(time.date) : stamp(time.date, zone, now)}</dd>
           </div>
         ))}
       </dl>

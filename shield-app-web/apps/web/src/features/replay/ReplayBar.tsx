@@ -168,7 +168,7 @@ function Timeline(props: TimelineProps): ReactElement {
         words={begins === undefined ? `${time}, ${ago}` : `${time}, ${ago}, no record of this time`}
       />
       <p className="flex flex-1 flex-col items-center justify-center px-2 text-center text-meta leading-tight">
-        <span className="font-mono text-ink">{`${time} · ${ago}`}</span>
+        <span className="text-ink tabular-nums">{`${time} · ${ago}`}</span>
         {begins === undefined ? (
           <span className="text-muted">Areas are shown as they are now.</span>
         ) : (
@@ -206,7 +206,7 @@ function CompactTimeline(props: TimelineProps): ReactElement {
       </button>
       <p className="flex min-w-0 flex-1 flex-col items-center text-center text-meta leading-tight">
         {/* The time is read when a step moves it; "ago" changes each minute and would be read each time. */}
-        <span aria-live="polite" className="truncate font-mono text-ink">
+        <span aria-live="polite" className="truncate text-ink tabular-nums">
           {time}
         </span>
         {begins === undefined ? (
