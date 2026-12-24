@@ -28,8 +28,9 @@ type Repository interface {
 	// the zero time when it has seen none.
 	FirstSeen(ctx context.Context) (time.Time, error)
 	// ConflictDeaths adds up the deaths behind the conflicts matching q,
-	// however many q.Limit lists.
-	ConflictDeaths(ctx context.Context, q domain.EventQuery) (domain.ConflictDeaths, error)
+	// however many q.Limit lists. ok is false before the deaths known only
+	// by country have ever loaded.
+	ConflictDeaths(ctx context.Context, q domain.EventQuery) (d domain.ConflictDeaths, ok bool, err error)
 }
 
 const (
@@ -133,11 +134,13 @@ func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge
 	page.Events = toWireList(singles)
 	page.Truncated = truncated
 	if isConflictLayer(&p.query) {
-		d, err := f.events.ConflictDeaths(c.Request().Context(), p.query)
+		d, ok, err := f.events.ConflictDeaths(c.Request().Context(), p.query)
 		if err != nil {
 			return err
 		}
-		page.ConflictDeaths = toWireDeaths(d)
+		if ok {
+			page.ConflictDeaths = toWireDeaths(d)
+		}
 	}
 	if mark.AsOf != nil {
 		page.replayMark = mark

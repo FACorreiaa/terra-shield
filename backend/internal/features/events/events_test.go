@@ -45,11 +45,12 @@ type fakeLister struct {
 	first  time.Time
 	deaths domain.ConflictDeaths
 	summed *domain.EventQuery // the query last added up, if any
+	noSum  bool               // no country-level rows loaded yet
 }
 
-func (f *fakeLister) ConflictDeaths(_ context.Context, q domain.EventQuery) (domain.ConflictDeaths, error) {
+func (f *fakeLister) ConflictDeaths(_ context.Context, q domain.EventQuery) (domain.ConflictDeaths, bool, error) {
 	f.summed = &q
-	return f.deaths, f.err
+	return f.deaths, !f.noSum, f.err
 }
 
 func (f *fakeLister) FirstSeen(context.Context) (time.Time, error) { return f.first, f.err }
@@ -440,5 +441,11 @@ func TestListConflictDeaths(t *testing.T) {
 	w := get(t, l, "/v1/events?type=conflict", nil)
 	if !strings.Contains(w.Body.String(), `"conflictDeaths":{"placed":3,"unplaced":[]}`) || w.Header().Get("ETag") == before {
 		t.Errorf("%s, etag %q then %q", w.Body, before, w.Header().Get("ETag"))
+	}
+
+	// Half a total would read as all of it.
+	l.noSum = true
+	if w := get(t, l, "/v1/events?type=conflict", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "conflictDeaths") {
+		t.Errorf("before a first load: %d %s", w.Code, w.Body)
 	}
 }

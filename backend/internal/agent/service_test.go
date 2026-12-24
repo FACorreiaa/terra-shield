@@ -110,8 +110,8 @@ func (eventsStub) List(context.Context, domain.EventQuery) ([]domain.EventRecord
 	return []domain.EventRecord{{ID: eventID, SourceID: "usgs", Event: domain.Event{Title: "M 6.1 near Tokyo"}}}, false, nil
 }
 
-func (eventsStub) ConflictDeaths(context.Context, domain.EventQuery) (domain.ConflictDeaths, error) {
-	return domain.ConflictDeaths{}, nil
+func (eventsStub) ConflictDeaths(context.Context, domain.EventQuery) (domain.ConflictDeaths, bool, error) {
+	return domain.ConflictDeaths{}, false, nil
 }
 
 func (eventsStub) FirstSeen(context.Context) (time.Time, error) { return time.Time{}, nil }

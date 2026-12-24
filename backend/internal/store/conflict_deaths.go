@@ -42,13 +42,22 @@ func (r *EventRepository) SaveCountryDeaths(ctx context.Context, rows []domain.C
 // ConflictDeaths adds up the deaths of every conflict matching q, however
 // many q.Limit would list, and of the records placed only in a country q's
 // view touches. Of q's filters the second reads only BBox and Country: the
-// rest describe events.
-func (r *EventRepository) ConflictDeaths(ctx context.Context, q domain.EventQuery) (domain.ConflictDeaths, error) {
+// rest describe events. ok is false until such records have been stored
+// once: the first sum alone would read as everyone who died.
+func (r *EventRepository) ConflictDeaths(ctx context.Context, q domain.EventQuery) (domain.ConflictDeaths, bool, error) {
 	var out domain.ConflictDeaths
+	var loaded bool
+	if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM conflict_country_deaths)`).Scan(&loaded); err != nil {
+		return out, false, fmt.Errorf("country deaths: %w", err)
+	}
+	if !loaded {
+		return out, false, nil
+	}
+
 	var b sqlBuilder
 	placed := `SELECT coalesce(sum((e.attrs ->> 'deathsBest')::bigint), 0)::bigint FROM events e` + listFilters(&b, &q)
 	if err := r.pool.QueryRow(ctx, placed, b.args...).Scan(&out.Placed); err != nil {
-		return out, fmt.Errorf("conflict deaths: %w", err)
+		return out, false, fmt.Errorf("conflict deaths: %w", err)
 	}
 
 	// A record UCDP has since placed is on the map and in the first total.
@@ -67,18 +76,18 @@ WHERE d.deaths > 0 AND d.expires_at > now()
 	}
 	rows, err := r.pool.Query(ctx, unplaced+"\nGROUP BY d.iso2 ORDER BY 2 DESC, 1", c.args...)
 	if err != nil {
-		return out, fmt.Errorf("country deaths: %w", err)
+		return out, false, fmt.Errorf("country deaths: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var t domain.CountryDeathTotal
 		if err := rows.Scan(&t.ISO2, &t.Deaths); err != nil {
-			return out, fmt.Errorf("country deaths: %w", err)
+			return out, false, fmt.Errorf("country deaths: %w", err)
 		}
 		out.Unplaced = append(out.Unplaced, t)
 	}
 	if err := rows.Err(); err != nil {
-		return out, fmt.Errorf("country deaths: %w", err)
+		return out, false, fmt.Errorf("country deaths: %w", err)
 	}
-	return out, nil
+	return out, true, nil
 }

@@ -30,6 +30,12 @@ func TestConflictDeaths(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Before the first load of country-level rows there is no total: the
+	// placed deaths alone would read as all of them.
+	if got, ok, err := repo.ConflictDeaths(ctx, domain.EventQuery{Types: []domain.EventType{domain.TypeConflict}, Limit: 1}); err != nil || ok {
+		t.Errorf("before a first load %+v, %v, %v", got, ok, err)
+	}
+
 	later := time.Now().Add(24 * time.Hour)
 	country := []domain.CountryDeaths{
 		{SourceEventID: "pt-sep", Lon: -8, Lat: 39.5, Deaths: 4000, ExpiresAt: later},
@@ -63,9 +69,9 @@ func TestConflictDeaths(t *testing.T) {
 	} {
 		q := base
 		q.BBox, q.Country = c.bbox, c.country
-		got, err := repo.ConflictDeaths(ctx, q)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+		got, ok, err := repo.ConflictDeaths(ctx, q)
+		if err != nil || !ok {
+			t.Fatalf("%s: %v, %v", name, ok, err)
 		}
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
@@ -76,8 +82,8 @@ func TestConflictDeaths(t *testing.T) {
 	if _, err := repo.SaveCountryDeaths(ctx, []domain.CountryDeaths{{SourceEventID: "es-oct", Lon: -3, Lat: 40, Deaths: 9, ExpiresAt: later}}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := repo.ConflictDeaths(ctx, base)
-	if err != nil || !reflect.DeepEqual(got.Unplaced, []domain.CountryDeathTotal{pt, {ISO2: "ES", Deaths: 9}}) {
+	got, ok, err := repo.ConflictDeaths(ctx, base)
+	if err != nil || !ok || !reflect.DeepEqual(got.Unplaced, []domain.CountryDeathTotal{pt, {ISO2: "ES", Deaths: 9}}) {
 		t.Errorf("after a correction %+v, %v", got, err)
 	}
 	var old int

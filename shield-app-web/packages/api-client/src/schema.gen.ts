@@ -677,7 +677,7 @@ export interface components {
              */
             recordedSince?: string;
         };
-        /** @description Only on `/v1/events` with `type=conflict` alone, narrowed by nothing but `bbox`, `country` and `kind=observed` (ADR 46). UCDP's best estimates of deaths, added up by the server. `placed` and `unplaced` never hold the same death twice: show them apart, since `unplaced` is the whole country's, however small the view. */
+        /** @description Only on `/v1/events` with `type=conflict` alone, narrowed by nothing but `bbox`, `country` and a `kind` that includes `observed` (ADR 46). UCDP's best estimates of deaths, added up by the server. Absent until the deaths known only by country have loaded: say nothing then, not zero. `placed` and `unplaced` never hold the same death twice: show them apart, since `unplaced` is the whole country's, however small the view. */
         ConflictDeaths: {
             /**
              * Format: int64
