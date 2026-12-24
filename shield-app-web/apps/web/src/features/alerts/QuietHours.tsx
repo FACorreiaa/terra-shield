@@ -8,7 +8,7 @@ import { Switch } from "@/features/filters/Switch.tsx";
 const NIGHT = { from: "22:00", to: "07:00" } as const;
 
 const FIELD =
-  "h-11 rounded-sm bg-ink/8 px-3 font-mono text-[1rem] text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent [color-scheme:dark]";
+  "h-11 rounded-sm bg-ink/8 px-3 tabular-nums text-[1rem] text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent [color-scheme:dark]";
 
 interface QuietHoursProps {
   prefs: RegionPrefs;

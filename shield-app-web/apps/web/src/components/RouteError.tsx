@@ -14,7 +14,6 @@ function RouteError({ reset }: Pick<ErrorComponentProps, "reset">): ReactElement
   return (
     <div role="alert" className="grid flex-1 place-items-center px-6 py-16 text-center">
       <div className="flex max-w-sm flex-col items-center gap-3">
-        <p className="text-micro tracking-[0.08em] text-faint uppercase">Error</p>
         <h1 className="text-title text-ink">This part of Evenwatch couldn’t be shown.</h1>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={reset} className={`${ACTION} text-accent hover:underline`}>

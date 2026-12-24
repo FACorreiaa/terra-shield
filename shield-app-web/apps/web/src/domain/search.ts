@@ -9,7 +9,7 @@ import { fold } from "./text.ts";
 /** What the results say, verbatim from the apps where they have it. */
 const SEARCH_WORDS = {
   placeholder: "Search countries or events",
-  /** The hint where the field is too narrow for the full one: on a phone, beside the header's buttons. */
+  /** The hint where the field is too narrow for the full one: a phone's header, the desktop sidebar. */
   shortPlaceholder: "Search",
   hint: "Type a country, or part of an event’s title.",
   noEvent: "No event in view matches.",

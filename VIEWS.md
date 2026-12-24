@@ -378,7 +378,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **No places.** The apps search places with MapKit's completer. The web has no geocoder, so it
        searches countries and events only, and the placeholder reads "Search countries or events".
        On a phone the field shares its row with four buttons, so its hint reads "Search" until it is
-       focused; its name for screen readers is always the full one.
+       focused. In the desktop sidebar the full hint is always cut off, so it reads "Search" there
+       too (2026-12-24). Its name for screen readers is always the full one.
        A geocoder (Photon, or a paid one) is an open item in the web plan.
      - **Phone peek.** The field takes the place of the visible "Live events" title, which stays as
        a heading for screen readers. Peek is the field over the compact strip.
@@ -616,9 +617,9 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        current. The cells filter nothing.
      - **Kinds (card 2):** "Know what you're looking at: observed, official warning, forecast,
        satellite detection." over the owl beside the four kind chips.
-     - **Sources:** every active source by name (linking to it) with the attribution it asks for,
-       as the Sources screen lists them, and "How each source is doing". Nothing while they load
-       or if they fail; no name is written into the page.
+     - **Sources:** every active source by name (linking to it) with the attribution it asks for
+       (left out where it is the name again), as the Sources screen lists them, and "How each
+       source is doing". Nothing while they load or if they fail; no name is written into the page.
      - **Close:** "Show me the map", then the footer.
      - **Header:** a thin header with the nav mark (DESIGN.md §11) and Live map, Countries and
        Sources (each 44 px tall, the current one in `ink`). It sits on the landing page, on a page
@@ -632,7 +633,7 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Head:** title and description meta, Open Graph tags, and an apple-touch-icon from the
        app icon.
      - **Error page** (launch prep, 2026-12-12; new words for the owner's verdict): a part that
-       fails to draw shows, in its own place (a sidebar section, the sheet, a whole page), "Error",
+       fails to draw shows, in its own place (a sidebar section, the sheet, a whole page),
        "This part of Evenwatch couldn’t be shown.", "Try again" and "Open the live map" (a reload
        onto the map). It replaces the router's default, which shows the raw error with an
        exclamation mark.
@@ -658,14 +659,11 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
        15:00"). Local times carry no suffix; UTC keeps "UTC". Requests and the replay frame grid stay
        in UTC, as do dates without a time and "Ask is resting until midnight UTC." The Apple app is
        told; it has no Settings screen yet.
-     - **On this device:** "Your saved regions and their alerts, filters, the heat, conflict and ash
-       layers, the map projection and your choice of local time or UTC are kept in this browser
-       only, and nowhere else." and "Clear saved settings", which asks in place first ("Clear your
-       saved regions and their alerts, filters, the heat, conflict and ash layers, the map projection
-       and the choice of local time or UTC in this browser? This can’t be undone.", Clear / Cancel,
-       focus on Cancel) and then says "Cleared. Saved regions and alerts are gone; filters, the heat,
-       conflict and ash layers, the map projection and local time are back to their defaults." until
-       a choice changes again (saved regions since W9 part 2, alerts since part
+     - **On this device:** "Your saved regions, alerts, filters and settings are kept in this browser
+       only." and "Clear saved data", which asks in place first ("Clear your saved regions, alerts,
+       filters and settings in this browser? This can’t be undone.", Clear / Cancel, focus on
+       Cancel) and then says "Cleared." until a choice changes again. The Privacy page has the full
+       list (saved regions since W9 part 2, alerts since part
        3). Flights are never saved (ADR 28), so Clear leaves them as they are; the live stream's
        place is the app's own and stays.
      - **Notifications** (W9 part 3): one line for this browser's permission. "Not asked yet.
@@ -936,7 +934,8 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      - **Web deviations from DESIGN §10.9:** on a desktop Ask stays in the sidebar, with event
        detail in the right inspector (owner 2026-12-12); the privacy line sits in the intro; "Map
        updated" (no Apple string) for an answer that only changed a layer, the filters or the ring;
-       no menu to choose the model.
+       no menu to choose the model; in the sidebar Send sits under the field, since beside it the
+       field's hint is cut off (2026-12-24).
      - **Actions:** `map.fit` and `map.flyTo` (the phone's sheet comes down to half height
        first), `event.open`, `country.open`, and from part 2 `filters.set`, `layer.set` and
        `events.highlight`. An answer with no text that only moved the map reads "Map moved"; one

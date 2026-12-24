@@ -10,7 +10,7 @@ function FreshnessLabel({ updatedAt, now }: { updatedAt: string; now: Date }): R
   const zone = useClockZone();
   const date = new Date(updatedAt);
   return (
-    <time dateTime={updatedAt} className="font-mono text-meta text-muted">
+    <time dateTime={updatedAt} className="text-meta text-muted tabular-nums">
       Updated {relative(date, now)} · {clock(date, zone)}
     </time>
   );
@@ -31,7 +31,7 @@ function RowStatus({ event, now, staleSince }: RowStatusProps): ReactElement {
   const resolved = resolvedWords(event, now);
   if (resolved !== undefined) {
     return (
-      <span className="flex items-center gap-1.5 font-mono text-meta text-ok">
+      <span className="flex items-center gap-1.5 text-meta text-ok tabular-nums">
         <CircleCheck aria-hidden className="size-3.5" />
         {resolved}
       </span>
@@ -39,7 +39,7 @@ function RowStatus({ event, now, staleSince }: RowStatusProps): ReactElement {
   }
   if (staleSince !== undefined) {
     return (
-      <span className="flex items-center gap-1.5 font-mono text-meta text-warning">
+      <span className="flex items-center gap-1.5 text-meta text-warning tabular-nums">
         <ClockAlert aria-hidden className="size-3.5" />
         {`Stale · last update ${relative(new Date(staleSince), now)}`}
       </span>

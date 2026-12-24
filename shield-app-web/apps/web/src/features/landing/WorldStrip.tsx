@@ -25,7 +25,7 @@ function WorldStrip(): ReactElement {
         Worldwide · active now
       </h2>
       <StatStrip cells={cells} />
-      <p className="font-mono text-meta text-muted">{status}</p>
+      <p className="text-meta text-muted tabular-nums">{status}</p>
     </section>
   );
 }

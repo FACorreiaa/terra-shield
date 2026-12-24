@@ -101,7 +101,13 @@ async function serve(
   await page.route("**/v1/sources", (route) =>
     sources === 200
       ? route.fulfill({
-          json: { sources: [source("usgs", "USGS Earthquake Hazards Program"), source("old", "Retired feed", false)] },
+          json: {
+            sources: [
+              source("usgs", "USGS Earthquake Hazards Program"),
+              { ...source("nws", "National Weather Service"), attribution: "National Weather Service" },
+              source("old", "Retired feed", false),
+            ],
+          },
         })
       : route.fulfill({ status: sources, json: { error: "unavailable" } }),
   );
@@ -169,6 +175,8 @@ test.describe("landing on a phone", () => {
     const sources = page.getByRole("region", { name: "Sources" });
     await expect(sources.getByRole("link", { name: /^USGS Earthquake Hazards Program/u })).toBeVisible();
     await expect(sources).toContainText("Data: USGS Earthquake Hazards Program");
+    // An attribution that is only the name again is said once.
+    await expect(sources.getByText("National Weather Service", { exact: true })).toHaveCount(1);
     await expect(sources).not.toContainText("Retired feed");
     await expect(page.getByRole("contentinfo")).toContainText(/does not replace your national emergency service/u);
   });

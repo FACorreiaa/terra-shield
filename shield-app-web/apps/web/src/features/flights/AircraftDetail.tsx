@@ -61,7 +61,7 @@ function AircraftDetail({ aircraft, list, onClose }: AircraftDetailProps): React
         {aircraftFigures(aircraft).map((figure) => (
           <div key={figure.label} className="contents">
             <dt className="text-meta text-muted">{figure.label}</dt>
-            <dd className="font-mono text-body text-ink tabular-nums select-text">{figure.value}</dd>
+            <dd className="text-body text-ink tabular-nums select-text">{figure.value}</dd>
           </div>
         ))}
       </dl>

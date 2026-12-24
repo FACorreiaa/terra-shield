@@ -32,9 +32,7 @@ function useClearedLine(cleared: Cleared | undefined): string {
   const empty = regions.length === 0 && alerts.length === 0;
   const still =
     cleared !== undefined && cleared.filters === filters && cleared.map === map && cleared.zone === zone && empty;
-  return still
-    ? "Cleared. Saved regions and alerts are gone; filters, the heat, conflict and ash layers, the map projection and local time are back to their defaults."
-    : "";
+  return still ? "Cleared." : "";
 }
 
 /**
@@ -66,8 +64,7 @@ function ClearLocalData(): ReactElement {
       {asking ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 text-body text-ink">
-            Clear your saved regions and their alerts, filters, the heat, conflict and ash layers, the map projection
-            and the choice of local time or UTC in this browser? This can’t be undone.
+            Clear your saved regions, alerts, filters and settings in this browser? This can’t be undone.
           </legend>
           <div className="flex gap-2">
             <button type="button" onClick={clear} className={`${BUTTON} bg-danger text-on-accent`}>
@@ -86,7 +83,7 @@ function ClearLocalData(): ReactElement {
           onClick={ask}
           className={`${BUTTON} border border-hairline-strong text-ink hover:bg-ink/8`}
         >
-          Clear saved settings
+          Clear saved data
         </button>
       )}
       <output className="text-meta text-muted">{line}</output>

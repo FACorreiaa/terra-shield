@@ -47,7 +47,7 @@ function SourceBadge({ source, url, checkedAt, now }: SourceBadgeProps): ReactEl
       <p className="text-headline text-ink">{source.name}</p>
       <p className="text-meta text-muted">{`${source.attribution} · ${source.license}`}</p>
       {checkedAt === undefined ? undefined : (
-        <p className="font-mono text-meta text-muted tabular-nums">{`Checked ${stamp(checkedAt, zone, now)}`}</p>
+        <p className="text-meta text-muted tabular-nums">{`Checked ${stamp(checkedAt, zone, now)}`}</p>
       )}
       {url === undefined ? undefined : (
         <div className="pt-2">

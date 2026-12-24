@@ -14,7 +14,7 @@ function UnreadBadge(): ReactElement | undefined {
     return undefined;
   }
   return (
-    <span className="ml-auto min-w-5 rounded-pill bg-accent px-1.5 text-center font-mono text-micro text-on-accent">
+    <span className="ml-auto min-w-5 rounded-pill bg-accent px-1.5 text-center text-micro text-on-accent tabular-nums">
       {unread}
       <span className="sr-only"> unread</span>
     </span>

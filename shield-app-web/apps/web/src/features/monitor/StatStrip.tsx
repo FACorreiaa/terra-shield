@@ -17,7 +17,7 @@ interface StatStripProps {
 
 function Number({ cell }: { cell: StatCell }): ReactElement {
   return (
-    <span className={cn("font-mono text-stat-hero tabular-nums", cell.value === UNKNOWN ? "text-muted" : "text-ink")}>
+    <span className={cn("text-stat-hero tabular-nums", cell.value === UNKNOWN ? "text-muted" : "text-ink")}>
       {cell.value}
     </span>
   );
@@ -94,9 +94,7 @@ function CompactStatStrip({ cells }: { cells: readonly StatCell[] }): ReactEleme
         {cells.map((cell, index) => (
           <span key={cell.label}>
             {index > 0 ? "  ·  " : ""}
-            <span
-              className={cn("font-mono font-semibold tabular-nums", cell.value === UNKNOWN ? "text-muted" : "text-ink")}
-            >
+            <span className={cn("font-semibold tabular-nums", cell.value === UNKNOWN ? "text-muted" : "text-ink")}>
               {cell.value}
             </span>
             {` ${compactWords(cell)}`}

@@ -133,7 +133,7 @@ function RoughArea({ day }: { day: FrontDay }): ReactElement | undefined {
     <section className="flex flex-col gap-1">
       <h3 className="text-micro tracking-[0.08em] text-muted uppercase">Rough area</h3>
       {rows.map((row) => (
-        <p key={row} className="font-mono text-body text-ink tabular-nums">
+        <p key={row} className="text-body text-ink tabular-nums">
           {row}
         </p>
       ))}

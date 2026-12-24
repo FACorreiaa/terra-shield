@@ -68,7 +68,9 @@ function FilterChips({ query, onChange }: FilterChipsProps): ReactElement {
           Filters
           {active.length === 0 ? undefined : (
             <>
-              <span className="rounded-pill bg-accent px-1.5 font-mono text-micro text-on-accent">{active.length}</span>
+              <span className="rounded-pill bg-accent px-1.5 text-micro text-on-accent tabular-nums">
+                {active.length}
+              </span>
               <span className="sr-only"> on</span>
             </>
           )}

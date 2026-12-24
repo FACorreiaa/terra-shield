@@ -110,18 +110,18 @@ test.describe("settings, desktop", () => {
     expect(before.filters).not.toBe("");
 
     // Cancel changes nothing and puts focus back.
-    await page.getByRole("button", { name: "Clear saved settings" }).click();
+    await page.getByRole("button", { name: "Clear saved data" }).click();
     await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("button", { name: "Clear saved settings" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Clear saved data" })).toBeFocused();
     const cancelled = await kept(page);
     expect(cancelled.map).toContain("mercator");
 
-    await page.getByRole("button", { name: "Clear saved settings" }).click();
+    await page.getByRole("button", { name: "Clear saved data" }).click();
     await expect(page.getByRole("group", { name: /This can’t be undone/u })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(page.getByText(/^Cleared\./u)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Clear saved settings" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Clear saved data" })).toBeFocused();
     await expect(page.getByRole("group", { name: "Projection" }).getByRole("radio", { name: "Globe" })).toBeChecked();
     expect(await kept(page)).toStrictEqual(NOTHING_KEPT);
     // The map follows at once: the heat layer's switch is off again.
