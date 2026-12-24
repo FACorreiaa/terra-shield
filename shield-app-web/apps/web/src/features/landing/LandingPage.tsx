@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader.tsx";
 
 import { KindsSection } from "./KindsSection.tsx";
 import { SourcesSection } from "./SourcesSection.tsx";
+import { StoreBadges } from "./StoreBadges.tsx";
 import { WorldStrip } from "./WorldStrip.tsx";
 
 const CTA =
@@ -39,6 +40,7 @@ function Hero(): ReactElement {
         <Link to="/map" className={CTA}>
           Open the live map
         </Link>
+        <StoreBadges />
         <WorldStrip />
       </div>
     </div>
