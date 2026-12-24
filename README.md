@@ -17,7 +17,7 @@ Shield is a global natural-hazard map: earthquakes, wildfires, floods, storms, v
 | `docs/` | Architecture, decisions, backlog |
 | `shield-apple/`, `shield-api/`, `shield-core/` | Apple app and Swift packages (M3) |
 | `shield-app-web/` | Web app: React + TypeScript on Vite+, MapLibre (ADR 19, 22) |
-| `android/` | Phase 4 |
+| `shield-android/` | Android app: Kotlin, Compose, MapLibre Native (ADR 45; documents only so far) |
 
 ## Backend quick start
 

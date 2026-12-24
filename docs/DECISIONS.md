@@ -287,3 +287,12 @@
     - **Failures.** Without an index, full feeds are read at the 6-minute pace, the Dutch one too. A poll that could check no country fails, so the source goes stale instead of looking healthy.
     - **The disclaimer** is on MeteoAlarm's row of the Sources screens, web and Apple.
     - **Not used: WebSub.** The indexes name a public hub that could push changes. It needs a public callback and still needs the schedule above.
+
+45. **Android: native Kotlin in this repo, on North's stack with fewer modules** (owner, 2026-12-24). The full design is `docs/superpowers/specs/2026-12-24-android-app-design.md`; reviewed by Fable.
+    - **What it is.** `shield-android/`: Kotlin, Jetpack Compose and MapLibre Native, with the iPhone app's features and behaviour on the same API. Public only at parity. The iPad's sidebar layout is in the first release. Application id `com.fernandocorreia.shield`, as on iOS, and permanent once uploaded to Play.
+    - **Structure.** Libraries, build logic and checks come from Khepri's Android app (`apps/north/north-android-app`). Its three modules per feature do not: almost everything here shares one live map state, so the logic sits in core modules with three features (monitor, ask, about).
+    - **Contract.** It generates its client from `backend/api/openapi.yaml` in this repo, with an `UNKNOWN` member on every enum, so main being ahead of production cannot break it.
+    - **Clustering is our own from zoom 6**, in plain Kotlin. MapLibre's cannot keep hazards and conflicts apart while leaving ash, resolved and selected events out, which is what the Apple app does.
+    - **The live stream is read by our own parser.** The heartbeat is an `id`-only line, and OkHttp's event reader reports nothing for it, so neither the 45 s watchdog nor the cursor would work.
+    - **Two backend additions, each with its own ADR when built:** place search (`GET /v1/places`) from GeoNames in our Postgres, because Apple's search does not exist on Android and Photon needs far more memory and disk than the node has; and a report route for Ask's answers, which Google Play's AI policy asks for.
+    - **Ahead of the gate.** The rule is 10 strangers before Phase 2+ work (BACKLOG S4.3). The owner chose to start Android now.

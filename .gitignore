@@ -85,7 +85,7 @@ pnpm-debug.log*
 # Android (phase 4)
 # ---------------------------------------------------------------------------
 .gradle/
-android/**/build/
+.kotlin/
 local.properties
 *.apk
 *.aab
