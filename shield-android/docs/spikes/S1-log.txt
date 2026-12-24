@@ -87,3 +87,7 @@ ok   theInsetFollowsTheSheet
 ## Android 9, vulkan: start
 FATAL EXCEPTION: RenderThread 265
 java.lang.Error: vk::createInstanceUnique: ErrorIncompatibleDriver
+
+## arm64 library size in the debug APK, bytes (unzip -l)
+vulkan: 13127240 lib/arm64-v8a/libmaplibre.so
+opengl: 11130376 lib/arm64-v8a/libmaplibre.so

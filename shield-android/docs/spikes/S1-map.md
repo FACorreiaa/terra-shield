@@ -65,6 +65,7 @@ The target was 16 ms. 5,000 points miss it.
 
 - Phase 1: light status bar icons (`enableEdgeToEdge` picks dark ones over our dark map), and a dark navigation bar on Android 9.
 - Phase 1, in `layoutMarkers`: take the server's clusters as fixed obstacles, and use a cluster's real size (36 to 56 dp) when it hides markers. With one 28 dp radius, markers overlap large bubbles.
+- Phase 5: the side panel layout needs insets for the status bar and the navigation handle. In the spike the map credit runs into the handle.
 - Phase 2: draw clusters under hazards, as on iPhone (ADR 27). The spike draws them on top.
 - Phase 2: TalkBack nodes for clusters too, and always one for the selected marker. The spike has the 50 most severe markers only.
 - Phase 2: on a real phone, fling the map and pull the sheet up at once.
