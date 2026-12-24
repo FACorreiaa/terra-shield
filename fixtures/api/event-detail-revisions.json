@@ -1,0 +1,112 @@
+{
+ "id": "78b0fc21-319f-4829-9cad-7781e8800f09",
+ "source": "gdacs",
+ "type": "tropical_cyclone",
+ "kind": "observed",
+ "status": "active",
+ "severity": "severe",
+ "sourceSeverity": "Green alert, Hurricane/Typhoon > 74 mph (maximum wind speed of 194 km/h)",
+ "title": "Tropical cyclone XAVIER-26",
+ "summary": "From 15/11/2026 to 19/11/2026, a Hurricane/Typhoon > 74 mph ",
+ "centroid": {
+  "latitude": -10.6,
+  "longitude": -163.2
+ },
+ "countries": [],
+ "startedAt": "2026-11-15T06:00:00Z",
+ "observedAt": "2026-11-19T06:00:00Z",
+ "updatedAt": "2026-11-19T14:35:04Z",
+ "fetchedAt": "2026-11-19T15:06:02.299845Z",
+ "url": "https://www.gdacs.org/report.aspx?eventtype=TC&eventid=1001350",
+ "attrs": {
+  "alertLevel": "Green",
+  "alertScore": 1,
+  "bbox": [
+   -176.788227054715,
+   -23.7429502872371,
+   -150.788227054715,
+   2.25704971276293
+  ],
+  "capUrl": "https://www.gdacs.org/contentdata/resources/TC/1001350/cap_1001350.xml",
+  "countries": [
+   "Cook Islands",
+   "American Samoa"
+  ],
+  "episodeId": "9",
+  "eventId": "1001350",
+  "eventName": "XAVIER-26",
+  "point": [
+   -163.2,
+   -10.6
+  ],
+  "populationText": "Population affected by Category 1 (120 km/h) wind speeds or higher is 0 (43522 in Tropical Storm)",
+  "severityBasis": "wind",
+  "severityText": "Hurricane/Typhoon > 74 mph (maximum wind speed of 194 km/h)",
+  "severityUnit": "km/h",
+  "severityValue": 240.7392,
+  "vulnerability": "Medium"
+ },
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -163.2,
+   -10.6
+  ]
+ },
+ "sourceInfo": {
+  "id": "gdacs",
+  "name": "GDACS (Global Disaster Alert and Coordination System)",
+  "url": "https://www.gdacs.org/",
+  "license": "CC BY 4.0 (European Union)",
+  "attribution": "GDACS, a cooperation framework of the United Nations and the European Commission",
+  "pollIntervalSeconds": 300,
+  "enabled": true,
+  "lastSuccessAt": "2026-11-19T15:36:07.796395Z",
+  "stale": false
+ },
+ "related": [
+  {
+   "id": "7a2d1f5e-8a54-4a0e-9b5e-2f0c3c7c1a12",
+   "source": "nhc",
+   "type": "tropical_cyclone",
+   "kind": "forecast",
+   "status": "active",
+   "title": "Xavier"
+  }
+ ],
+ "revisions": [
+  {
+   "at": "2026-11-19T12:04:16.832124Z",
+   "changes": {
+    "severity": {
+     "from": "minor",
+     "to": "severe"
+    }
+   }
+  },
+  {
+   "at": "2026-11-19T10:09:07.189239Z",
+   "changes": {
+    "geometry": {
+     "changed": true
+    },
+    "sourceSeverity": {
+     "from": "Green alert, Hurricane/Typhoon > 74 mph (maximum wind speed of 185 km/h)",
+     "to": "Green alert, Hurricane/Typhoon > 74 mph (maximum wind speed of 194 km/h)"
+    }
+   }
+  },
+  {
+   "at": "2026-11-19T08:07:59.09055Z",
+   "changes": {
+    "geometry": {
+     "changed": true
+    },
+    "sourceSeverity": {
+     "from": "Green alert, Hurricane/Typhoon > 74 mph (maximum wind speed of 213 km/h)",
+     "to": "Green alert, Hurricane/Typhoon > 74 mph (maximum wind speed of 185 km/h)"
+    }
+   }
+  }
+ ]
+}

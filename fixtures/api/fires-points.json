@@ -1,0 +1,6 @@
+{"type": "FeatureCollection", "aggregation": "none", "truncated": true,
+ "features": [
+  {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-8.41, 40.77]},
+   "properties": {"satellite": "NOAA-20", "acquiredAt": "2026-11-16T11:02:00Z", "frp": 41.5,
+                  "confidence": "nominal", "iso2": "PT"}}
+ ]}

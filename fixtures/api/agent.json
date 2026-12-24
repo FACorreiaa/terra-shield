@@ -1,0 +1,1 @@
+{"providers":[{"id":"anthropic","model":"claude-haiku-5-5","label":"Claude"},{"id":"gemini","model":"gemini-3-flash","label":"Gemini"}],"defaultProvider":"anthropic","limits":{"messageChars":2000,"turnsPerHour":20,"turnsPerDay":60,"maxSteps":8,"turnSeconds":90,"retentionHours":24},"disclaimer":"Ask can be wrong. Check the official source."}

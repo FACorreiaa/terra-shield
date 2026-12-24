@@ -1,0 +1,11 @@
+{"sources": [{"id": "usgs", "name": "USGS Earthquake Hazards Program", "url": "https://earthquake.usgs.gov/",
+  "license": "Public domain", "attribution": "U.S. Geological Survey", "pollIntervalSeconds": 60,
+  "enabled": true, "lastSuccessAt": "2026-11-16T13:35:00.987654321Z", "stale": false,
+  "coverage": "Earthquakes worldwide", "cadence": "every minute"},
+ {"id": "ucdp", "name": "UCDP Candidate Events", "url": "https://ucdp.uu.se/",
+  "license": "CC BY 4.0", "attribution": "UCDP", "pollIntervalSeconds": 21600, "enabled": true,
+  "stale": false, "coverage": "Armed-conflict events with deaths, worldwide",
+  "termsUrl": "https://ucdp.uu.se/downloads/", "cadence": "monthly release"},
+ {"id": "adsblol", "name": "adsb.lol", "url": "https://adsb.lol/", "license": "ODbL 1.0",
+  "attribution": "© adsb.lol contributors", "pollIntervalSeconds": 60, "enabled": true,
+  "stale": false, "onDemand": true}]}

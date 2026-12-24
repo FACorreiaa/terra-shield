@@ -1,0 +1,7 @@
+{"type": "FeatureCollection", "aggregation": "grid", "cellDegrees": 2.8125, "truncated": false,
+ "features": [
+  {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-8.4375, 40.78125]},
+   "properties": {"count": 12, "maxFrp": 41.5, "latestAt": "2026-11-16T11:02:00Z"}},
+  {"type": "Feature", "geometry": {"type": "Point", "coordinates": [146, -36]},
+   "properties": {"count": 3, "latestAt": "2026-11-16T09:40:00Z"}}
+ ]}

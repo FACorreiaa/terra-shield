@@ -1,0 +1,9 @@
+{"bases":[
+  {"id":"Q161348","name":"Ramstein Air Base","description":"US Air Force base in Rhineland-Palatinate, Germany",
+   "kind":"air","class":"air base","operator":"United States Air Force","country":"DE",
+   "lon":7.6,"lat":49.436944444,"url":"https://www.wikidata.org/wiki/Q161348"},
+  {"id":"Q9","name":"Somewhere at sea","kind":"spaceport","class":"military base",
+   "lon":179.5,"lat":-17,"url":"https://www.wikidata.org/wiki/Q9"}
+],
+"updatedAt":"2026-11-25T14:06:27.955241Z","attribution":"Wikidata","license":"CC0 1.0",
+"note":"Installations listed on Wikidata with coordinates and no recorded closure. Wikidata records closures unevenly, so a listing is not proof a base is in use."}
