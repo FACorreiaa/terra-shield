@@ -110,7 +110,7 @@ shield-app/
 ├── shield-api/  shield-core/       # Swift packages
 ├── shield-apple/{Shield.xcodeproj, Config/, Shield/, fastlane/, Gemfile}
 ├── design/tokens.json   scripts/
-├── web/ (phase 2)   android/ (phase 4 placeholder)
+├── web/ (phase 2)   shield-android/ (phase 4, ADR 45)
 ├── .github/workflows/{ci-backend.yml, image.yml, ci-apple.yml, release-apple.yml, seed-signing.yml}
 └── docs/{adr/, severity.md, sources-licensing.md}
 ```

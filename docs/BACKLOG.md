@@ -74,7 +74,18 @@
 ### Later phases
 - **Phase 2 — Web, now first to launch (ADR 22, owner 2026-11-19):** React + TypeScript (Vite+) + MapLibre GL JS 6 in `shield-app-web/`, on the same API (ADR 19). It launches before the App Store and gates S3.9a. Hosted on **Cloudflare** (Worker via `wrangler`, Aaru's `web-deploy.yml` pattern; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). API hostname chosen by the owner when the web app is done.
 - **Phase 3 — Personal monitoring:** follow countries/regions, saved filters, APNs push (reuse `norviq-backend-v2/internal/platform/push/`), "what changed in 24h", optional sign-in with **Apple + Google + Email** (norviq `internal/auth` pattern; map, countries and detail keep working signed out per App Store 5.1.1(v); Apple ships with Google per 4.8; `DELETE /v1/me` for account deletion). Owner confirmed 2026-11-16: no accounts in the MVP.
-- **Phase 4 — Android:** Kotlin + Compose + MapLibre Native.
+- **Phase 4 — Android (started 2026-12-24, owner; ADR 45):** Kotlin + Compose + MapLibre Native in `shield-android/`, mirroring the iPhone app. Design: `docs/superpowers/specs/2026-12-24-android-app-design.md`. What is left: `shield-android/docs/parity-checklist.md`.
+  - [ ] A0 Documents and spikes (`docs/superpowers/plans/2026-12-24-android-phase-0.md`)
+  - [ ] A1 Foundation
+  - [ ] A2 Live map, first build on Play internal testing
+  - [ ] A3 Filters, countries, search (needs B1)
+  - [ ] A4 Layers and replay
+  - [ ] A5 Sidebar layout
+  - [ ] A6 Ask (needs B2)
+  - [ ] A7 Settings, sources, onboarding, telemetry
+  - [ ] A8 Hardening and release (new personal Play accounts: 12 testers for 14 days first)
+  - [ ] B1 `GET /v1/places` from GeoNames
+  - [ ] B2 `POST /v1/agent/reports`; the owner approves the privacy wording and retention
 - **AI agent (ADR 23, owner 2026-11-19), after the MVP backlog is done:** an Anthropic adapter in the backend on the official Go SDK, then the API surface, web and Apple UI for an AI agent as a first-class part of the app. Read `platform/infra/docs/llm-haiku-trial.md` first.
 - **Backend queue (owner, 2026-11-26), in order.** Everything here needs no account, key or infrastructure until it says so. Each item: licence checked first, ADR, tests on recorded fixtures, Fable review before merge.
   1. [ ] **Official cyclone forecasts:** [x] NHC (Atlantic and East Pacific, with CPHC for the Central Pacific) forecast tracks and cones (ADR 32; Apple draws the track from `attrs.forecast` over the cone and lists it in the detail, JMA typhoons too since 2026-12-03; the web still to do). [x] JMA (RSMC Tokyo) for the western North Pacific (ADR 37, 2026-12-02): cone from JMA's 70% forecast circles, track in NHC's shape, severity on 1-minute-converted winds (owner); built on JMA's official samples, confirm on the first live typhoon. Clients: nothing new to read (same `tropical_cyclone` forecast shape as NHC, track in `attrs.forecast`), but winds are 10-minute means (`windAveraging`), `radiusKm` is the 70% circle per point, `estimate` points have no circle, and a final report can be a Point. JTWC parked (403 to automated clients; "intended for U.S. government agencies"). [ ] Indian Ocean and Southern Hemisphere from their regional centres: licences checked 2026-12-02, none usable without permission (BoM: paid Registered User Services; Météo-France La Réunion and RSMC Nadi: written permission; IMD: permission and a stable feed; MetService Wellington: written confirmation, +24 h only). Details in `sources-licensing.md`. Owner to ask, La Réunion and Nadi first; GDACS covers these basins meanwhile. Kind `forecast`, type `tropical_cyclone`, beside GDACS's impact events. Also Phase 5's "storm tracks".
