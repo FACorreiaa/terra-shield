@@ -34,6 +34,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Design tokens are current
+        working-directory: .
+        run: node scripts/generate-tokens.mjs --check
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
