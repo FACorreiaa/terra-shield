@@ -8,7 +8,6 @@ import com.fernandocorreia.shield.core.model.LiveUpdate
 import com.fernandocorreia.shield.core.model.StreamOutput
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 @Serializable private class RemovedDto(val id: String)
 
@@ -38,6 +37,6 @@ private fun StreamOutput.Message.event(): HazardEvent? = read(EventDto.serialize
 private fun <T> StreamOutput.Message.read(type: DeserializationStrategy<T>): T? =
     try {
         ApiJson.tolerant.decodeFromString(type, data)
-    } catch (_: SerializationException) {
-        null
+    } catch (_: IllegalArgumentException) {
+        null // SerializationException is one of these.
     }

@@ -6,11 +6,16 @@ import com.fernandocorreia.shield.core.model.MapSnapshot
 import com.fernandocorreia.shield.core.model.MapViewport
 import com.fernandocorreia.shield.core.model.Outcome
 import com.fernandocorreia.shield.core.model.Severity
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -80,6 +85,30 @@ class ApiEventRepositoryTest {
         val sources = (repository(server).sources() as Outcome.Ok).value
         assertEquals(listOf("usgs", "ucdp", "adsblol"), sources.map { it.id })
         assertEquals("/v1/sources", server.takeRequest().url.encodedPath)
+    }
+
+    /** The server can send thousands of changes at once, and the map draws on the thread that asks for them. */
+    @Test
+    fun `answers are read away from the thread that asks`() = runBlocking {
+        var given = 0
+        val work =
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    given++
+                    Dispatchers.Default.dispatch(context, block)
+                }
+            }
+        val repository = repository(server, work)
+
+        suspend fun assertGivesWorkAway(body: String, ask: suspend () -> Unit) {
+            val before = given
+            server.enqueue(json(body))
+            ask()
+            assertTrue(given > before)
+        }
+        assertGivesWorkAway(fixture("events.json")) { repository.snapshot(EventQuery(), MapViewport.World) }
+        assertGivesWorkAway(fixture("sources.json")) { repository.sources() }
+        assertGivesWorkAway("id: 1\n\n") { repository.changes(null).collect() }
     }
 
     @Test

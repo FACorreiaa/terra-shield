@@ -105,7 +105,7 @@ class EventStreamTest {
     }
 
     @Test
-    fun `an unexpected error ends the stream`() {
+    fun `an unexpected error ends the stream like any other break`() {
         server.enqueue(answer("id: 1\n\n"))
         val broken =
             client
@@ -121,10 +121,10 @@ class EventStreamTest {
                 .build()
         val stream = stream(client = broken)
         val failure =
-            assertThrows<IllegalStateException> {
+            assertThrows<IOException> {
                 runBlocking { withTimeout(3.seconds) { stream.open(null).toList() } }
             }
-        assertEquals("broken", failure.message)
+        assertEquals("broken", generateSequence<Throwable>(failure) { it.cause }.last().message)
     }
 
     @Test

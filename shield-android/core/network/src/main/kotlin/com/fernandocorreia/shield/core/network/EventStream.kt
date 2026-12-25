@@ -47,7 +47,8 @@ constructor(@param:StreamingClient private val client: OkHttpClient, @ApiBaseUrl
 
                 override fun onResponse(call: Call, response: Response) {
                     // Every kind of failure: OkHttp reports nothing from here on, and the flow would never end.
-                    close(runCatching { response.use { it.read(cursor, ::sent) } }.exceptionOrNull())
+                    val failure = runCatching { response.use { it.read(cursor, ::sent) } }.exceptionOrNull()
+                    close(failure?.let { it as? IOException ?: IOException(it) })
                 }
 
                 private fun sent(output: StreamOutput) = trySendBlocking(output).isSuccess

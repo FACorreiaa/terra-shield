@@ -6,6 +6,8 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.MediaType.Companion.toMediaType
@@ -33,7 +35,10 @@ internal fun json(body: String): MockResponse =
     MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
 
 /** The real repository, asking [server]. Its clock stands a little past a whole second, as a real one does. */
-internal fun repository(server: MockWebServer): EventRepository {
+internal fun repository(
+    server: MockWebServer,
+    work: CoroutineDispatcher = Dispatchers.Default,
+): EventRepository {
     val address = server.url("/").toString()
     val client = OkHttpClient()
     val api =
@@ -43,5 +48,5 @@ internal fun repository(server: MockWebServer): EventRepository {
             .addConverterFactory(ApiJson.tolerant.asConverterFactory("application/json".toMediaType()))
             .build()
     val clock = Clock.fixed(now.plusMillis(340), ZoneOffset.UTC)
-    return ApiEventRepository(api.create(), api.create(), EventStream(client, address), clock)
+    return ApiEventRepository(api.create(), api.create(), EventStream(client, address), clock, work)
 }

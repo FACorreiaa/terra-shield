@@ -16,44 +16,61 @@ import java.time.Clock
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlin.time.toJavaDuration
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
-internal class ApiEventRepository
-@Inject
-constructor(
+internal class ApiEventRepository(
     private val events: EventsApi,
     private val sources: SourcesApi,
     private val stream: EventStream,
     private val clock: Clock,
+    /** Reads the answers: a burst of changes is too much work for the thread that draws. */
+    private val work: CoroutineDispatcher,
 ) : EventRepository {
+    @Inject
+    constructor(
+        events: EventsApi,
+        sources: SourcesApi,
+        stream: EventStream,
+        clock: Clock,
+    ) : this(events, sources, stream, clock, Dispatchers.Default)
+
     override suspend fun snapshot(query: EventQuery, viewport: MapViewport): Outcome<MapSnapshot> =
-        apiCall({ list ->
-            val snapshot = list.toSnapshot()
-            // Matching again here keeps the time window exact, and agrees with how a live change is matched.
-            snapshot.copy(events = snapshot.events.filter { query.matches(it, clock.instant()) })
-        }) {
-            // What the server does by itself is left out.
-            events.listEvents(
-                bbox = viewport.box.parameter,
-                zoom = viewport.zoom,
-                type = list(query.types.map { it.wire }).takeIf { query.types != HazardType.hazards.toSet() },
-                severity =
-                    list(Severity.entries.filter { it >= query.minimumSeverity }.map { it.wire }).takeIf {
-                        query.minimumSeverity != Severity.Minor
-                    },
-                kind = list(query.kinds.map { it.wire }),
-                status = if (query.includeResolved) "active,resolved" else null,
-                country = query.country,
-                since =
-                    query.window?.let { clock.instant().minus(it.toJavaDuration()).truncatedTo(ChronoUnit.SECONDS) },
-            )
+        withContext(work) {
+            apiCall({ list ->
+                val snapshot = list.toSnapshot()
+                // Matching again here keeps the time window exact, and agrees with how a live change is matched.
+                snapshot.copy(events = snapshot.events.filter { query.matches(it, clock.instant()) })
+            }) {
+                // What the server does by itself is left out.
+                events.listEvents(
+                    bbox = viewport.box.parameter,
+                    zoom = viewport.zoom,
+                    type = list(query.types.map { it.wire }).takeIf { query.types != HazardType.hazards.toSet() },
+                    severity =
+                        list(Severity.entries.filter { it >= query.minimumSeverity }.map { it.wire }).takeIf {
+                            query.minimumSeverity != Severity.Minor
+                        },
+                    kind = list(query.kinds.map { it.wire }),
+                    status = if (query.includeResolved) "active,resolved" else null,
+                    country = query.country,
+                    since =
+                        query.window?.let {
+                            clock.instant().minus(it.toJavaDuration()).truncatedTo(ChronoUnit.SECONDS)
+                        },
+                )
+            }
         }
 
-    override suspend fun sources(): Outcome<List<Source>> = apiCall({ it.toSources() }) { sources.listSources() }
+    override suspend fun sources(): Outcome<List<Source>> =
+        withContext(work) { apiCall({ it.toSources() }) { sources.listSources() } }
 
-    override fun changes(cursor: String?): Flow<LiveUpdate> = stream.open(cursor).map { it.toUpdate() }
+    override fun changes(cursor: String?): Flow<LiveUpdate> = stream.open(cursor).map { it.toUpdate() }.flowOn(work)
 
-    /** Sorted, so the same query is always the same address and the HTTP cache finds it. */
+    /** Sorted, so the same filters always make the same address. */
     private fun list(values: List<String>) = values.sorted().joinToString(",")
 }
