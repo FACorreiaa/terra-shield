@@ -42,6 +42,8 @@ type ConflictCountryDeath struct {
 	Iso2          string
 	Deaths        int32
 	ExpiresAt     time.Time
+	Forces        *string
+	ForcesDeaths  *int32
 }
 
 type Country struct {

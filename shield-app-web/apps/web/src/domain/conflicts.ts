@@ -70,7 +70,19 @@ function noun(count: number): string {
   return count === 1 ? "death" : "deaths";
 }
 
-/** Deaths known only by country: more of them in Ukraine, or several countries' together. */
+/** After "with no exact place": whose losses `total` deaths were, or else where most of them were. */
+function mostly({ iso2, deaths, forces }: ConflictDeaths["unplaced"][number], total: number): string {
+  if (forces !== undefined && forces.deaths * 2 > total) {
+    const share = forces.deaths === total ? "all" : "mostly";
+    return `, ${share} documented losses of ${forces.country}’s forces${deaths < total ? ` in ${countryName(iso2)}` : ""}`;
+  }
+  return deaths < total ? `, mostly in ${countryName(iso2)}` : "";
+}
+
+/**
+ * Deaths known only by country: more of them in Ukraine, or several countries' together. "Documented":
+ * UCDP counts what it can document, and often one side's losses far better than the other's.
+ */
 function unplacedLine(unplaced: ConflictDeaths["unplaced"], after: boolean): string | undefined {
   let total = 0;
   for (const country of unplaced) {
@@ -82,17 +94,18 @@ function unplacedLine(unplaced: ConflictDeaths["unplaced"], after: boolean): str
   }
   const many = `${about(total)} ${after ? "more" : noun(total)}`;
   if (unplaced.length === 1) {
-    return `${many} in ${countryName(most.iso2)} with no exact place`;
+    return `${many} in ${countryName(most.iso2)} with no exact place${mostly(most, total)}`;
   }
   return most.deaths * 2 > total
-    ? `${many} with no exact place, mostly in ${countryName(most.iso2)}`
+    ? `${many} with no exact place${mostly(most, total)}`
     : `${many} in ${unplaced.length} countries with no exact place`;
 }
 
 /**
  * The deaths behind the layer (ADR 46), a line each: at the places on the map, then those UCDP knows
  * only by country, which belong to no marker and don't shrink as the map zooms in. "In Ukraine" is
- * where people died, not who they were. Nothing when the server gives no total.
+ * where people died; who they were is said only when the server names the forces. Nothing when it
+ * gives no total.
  */
 function conflictDeathLines(deaths: ConflictDeaths | undefined): string[] {
   if (deaths === undefined) {

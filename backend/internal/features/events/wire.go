@@ -91,12 +91,25 @@ type ConflictDeaths struct {
 type CountryDeaths struct {
 	ISO2   string `json:"iso2"`
 	Deaths int64  `json:"deaths"`
+	// Forces is set when most of Deaths were another country's forces.
+	Forces *ForcesDeaths `json:"forces,omitempty"`
+}
+
+// ForcesDeaths is how many of a country's deaths were the forces of another
+// country's government.
+type ForcesDeaths struct {
+	Country string `json:"country"`
+	Deaths  int64  `json:"deaths"`
 }
 
 func toWireDeaths(d domain.ConflictDeaths) *ConflictDeaths {
 	out := &ConflictDeaths{Placed: d.Placed, Unplaced: make([]CountryDeaths, 0, len(d.Unplaced))}
 	for _, c := range d.Unplaced {
-		out.Unplaced = append(out.Unplaced, CountryDeaths(c))
+		w := CountryDeaths{ISO2: c.ISO2, Deaths: c.Deaths}
+		if c.Forces != "" {
+			w.Forces = &ForcesDeaths{Country: c.Forces, Deaths: c.ForcesDeaths}
+		}
+		out.Unplaced = append(out.Unplaced, w)
 	}
 	return out
 }

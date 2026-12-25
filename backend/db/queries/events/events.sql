@@ -296,8 +296,9 @@ DELETE FROM conflict_country_deaths WHERE expires_at <= now();
 -- Parallel arrays. The country is the one holding the source's reference
 -- point (ADR 46); a row whose point is in none is not stored, so the count
 -- says how many were.
-INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, expires_at)
-SELECT d.id, c.iso2, (@deaths::int[])[d.idx], (@expires::timestamptz[])[d.idx]
+INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, forces, forces_deaths, expires_at)
+SELECT d.id, c.iso2, (@deaths::int[])[d.idx], nullif((@forces::text[])[d.idx], ''), (@forces_deaths::int[])[d.idx],
+    (@expires::timestamptz[])[d.idx]
 FROM unnest(@ids::text[]) WITH ORDINALITY AS d(id, idx)
 JOIN LATERAL (
     SELECT co.iso2 FROM countries co
@@ -305,4 +306,5 @@ JOIN LATERAL (
     ORDER BY co.iso2 LIMIT 1
 ) c ON true
 ON CONFLICT (source_event_id) DO UPDATE
-SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, expires_at = EXCLUDED.expires_at;
+SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, forces = EXCLUDED.forces, forces_deaths = EXCLUDED.forces_deaths,
+    expires_at = EXCLUDED.expires_at;

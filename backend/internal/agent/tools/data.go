@@ -397,25 +397,30 @@ func (x *data) searchEvents() Tool {
 }
 
 // deathTotals are the deaths behind a conflicts search, as the map's key
-// gives them (ADR 46): two numbers that share no record.
+// gives them (ADR 46): two numbers that share no record. They are worded and
+// rounded here, as the key does it; given the exact sums, the model quotes
+// those.
 type deathTotals struct {
-	Placed    int64           `json:"atMappedPlaces"`
-	Unplaced  int64           `json:"noExactPlace"`
+	Placed    string          `json:"atMappedPlaces"`
+	Unplaced  string          `json:"noExactPlace"`
 	ByCountry []countryDeaths `json:"noExactPlaceByCountry,omitempty"` // most first
 	Note      string          `json:"note"`
 }
 
 type countryDeaths struct {
 	ISO2   string `json:"iso2"`
-	Deaths int64  `json:"deaths"`
+	Deaths string `json:"deaths"`
+	Whose  string `json:"whose,omitempty"`
 }
 
 const (
 	deathTotalsNote = "UCDP's best estimates for the past 90 days, not a full count. " +
 		"atMappedPlaces covers every matching event, listed or not. noExactPlace is more deaths, known only by country, " +
 		"and covers each whole country even when the search was a smaller area. " +
-		"Give both, apart, each with \"about\" and rounded to the nearest hundred (to ten below 1,000, exact below 100). " +
-		"They say where people died: never say who they were, their nationality or their side."
+		"Give both, apart, with the figures as written. No death is in both, so they can be added if one number is asked for. " +
+		"They say where people died. Where an entry has whose, always say it; otherwise never say who they were, " +
+		"their nationality or their side. A side with no figure is not a side with no losses: UCDP may have no count of them, " +
+		"so say that, and never compare the sides."
 	deathTotalsFiltered = "None for this search: they exist only for conflicts alone, by country, bbox or neither, " +
 		"with no near, time, severity, source or status. To say how many died, search that way; never add up the listed events."
 	deathTotalsNotLoaded = "Not loaded yet: say that Shield cannot give a total now, and never add up the listed events."
@@ -440,12 +445,41 @@ func (x *data) conflictDeaths(ctx context.Context, q *domain.EventQuery, picked 
 	if !ok {
 		return nil, deathTotalsNotLoaded, nil
 	}
-	out := &deathTotals{Placed: d.Placed, Note: deathTotalsNote}
+	out := &deathTotals{Placed: about(d.Placed), Note: deathTotalsNote}
+	var unplaced int64
 	for _, c := range d.Unplaced {
-		out.Unplaced += c.Deaths
-		out.ByCountry = append(out.ByCountry, countryDeaths(c))
+		unplaced += c.Deaths
+		in := countryDeaths{ISO2: c.ISO2, Deaths: about(c.Deaths)}
+		if c.Forces != "" {
+			share := "mostly"
+			if c.ForcesDeaths == c.Deaths {
+				share = "all"
+			}
+			in.Whose = share + " documented losses of " + c.Forces + "'s forces"
+		}
+		out.ByCountry = append(out.ByCountry, in)
 	}
+	out.Unplaced = about(unplaced)
 	return out, "", nil
+}
+
+// about words an added-up estimate as the map's key rounds it: 1150 is
+// "about 1,200", 544 "about 540", 57 "about 57".
+func about(n int64) string {
+	step := int64(1)
+	switch {
+	case n == 0:
+		return "none"
+	case n >= 1000:
+		step = 100
+	case n >= 100:
+		step = 10
+	}
+	s := strconv.FormatInt((n+step/2)/step*step, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return "about " + s
 }
 
 // onlySource are the types a single source feeds. With it off, finding no

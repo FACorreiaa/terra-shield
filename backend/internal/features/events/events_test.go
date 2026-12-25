@@ -407,8 +407,10 @@ func TestListDefaultsToHazards(t *testing.T) {
 // server, since the list is capped. A narrower question gets none, because
 // country-level deaths cannot be filtered by severity, time or distance.
 func TestListConflictDeaths(t *testing.T) {
-	l := &fakeLister{deaths: domain.ConflictDeaths{Placed: 1196, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15506}}}}
-	const want = `"conflictDeaths":{"placed":1196,"unplaced":[{"iso2":"UA","deaths":15506}]}`
+	l := &fakeLister{deaths: domain.ConflictDeaths{Placed: 1196, Unplaced: []domain.CountryDeathTotal{
+		{ISO2: "UA", Deaths: 15506, Forces: "Russia", ForcesDeaths: 15506}, {ISO2: "SD", Deaths: 28},
+	}}}
+	const want = `"conflictDeaths":{"placed":1196,"unplaced":[{"iso2":"UA","deaths":15506,"forces":{"country":"Russia","deaths":15506}},{"iso2":"SD","deaths":28}]}`
 	for _, target := range []string{
 		"/v1/events?type=conflict", "/v1/events?category=conflicts&kind=observed&status=active",
 		"/v1/events?type=conflict&zoom=2&bbox=20,40,45,55&limit=1", "/v1/events?type=conflict&country=UA",

@@ -1068,6 +1068,18 @@ components:
       properties:
         iso2: { type: string, description: "ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died." }
         deaths: { type: integer, format: int64, minimum: 1 }
+        forces: { $ref: "#/components/schemas/ForcesDeaths" }
+    ForcesDeaths:
+      type: object
+      description: >
+        Set when more than half of a country's `deaths` were the forces of
+        another country's government, by UCDP's count of each side's own dead.
+        Absent says nothing about who died. A side UCDP has no such count for
+        may have lost as many: never compare sides with this.
+      required: [country, deaths]
+      properties:
+        country: { type: string, description: "The government's country, in English: `Russia`." }
+        deaths: { type: integer, format: int64, minimum: 1, description: "How many of the country's `deaths` were theirs." }
     Geometry:
       type: object
       description: A GeoJSON geometry (RFC 7946), WGS 84, longitude first.

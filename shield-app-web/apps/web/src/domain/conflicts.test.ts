@@ -87,6 +87,26 @@ describe(conflictDeathLines, () => {
     ]);
   });
 
+  it("says whose losses they are when the server names the forces", () => {
+    const all = { ...UA, forces: { country: "Russia", deaths: 15_506 } };
+    expect(conflictDeathLines({ placed: 1196, unplaced: [all] })).toStrictEqual([
+      "About 1,200 deaths at mapped places",
+      "About 15,500 more in Ukraine with no exact place, all documented losses of Russia’s forces",
+    ]);
+    const most = { ...UA, forces: { country: "Russia", deaths: 15_000 } };
+    expect(conflictDeathLines({ placed: 0, unplaced: [most] })).toStrictEqual([
+      "About 15,500 deaths in Ukraine with no exact place, mostly documented losses of Russia’s forces",
+    ]);
+    expect(conflictDeathLines({ placed: 0, unplaced: [all, { iso2: "SD", deaths: 28 }] })).toStrictEqual([
+      "About 15,500 deaths with no exact place, mostly documented losses of Russia’s forces in Ukraine",
+    ]);
+    // Most of Ukraine's, but not most of the line's.
+    const half = { ...UA, forces: { country: "Russia", deaths: 8000 } };
+    expect(conflictDeathLines({ placed: 0, unplaced: [half, { iso2: "SD", deaths: 4000 }] })).toStrictEqual([
+      "About 19,500 deaths with no exact place, mostly in Ukraine",
+    ]);
+  });
+
   it("names the country that holds most of them, or counts the countries", () => {
     expect(conflictDeathLines({ placed: 0, unplaced: [UA, { iso2: "SD", deaths: 28 }] })).toStrictEqual([
       "About 15,500 deaths with no exact place, mostly in Ukraine",

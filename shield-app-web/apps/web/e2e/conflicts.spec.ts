@@ -66,7 +66,10 @@ interface Served {
 
 /** Answers hazards and conflicts apart: both are `/v1/events`, the conflicts' with `type=conflict`. */
 async function serve(page: Page, hazards: readonly Record<string, unknown>[], conflictStatus = 200): Promise<Served> {
-  const conflictDeaths = { placed: 1196, unplaced: [{ iso2: "UA", deaths: 15_506 }] };
+  const conflictDeaths = {
+    placed: 1196,
+    unplaced: [{ iso2: "UA", deaths: 15_506, forces: { country: "Russia", deaths: 15_506 } }],
+  };
   const served: Served = { hazards: [], conflicts: [] };
   await page.route("**/v1/events?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
@@ -117,7 +120,9 @@ test.describe("armed conflicts", () => {
     await toggle(page).click();
     await expect(legend(page)).toContainText("Armed conflicts, past 90 days · 15 in this view");
     await expect(legend(page)).toContainText("About 1,200 deaths at mapped places");
-    await expect(legend(page)).toContainText("About 15,500 more in Ukraine with no exact place");
+    await expect(legend(page)).toContainText(
+      "About 15,500 more in Ukraine with no exact place, all documented losses of Russia’s forces",
+    );
     await expect(legend(page)).toContainText("Conflict data are monthly research estimates (UCDP), not live reports.");
     await expect(
       page.getByRole("button", { name: "Cluster, 14 armed-conflict events, highest severity severe" }),
@@ -213,7 +218,9 @@ test.describe("armed conflicts on a phone", () => {
     await toggle(page).tap();
     await page.getByRole("button", { name: "Satellite heat detections" }).tap();
     await expect(legend(page)).toBeVisible();
-    await expect(legend(page)).toContainText("About 15,500 more in Ukraine with no exact place");
+    await expect(legend(page)).toContainText(
+      "About 15,500 more in Ukraine with no exact place, all documented losses of Russia’s forces",
+    );
     const controls = await toggle(page).boundingBox();
     const boxes = await Promise.all(
       [legend(page), page.locator("[data-detection-legend]")].map((key) => key.boundingBox()),

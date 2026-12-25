@@ -53,7 +53,8 @@ public enum ConflictLayer {
 
     /// The deaths behind the layer (ADR 46), a line each, in the web's words: at the places on the
     /// map, then those UCDP knows only by country, which belong to no marker and don't shrink as
-    /// the map zooms in. "In Ukraine" is where people died, not who they were. None without a total.
+    /// the map zooms in. "In Ukraine" is where people died; who they were is said only when the
+    /// server names the forces. None without a total.
     public static func deathLines(_ deaths: ConflictDeaths?) -> [String] {
         guard let deaths else { return [] }
         var lines: [String] = []
@@ -65,7 +66,10 @@ public enum ConflictLayer {
         let many = "\(about(total)) \(deaths.placed > 0 ? "more" : total == 1 ? "death" : "deaths")"
         let country = Locale(identifier: "en").localizedString(forRegionCode: most.iso2) ?? most.iso2
         if deaths.unplaced.count == 1 {
-            lines.append("\(many) in \(country) with no exact place")
+            let whose = most.forces.map { ", \($0.deaths == total ? "all" : "mostly") \(losses(of: $0.country))" }
+            lines.append("\(many) in \(country) with no exact place\(whose ?? "")")
+        } else if let forces = most.forces, forces.deaths * 2 > total {
+            lines.append("\(many) with no exact place, mostly \(losses(of: forces.country)) in \(country)")
         } else if most.deaths * 2 > total {
             lines.append("\(many) with no exact place, mostly in \(country)")
         } else {
@@ -73,6 +77,9 @@ public enum ConflictLayer {
         }
         return lines
     }
+
+    /// "documented": UCDP counts what it can document, and often one side's losses far better than the other's.
+    private static func losses(of country: String) -> String { "documented losses of \(country)’s forces" }
 
     /// An estimate added up is no exact count: 1196 → "About 1,200", 544 → "About 540", 57 → "About 57".
     private static func about(_ count: Int) -> String {
@@ -86,12 +93,26 @@ public enum ConflictLayer {
 public struct ConflictDeaths: Sendable, Hashable {
     /// One country's deaths with no exact place.
     public struct InCountry: Sendable, Hashable {
+        /// How many were the forces of another country's government: "Russia".
+        public struct Forces: Sendable, Hashable {
+            public let country: String
+            public let deaths: Int
+
+            public init(country: String, deaths: Int) {
+                self.country = country
+                self.deaths = deaths
+            }
+        }
+
         public let iso2: String
         public let deaths: Int
+        /// Set when most of `deaths` were theirs; nil says nothing about who died.
+        public let forces: Forces?
 
-        public init(iso2: String, deaths: Int) {
+        public init(iso2: String, deaths: Int, forces: Forces? = nil) {
             self.iso2 = iso2
             self.deaths = deaths
+            self.forces = forces
         }
     }
 

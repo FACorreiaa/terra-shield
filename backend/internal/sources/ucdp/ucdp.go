@@ -220,7 +220,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 // columns are the fields read; a release missing one fails whole.
 var columns = []string{
 	"id", "code_status", "type_of_violence", "conflict_name", "side_a", "side_b", "number_of_sources",
-	"where_prec", "where_description", "latitude", "longitude", "country_id", "date_prec", "date_start",
+	"where_prec", "where_description", "latitude", "longitude", "country", "country_id", "date_prec", "date_start",
 	"date_end", "deaths_a", "deaths_b", "deaths_civilians", "deaths_unknown", "best", "high", "low",
 }
 
@@ -234,6 +234,9 @@ var (
 	// UCDP writes XXX and a country number for an actor it cannot name.
 	unnamed = regexp.MustCompile(`\bXXX\d+\b`)
 	idRe    = regexp.MustCompile(`^[0-9]{1,12}$`)
+	// "Government of Russia (Soviet Union)" is Russia's. A side of several
+	// governments ("Government of Israel, Government of ...") is no one's.
+	government = regexp.MustCompile(`^Government of ([^,()]+?)(?: \([^()]*\))?$`)
 )
 
 // countryOnly is the location precision of a row placed only in its country.
@@ -389,7 +392,35 @@ func countryDeaths(f func(string) string) (domain.CountryDeaths, error) {
 	if err != nil {
 		return domain.CountryDeaths{}, fmt.Errorf("bad date_end %q", f("date_end"))
 	}
-	return domain.CountryDeaths{SourceEventID: f("id"), Lon: lon, Lat: lat, Deaths: best, ExpiresAt: end.Add(Window)}, nil
+	d := domain.CountryDeaths{SourceEventID: f("id"), Lon: lon, Lat: lat, Deaths: best, ExpiresAt: end.Add(Window)}
+	d.Forces, d.ForcesDeaths, err = foreignForces(f)
+	return d, err
+}
+
+// foreignForces is the side whose own dead a row counts, when it is the
+// government of a country other than the one they died in: without it
+// "deaths in Ukraine" reads as Ukrainians. Only in a state-based conflict,
+// where deaths_a and deaths_b are the sides' own and civilians are counted
+// apart (GED codebook 26.1). A country's own government is never named: who
+// that is can be the very dispute (UCDP's "Government of Yemen" is the
+// Houthi administration).
+func foreignForces(f func(string) string) (country string, dead int, err error) {
+	var n [2]int
+	for i, col := range []string{"deaths_a", "deaths_b"} {
+		if n[i], err = strconv.Atoi(f(col)); err != nil || n[i] < 0 {
+			return "", 0, fmt.Errorf("bad %s %q", col, f(col))
+		}
+	}
+	if violence[f("type_of_violence")] != "state_based" {
+		return "", 0, nil
+	}
+	for i, col := range []string{"side_a", "side_b"} {
+		m := government.FindStringSubmatch(f(col))
+		if m != nil && f(col) != "Government of "+f("country") && n[i] > dead {
+			country, dead = m[1], n[i]
+		}
+	}
+	return country, dead, nil
 }
 
 func point(f func(string) string) (lon, lat float64, err error) {

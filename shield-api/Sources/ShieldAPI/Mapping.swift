@@ -328,6 +328,9 @@ extension HistoricSite {
 extension ConflictDeaths {
     init(_ wire: Components.Schemas.ConflictDeaths) {
         self.init(placed: Int(wire.placed),
-                  unplaced: wire.unplaced.map { InCountry(iso2: $0.iso2, deaths: Int($0.deaths)) })
+                  unplaced: wire.unplaced.map { row in
+                      InCountry(iso2: row.iso2, deaths: Int(row.deaths),
+                                forces: row.forces.map { .init(country: $0.country, deaths: Int($0.deaths)) })
+                  })
     }
 }

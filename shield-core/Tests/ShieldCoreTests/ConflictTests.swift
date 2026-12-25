@@ -235,6 +235,25 @@ enum ConflictFixture {
                 == ["About 5 deaths at mapped places", "About 56 more in 2 countries with no exact place"])
     }
 
+    @Test func namedForcesSayWhoseLosses() {
+        let sudan = ConflictDeaths.InCountry(iso2: "SD", deaths: 28)
+        func ukraine(_ russian: Int) -> ConflictDeaths.InCountry {
+            .init(iso2: "UA", deaths: 15_506, forces: .init(country: "Russia", deaths: russian))
+        }
+        func line(_ placed: Int, _ unplaced: [ConflictDeaths.InCountry]) -> String? {
+            ConflictLayer.deathLines(ConflictDeaths(placed: placed, unplaced: unplaced)).last
+        }
+        #expect(line(1196, [ukraine(15_506)])
+                == "About 15,500 more in Ukraine with no exact place, all documented losses of Russia’s forces")
+        #expect(line(0, [ukraine(15_000)])
+                == "About 15,500 deaths in Ukraine with no exact place, mostly documented losses of Russia’s forces")
+        #expect(line(0, [ukraine(15_506), sudan])
+                == "About 15,500 deaths with no exact place, mostly documented losses of Russia’s forces in Ukraine")
+        // Most of Ukraine's, but not most of the line's.
+        #expect(line(0, [ukraine(8000), .init(iso2: "SD", deaths: 4000)])
+                == "About 19,500 deaths with no exact place, mostly in Ukraine")
+    }
+
     /// UCDP's range can miss its own best estimate ("57 deaths (26–26)"); then it says nothing.
     @Test func aRangeThatMissesTheEstimateIsLeftOut() {
         var e = ConflictFixture.yemen()

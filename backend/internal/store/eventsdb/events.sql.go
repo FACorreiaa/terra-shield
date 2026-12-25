@@ -678,24 +678,28 @@ func (q *Queries) Superseded(ctx context.Context, arg SupersededParams) (Superse
 }
 
 const upsertCountryDeaths = `-- name: UpsertCountryDeaths :execrows
-INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, expires_at)
-SELECT d.id, c.iso2, ($1::int[])[d.idx], ($2::timestamptz[])[d.idx]
-FROM unnest($3::text[]) WITH ORDINALITY AS d(id, idx)
+INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, forces, forces_deaths, expires_at)
+SELECT d.id, c.iso2, ($1::int[])[d.idx], nullif(($2::text[])[d.idx], ''), ($3::int[])[d.idx],
+    ($4::timestamptz[])[d.idx]
+FROM unnest($5::text[]) WITH ORDINALITY AS d(id, idx)
 JOIN LATERAL (
     SELECT co.iso2 FROM countries co
-    WHERE ST_Intersects(co.geom, ST_SetSRID(ST_MakePoint(($4::float8[])[d.idx], ($5::float8[])[d.idx]), 4326)::geography)
+    WHERE ST_Intersects(co.geom, ST_SetSRID(ST_MakePoint(($6::float8[])[d.idx], ($7::float8[])[d.idx]), 4326)::geography)
     ORDER BY co.iso2 LIMIT 1
 ) c ON true
 ON CONFLICT (source_event_id) DO UPDATE
-SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, expires_at = EXCLUDED.expires_at
+SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, forces = EXCLUDED.forces, forces_deaths = EXCLUDED.forces_deaths,
+    expires_at = EXCLUDED.expires_at
 `
 
 type UpsertCountryDeathsParams struct {
-	Deaths  []int32
-	Expires []time.Time
-	Ids     []string
-	Lons    []float64
-	Lats    []float64
+	Deaths       []int32
+	Forces       []string
+	ForcesDeaths []int32
+	Expires      []time.Time
+	Ids          []string
+	Lons         []float64
+	Lats         []float64
 }
 
 // Parallel arrays. The country is the one holding the source's reference
@@ -704,6 +708,8 @@ type UpsertCountryDeathsParams struct {
 func (q *Queries) UpsertCountryDeaths(ctx context.Context, arg UpsertCountryDeathsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, upsertCountryDeaths,
 		arg.Deaths,
+		arg.Forces,
+		arg.ForcesDeaths,
 		arg.Expires,
 		arg.Ids,
 		arg.Lons,

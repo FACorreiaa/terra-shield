@@ -1756,20 +1756,56 @@ public enum Components {
             public var iso2: Swift.String
             /// - Remark: Generated from `#/components/schemas/CountryDeaths/deaths`.
             public var deaths: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/CountryDeaths/forces`.
+            public var forces: Components.Schemas.ForcesDeaths?
             /// Creates a new `CountryDeaths`.
             ///
             /// - Parameters:
             ///   - iso2: ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died.
             ///   - deaths:
+            ///   - forces:
             public init(
                 iso2: Swift.String,
-                deaths: Swift.Int64
+                deaths: Swift.Int64,
+                forces: Components.Schemas.ForcesDeaths? = nil
             ) {
                 self.iso2 = iso2
                 self.deaths = deaths
+                self.forces = forces
             }
             public enum CodingKeys: String, CodingKey {
                 case iso2
+                case deaths
+                case forces
+            }
+        }
+        /// Set when more than half of a country's `deaths` were the forces of another country's government, by UCDP's count of each side's own dead. Absent says nothing about who died. A side UCDP has no such count for may have lost as many: never compare sides with this.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/ForcesDeaths`.
+        public struct ForcesDeaths: Codable, Hashable, Sendable {
+            /// The government's country, in English: `Russia`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ForcesDeaths/country`.
+            public var country: Swift.String
+            /// How many of the country's `deaths` were theirs.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ForcesDeaths/deaths`.
+            public var deaths: Swift.Int64
+            /// Creates a new `ForcesDeaths`.
+            ///
+            /// - Parameters:
+            ///   - country: The government's country, in English: `Russia`.
+            ///   - deaths: How many of the country's `deaths` were theirs.
+            public init(
+                country: Swift.String,
+                deaths: Swift.Int64
+            ) {
+                self.country = country
+                self.deaths = deaths
+            }
+            public enum CodingKeys: String, CodingKey {
+                case country
                 case deaths
             }
         }

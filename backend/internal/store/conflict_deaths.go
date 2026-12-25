@@ -1,9 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"shield/internal/domain"
@@ -17,11 +19,13 @@ func (r *EventRepository) SaveCountryDeaths(ctx context.Context, rows []domain.C
 	p := eventsdb.UpsertCountryDeathsParams{
 		Ids: make([]string, len(rows)), Lons: make([]float64, len(rows)), Lats: make([]float64, len(rows)),
 		Deaths: make([]int32, len(rows)), Expires: make([]time.Time, len(rows)),
+		Forces: make([]string, len(rows)), ForcesDeaths: make([]int32, len(rows)),
 	}
 	for i := range rows {
 		d := &rows[i]
-		p.Ids[i], p.Lons[i], p.Lats[i], p.Expires[i] = d.SourceEventID, d.Lon, d.Lat, d.ExpiresAt
-		p.Deaths[i] = int32(min(d.Deaths, math.MaxInt32)) //nolint:gosec // bounded above, never negative
+		p.Ids[i], p.Lons[i], p.Lats[i], p.Expires[i], p.Forces[i] = d.SourceEventID, d.Lon, d.Lat, d.ExpiresAt, d.Forces
+		p.Deaths[i] = int32(min(d.Deaths, math.MaxInt32))             //nolint:gosec // bounded above, never negative
+		p.ForcesDeaths[i] = int32(min(d.ForcesDeaths, math.MaxInt32)) //nolint:gosec // likewise
 	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -63,7 +67,7 @@ func (r *EventRepository) ConflictDeaths(ctx context.Context, q domain.EventQuer
 	// A record UCDP has since placed is on the map and in the first total.
 	var c sqlBuilder
 	unplaced := `
-SELECT d.iso2, sum(d.deaths)::bigint
+SELECT d.iso2, coalesce(d.forces, ''), sum(d.deaths)::bigint, coalesce(sum(d.forces_deaths), 0)::bigint
 FROM conflict_country_deaths d
 JOIN countries c ON c.iso2 = d.iso2
 WHERE d.deaths > 0 AND d.expires_at > now()
@@ -74,20 +78,35 @@ WHERE d.deaths > 0 AND d.expires_at > now()
 	if q.Country != "" {
 		unplaced += "\n  AND d.iso2 = " + c.arg(q.Country)
 	}
-	rows, err := r.pool.Query(ctx, unplaced+"\nGROUP BY d.iso2 ORDER BY 2 DESC, 1", c.args...)
+	rows, err := r.pool.Query(ctx, unplaced+"\nGROUP BY 1, 2 ORDER BY 1, 2", c.args...)
 	if err != nil {
 		return out, false, fmt.Errorf("country deaths: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var t domain.CountryDeathTotal
-		if err := rows.Scan(&t.ISO2, &t.Deaths); err != nil {
+		var part domain.CountryDeathTotal // one country's, of one government's forces
+		if err := rows.Scan(&part.ISO2, &part.Forces, &part.Deaths, &part.ForcesDeaths); err != nil {
 			return out, false, fmt.Errorf("country deaths: %w", err)
 		}
-		out.Unplaced = append(out.Unplaced, t)
+		n := len(out.Unplaced)
+		if n == 0 || out.Unplaced[n-1].ISO2 != part.ISO2 {
+			out.Unplaced = append(out.Unplaced, part)
+			continue
+		}
+		t := &out.Unplaced[n-1]
+		t.Deaths += part.Deaths
+		if part.ForcesDeaths > t.ForcesDeaths {
+			t.Forces, t.ForcesDeaths = part.Forces, part.ForcesDeaths
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, false, fmt.Errorf("country deaths: %w", err)
 	}
+	for i := range out.Unplaced {
+		if t := &out.Unplaced[i]; t.ForcesDeaths*2 <= t.Deaths {
+			t.Forces, t.ForcesDeaths = "", 0
+		}
+	}
+	slices.SortStableFunc(out.Unplaced, func(a, b domain.CountryDeathTotal) int { return cmp.Compare(b.Deaths, a.Deaths) })
 	return out, true, nil
 }
