@@ -13,7 +13,12 @@ dependencies {
     compileOnly(libs.roborazzi.gradle.plugin)
     compileOnly(libs.spotless.gradle.plugin)
     compileOnly(libs.detekt.gradle.plugin)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+tasks.test { useJUnitPlatform() }
 
 gradlePlugin {
     plugins {
@@ -32,5 +37,6 @@ gradlePlugin {
         add("shield.core", "CorePlugin")
         add("shield.core.jvm", "CoreJvmPlugin")
         add("shield.quality", "QualityPlugin")
+        add("shield.module-graph", "ModuleGraphPlugin")
     }
 }

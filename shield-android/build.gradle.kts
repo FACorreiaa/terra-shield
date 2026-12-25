@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.spotless)
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.dependency.analysis)
+    id("shield.module-graph")
 }
 
 spotless {
@@ -53,4 +54,7 @@ val testTools =
         commandLine("python3", "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py")
     }
 
-tasks.named("check") { dependsOn("buildHealth", "spotlessCheck", testTools) }
+tasks.named("check") {
+    dependsOn("assertModuleGraph", "buildHealth", "spotlessCheck", testTools)
+    dependsOn(gradle.includedBuild("build-logic").task(":convention:test"))
+}
