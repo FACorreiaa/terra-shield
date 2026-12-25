@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the person's settings. MapLibre keeps its tile cache in files/, over the 25 MB a backup may hold. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include
+            domain="file"
+            path="datastore/" />
+    </cloud-backup>
+    <device-transfer>
+        <include
+            domain="file"
+            path="datastore/" />
+    </device-transfer>
+</data-extraction-rules>

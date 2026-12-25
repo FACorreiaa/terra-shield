@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The credit that the map's licences ask for, in the web's words. -->
+    <string name="map_credit_tiles">OpenFreeMap</string>
+    <string name="map_credit_schema">© OpenMapTiles</string>
+    <string name="map_credit_data_from">Data from</string>
+    <string name="map_credit_data">OpenStreetMap</string>
+</resources>

@@ -1,0 +1,56 @@
+name: CI android
+
+# One job: Gradle already runs the modules' checks side by side. Device tests need an emulator and run by hand
+# (shield-android/README.md).
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "shield-android/**"
+      - "backend/api/openapi.yaml"
+      - "fixtures/api/**"
+      - "design/tokens.json"
+      - "scripts/generate-tokens.mjs"
+      - ".github/workflows/ci-android.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: ci-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: shield-android
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Design tokens are current
+        working-directory: .
+        run: node scripts/generate-tokens.mjs --check
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Check
+        run: ./gradlew check :app:assembleDebug :app:assembleRelease --continue
+      - name: Upload reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            shield-android/**/build/reports/
+            shield-android/**/build/test-results/
+            shield-android/**/build/outputs/roborazzi/
+          retention-days: 7

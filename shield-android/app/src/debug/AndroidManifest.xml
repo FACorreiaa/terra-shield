@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    This build talks to an API on the developer's machine (10.0.2.2). From Android 17 an app needs this runtime
+    permission to reach a private address; without it the connection times out and says nothing. Release never asks.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>
