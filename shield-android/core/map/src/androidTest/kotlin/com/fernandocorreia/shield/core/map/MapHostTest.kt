@@ -1,6 +1,8 @@
 package com.fernandocorreia.shield.core.map
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.view.accessibility.AccessibilityNodeInfo
@@ -12,12 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fernandocorreia.shield.core.designsystem.ShieldColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,13 +38,11 @@ class MapHostTest {
 
     private lateinit var host: MapHost
     private var insets by mutableStateOf(MapInsets())
+    private var coverAtStart: Drawable? = null
 
     @Before
     fun showTheMap() {
-        onMain {
-            host = MapHost(rule.activity)
-            rule.activity.lifecycle.addObserver(host)
-        }
+        makeTheMap()
         rule.setContent {
             Box {
                 host.Content(insets, Modifier.fillMaxSize())
@@ -48,6 +50,12 @@ class MapHostTest {
             }
         }
         rule.waitUntil(START) { onMain { host.ready } }
+    }
+
+    private fun makeTheMap() = onMain {
+        host = MapHost(rule.activity)
+        coverAtStart = host.view.foreground
+        rule.activity.lifecycle.addObserver(host)
     }
 
     private fun <T> onMain(read: () -> T): T = rule.runOnUiThread(read)
@@ -58,6 +66,11 @@ class MapHostTest {
     }
 
     private fun bottomPadding(): Double = onMain { host.map?.cameraPosition?.padding?.get(3) ?: 0.0 }
+
+    /** MapLibre covers the map with a colour until it has drawn, and its own choice is a pale beige. */
+    @Test
+    fun theMapIsNeverPaleWhileItLoads() =
+        assertEquals(ShieldColors.canvas.toArgb(), (coverAtStart as ColorDrawable).color)
 
     @Test
     fun basemapLoadsWithoutStyleErrors() {
@@ -99,6 +112,20 @@ class MapHostTest {
         val end = checkNotNull(onMain { host.center })
         assertEquals(destination.latitude, end.latitude, 0.01)
         assertEquals(destination.longitude, end.longitude, 0.01)
+    }
+
+    /** The saved camera brings its old padding back, for panels that may be gone. */
+    @Test
+    fun aRestoredMapTakesTheNewInsets() {
+        insets = MapInsets(bottom = 600)
+        rule.waitUntil(5_000) { bottomPadding() > 0 }
+        rule.activityRule.scenario.recreate()
+        makeTheMap()
+        onMain { rule.activity.setContentView(host.view) }
+        rule.waitUntil(START) { onMain { host.ready } }
+        onMain { host.setInsets(MapInsets()) }
+        rule.waitUntil(5_000) { onMain { !host.moving } }
+        assertEquals(0.0, bottomPadding(), 0.0)
     }
 
     /** What TalkBack reads: only what is important for accessibility, in place of MapLibre's own description. */

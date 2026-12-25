@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fernandocorreia.shield.core.map.MapHost
+import com.fernandocorreia.shield.core.model.Coordinate
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -66,10 +67,36 @@ class MainActivityDeviceTest {
         if (!online()) network(on = true)
     }
 
-    @Test
-    fun oneMapViewSurvivesASizeChange() {
+    private fun open() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         rule.waitUntil(20_000) { read { it.host.ready } }
+    }
+
+    private fun centre(): Coordinate = checkNotNull(read { it.host.center })
+
+    /** Throws the map eastwards and says where it was just after the finger left. */
+    private fun fling(): Coordinate {
+        val start = centre()
+        val (width, height) = read { it.host.view.width to it.host.view.height }
+        shell("input swipe ${width * 3 / 4} ${height / 2} ${width / 4} ${height / 2} 100")
+        return centre().also { assertTrue("the map moved from $start to $it", it.longitude > start.longitude + 5) }
+    }
+
+    /** The centre, once it has stopped changing. */
+    private fun settled(): Coordinate {
+        var last = centre()
+        repeat(20) {
+            Thread.sleep(300)
+            val now = centre()
+            if (now == last) return now
+            last = now
+        }
+        error("the map never came to rest")
+    }
+
+    @Test
+    fun oneMapViewSurvivesASizeChange() {
+        open()
         val activity = read { it }
         val view = read { it.host.view }
         val before = checkNotNull(read { it.host.center })
@@ -83,6 +110,39 @@ class MainActivityDeviceTest {
         assertSame(view, read { it.host.view })
         assertTrue(read { it.host.view.isAttachedToWindow })
         val after = checkNotNull(read { it.host.center })
+        assertEquals(before.latitude, after.latitude, 0.01)
+        assertEquals(before.longitude, after.longitude, 0.01)
+    }
+
+    /** Folding the phone in the middle of a fling: the map goes on from where it was, not from its start. */
+    @Test
+    fun aMovingMapSurvivesASizeChange() {
+        open()
+        val (activity, view) = read { it to it.host.view }
+        val moving = fling()
+        val density = activity.resources.displayMetrics.density
+        val width = (900 * density).toInt()
+        shell("wm size ${width}x${(600 * density).toInt()}")
+        rule.waitUntil(10_000) { read { it.host.view.width == width } }
+
+        val end = settled()
+        assertSame(activity, read { it })
+        assertSame(view, read { it.host.view })
+        assertTrue("from $moving to $end", end.longitude >= moving.longitude - 0.01)
+        assertEquals(moving.latitude, end.latitude, 1.0)
+    }
+
+    @Test
+    fun aRestartedActivityShowsTheSamePlace() {
+        open()
+        fling()
+        val before = settled()
+        val old = read { it }
+        scenario.recreate()
+        rule.waitUntil(20_000) { read { it.host.ready } }
+
+        assertNotSame(old, read { it })
+        val after = settled()
         assertEquals(before.latitude, after.latitude, 0.01)
         assertEquals(before.longitude, after.longitude, 0.01)
     }

@@ -9,10 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.savedstate.SavedStateRegistryOwner
+import com.fernandocorreia.shield.core.designsystem.ShieldColors
 import com.fernandocorreia.shield.core.model.Coordinate
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -55,7 +57,9 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
         private set
 
     private var insets = MapInsets()
-    private var applied = MapInsets()
+
+    /** Null until the first time: a restored camera brings back padding that nobody here asked for. */
+    private var applied: MapInsets? = null
 
     init {
         MapLibre.getInstance(context) // before anything else of MapLibre's
@@ -65,6 +69,7 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
                 .rotateGesturesEnabled(false)
                 .tiltGesturesEnabled(false)
                 .compassEnabled(false)
+                .foregroundLoadColor(ShieldColors.canvas.toArgb()) // covers the map until it has drawn; pale by default
                 .logoEnabled(false)
                 .attributionEnabled(false) // the screen draws the credit, where no panel covers it
         mapView = MapView(context, options)
@@ -86,10 +91,12 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
     @Composable
     override fun Content(insets: MapInsets, modifier: Modifier) {
         AndroidView({ mapView }, modifier)
-        SideEffect {
-            this.insets = insets
-            applyInsets()
-        }
+        SideEffect { setInsets(insets) }
+    }
+
+    internal fun setInsets(insets: MapInsets) {
+        this.insets = insets
+        applyInsets()
     }
 
     /**

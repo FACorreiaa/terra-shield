@@ -8,7 +8,7 @@ You need JDK 21 and the Android SDK (platform 37.1). Set `ANDROID_HOME`, or `sdk
 
 ```bash
 ./gradlew :app:installDebug     # on the connected phone or emulator
-./gradlew check                 # everything CI runs, except the release build
+./gradlew check                 # CI runs this, the token check, and the debug and release builds
 ./gradlew spotlessApply         # formats the code
 ./gradlew recordRoborazziDebug  # new reference images; look at each one before you commit it
 ```
@@ -28,6 +28,8 @@ From Android 17 an app may reach a local address only after the person allows it
 ```bash
 adb shell pm grant com.fernandocorreia.shield.debug android.permission.ACCESS_LOCAL_NETWORK
 ```
+
+For `minified`, the id ends in `.minified`.
 
 ## Device tests
 

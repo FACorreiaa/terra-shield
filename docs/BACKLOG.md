@@ -79,6 +79,7 @@
   - [ ] A1 Foundation
     - [x] App, checks and map (`docs/superpowers/plans/2026-12-25-android-phase-1a-app.md`)
     - [ ] Data and live stream (`docs/superpowers/plans/2026-12-25-android-phase-1b-data.md`)
+    - [ ] Left from the 1a review: tell MapLibre when memory runs low (`MapView.onLowMemory`); module graph also checks `api` edges and keeps `:core:screenshot` out of `:app`; `verifyReleaseManifest` before every release build, not only in `check`; CI builds `minified`; detekt reports a misspelt rule of our own
   - [ ] A2 Live map, first build on Play internal testing
   - [ ] A3 Filters, countries, search (needs B1)
   - [ ] A4 Layers and replay
