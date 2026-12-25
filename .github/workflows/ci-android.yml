@@ -43,7 +43,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
       - name: Check
-        run: ./gradlew check :app:assembleDebug --continue
+        run: ./gradlew check :app:assembleDebug :app:assembleRelease --continue
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v7

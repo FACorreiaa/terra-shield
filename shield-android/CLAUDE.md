@@ -2,7 +2,18 @@
 
 Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shield`; the product is **Evenwatch**.
 
-**Status:** documents only. No app code yet; Phase 0 (spikes) comes first.
+**Status:** Phase 1. The app opens on the map; there is no data on it yet. `spikes/` is Phase 0's throwaway code: Phase 2 takes the sheet and the markers from it, then deletes it.
+
+## Commands
+
+- `./gradlew check`: format, detekt, Lint, module graph, unused dependencies, unit tests, screenshots. CI runs it with `:app:assembleRelease`.
+- `./gradlew spotlessApply` before each commit; `recordRoborazziDebug` after a change you can see.
+- `node ../scripts/generate-tokens.mjs` after a change to `../design/tokens.json`. Never edit `Tokens.gen.kt`.
+- Device tests and the local API: `README.md`.
+
+## Modules
+
+`:app`, `:core:model` (plain Kotlin), `:core:designsystem` (tokens, theme), `:core:map` (MapLibre behind `MapSurface`), `:core:screenshot` (tests only), `:feature:monitor`. What may depend on what: `build-logic/convention/src/main/kotlin/com/fernandocorreia/shield/buildlogic/ModuleGraph.kt`.
 
 ## Sources of truth
 
@@ -19,15 +30,17 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 - `core:model` is plain Kotlin. Only `core:map` sees MapLibre. No feature sees `core:api` or `core:network`, and no feature depends on another.
 - One immutable UI state. A failed refresh keeps what is on screen.
 - Two severities, never merged. Every record shows its source and its age. A FIRMS detection is never called a wildfire.
-- Dark only and English only, as on iPhone. UI text still goes in string resources.
+- Dark only and English only, as on iPhone.
+- Sentences that `shield-core` builds in Swift are built in `core:model`, in English, with their tests ported. Every other word on screen is a string resource.
 - Tests never use a real API key or a real feed.
 
 ## Traps
 
 - **Heartbeat.** The stream's heartbeat is an `id`-only line. `okhttp-sse` reports nothing for it and does not advance the id. Use our own reader.
+- **Basemap.** `core/map/src/main/assets/basemap.json` is generated from the web's `basemapStyle.ts` (`tools/export-basemap.ts` there); CI web fails when it is stale. Never edit it.
 - **Zoom.** The API counts zoom in 256 px tiles and MapLibre in 512 px, so send `floor(zoom) + 1`.
 - **Map insets.** Compare new insets with the last ones applied, never with `cameraPosition.padding`: that comes back rounded, and the map then corrects itself for ever.
-- **MapLibre first.** `MapLibre.getInstance` runs before any MapLibre object is made. Use `android-sdk-opengl`; the default build needs Vulkan.
+- **MapLibre first.** `MapLibre.getInstance` runs before any MapLibre object is made. Use `android-sdk-opengl`; the default build needs Vulkan. Its native library can't load on the JVM, so tests that aren't device tests put a flat colour behind `MapSurface`.
 - **Device tests** run on every connected device. Set `ANDROID_SERIAL` to your own emulator. On Android 9 it needs `-gpu host -feature GLESDynamicVersion`.
 - **Java methods.** `core:model` compiles against the full JDK, so a method that Android 9 lacks fails only on the phone.
 - **Event type.** `type` is an open string (ADR 18). An unknown one becomes `other`, never an error.

@@ -76,7 +76,9 @@
 - **Phase 3 — Personal monitoring:** follow countries/regions, saved filters, APNs push (reuse `norviq-backend-v2/internal/platform/push/`), "what changed in 24h", optional sign-in with **Apple + Google + Email** (norviq `internal/auth` pattern; map, countries and detail keep working signed out per App Store 5.1.1(v); Apple ships with Google per 4.8; `DELETE /v1/me` for account deletion). Owner confirmed 2026-11-16: no accounts in the MVP.
 - **Phase 4 — Android (started 2026-12-24, owner; ADR 45):** Kotlin + Compose + MapLibre Native in `shield-android/`, mirroring the iPhone app. Design: `docs/superpowers/specs/2026-12-24-android-app-design.md`. What is left: `shield-android/docs/parity-checklist.md`.
   - [x] A0 Documents and spikes (`docs/superpowers/plans/2026-12-24-android-phase-0.md`; results in `shield-android/docs/spikes/`)
-  - [ ] A1 Foundation: app, checks and map (`docs/superpowers/plans/2026-12-25-android-phase-1a-app.md`), then data and live stream (`docs/superpowers/plans/2026-12-25-android-phase-1b-data.md`)
+  - [ ] A1 Foundation
+    - [x] App, checks and map (`docs/superpowers/plans/2026-12-25-android-phase-1a-app.md`)
+    - [ ] Data and live stream (`docs/superpowers/plans/2026-12-25-android-phase-1b-data.md`)
   - [ ] A2 Live map, first build on Play internal testing
   - [ ] A3 Filters, countries, search (needs B1)
   - [ ] A4 Layers and replay
