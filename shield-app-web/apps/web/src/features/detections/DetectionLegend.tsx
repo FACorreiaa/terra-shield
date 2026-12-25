@@ -1,12 +1,11 @@
 import type { ReactElement } from "react";
 
+import { WrappingParts } from "@/components/WrappingParts.tsx";
 import { detectionLegend } from "@/domain/detections.ts";
 import { useNeverLoaded } from "@/features/sources/useSources.ts";
 import { cn } from "@/lib/utils.ts";
 
 import type { Detections } from "./useDetections.ts";
-
-const PART = " · ";
 
 interface DetectionLegendProps {
   detections: Detections;
@@ -30,11 +29,7 @@ function DetectionLegend({ detections, now }: DetectionLegendProps): ReactElemen
       <span className="size-1.5 shrink-0 rounded-full bg-kind-detection" aria-hidden />
       {/* Wraps on a narrow phone rather than cut off "Zoom in for all", as the apps' Text, between parts only. */}
       <span className={cn("text-meta", failed ? "text-warning" : "text-ink")}>
-        {text.split(PART).map((part, index) => (
-          <span key={part} className="whitespace-nowrap">
-            {index === 0 ? part : `${PART}${part}`}
-          </span>
-        ))}
+        <WrappingParts text={text} />
       </span>
       {/* The key itself stays quiet as its age ticks; a failure is announced once. */}
       <output className="sr-only">{failed ? text : ""}</output>

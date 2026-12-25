@@ -38,12 +38,16 @@ import (
 	"shield/internal/domain"
 	"shield/internal/fetch"
 	"shield/internal/ingest"
+	"shield/internal/metrics"
 	"shield/internal/severity"
 )
 
 const (
 	// ID is the source key in the sources table.
 	ID = "ucdp"
+	// SkipNoCountry, for metrics.SourceSkipped: a country-level row whose
+	// reference point is in no country Shield holds.
+	SkipNoCountry = "no_country"
 	// BaseURL is where the monthly Candidate files live.
 	BaseURL = "https://ucdp.uu.se/downloads/candidateged/"
 	// PollInterval: a new month appears once a month, on a day UCDP does
@@ -64,6 +68,9 @@ const (
 type Store interface {
 	ingest.EventStore
 	ResolveExpired(ctx context.Context, sourceID string, now time.Time) (int, error)
+	// SaveCountryDeaths stores the rows UCDP places only in a country and
+	// drops those past their window.
+	SaveCountryDeaths(ctx context.Context, rows []domain.CountryDeaths) (int, error)
 }
 
 // Source is the UCDP adapter.
@@ -144,6 +151,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 	}
 
 	byID := map[string]domain.Event{}
+	countryByID := map[string]domain.CountryDeaths{}
 	var newest time.Time
 	found := 0
 	for _, m := range months(now) {
@@ -157,7 +165,7 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		if err != nil {
 			return ingest.Result{}, err
 		}
-		events, err := Parse(resp.Body)
+		events, country, err := Parse(resp.Body)
 		if err != nil {
 			return ingest.Result{}, fmt.Errorf("%s: %w", FileName(m.Year(), m.Month()), err)
 		}
@@ -167,6 +175,9 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		}
 		for i := range events {
 			byID[events[i].SourceEventID] = events[i] // a newer month wins
+		}
+		for _, d := range country {
+			countryByID[d.SourceEventID] = d
 		}
 	}
 	if found == 0 {
@@ -188,6 +199,21 @@ func (s *Source) Poll(ctx context.Context, _ domain.Validators) (ingest.Result, 
 		}
 		written += n
 	}
+
+	country := make([]domain.CountryDeaths, 0, len(countryByID))
+	for _, d := range countryByID {
+		if d.ExpiresAt.After(now) {
+			country = append(country, d)
+		}
+	}
+	sort.Slice(country, func(i, j int) bool { return country[i].SourceEventID < country[j].SourceEventID })
+	saved, err := s.store.SaveCountryDeaths(ctx, country)
+	if err != nil {
+		return ingest.Result{}, err
+	}
+	if missed := len(country) - saved; missed > 0 {
+		metrics.SourceSkipped.WithLabelValues(ID, SkipNoCountry).Add(float64(missed))
+	}
 	return ingest.Result{Upserted: written, SourceUpdatedAt: newest}, nil
 }
 
@@ -201,8 +227,8 @@ var columns = []string{
 var (
 	violence = map[string]string{"1": "state_based", "2": "non_state", "3": "one_sided"}
 	// Location precision 6 (only the country) and 7 (international
-	// waters or airspace) give no place to draw, so those events are
-	// skipped.
+	// waters or airspace) give no place to draw, so those are never
+	// events: 6 is counted by country (ADR 46), 7 is skipped.
 	wherePrec = map[string]string{"1": "exact", "2": "within_25km", "3": "admin2", "4": "admin1", "5": "area"}
 	datePrec  = map[string]string{"1": "day", "2": "days_2_6", "3": "week", "4": "month", "5": "months"}
 	// UCDP writes XXX and a country number for an actor it cannot name.
@@ -210,14 +236,18 @@ var (
 	idRe    = regexp.MustCompile(`^[0-9]{1,12}$`)
 )
 
-// Parse reads one monthly release. Any malformed record fails the file:
-// a half-read month would show a war as quieter than it was.
-func Parse(body []byte) ([]domain.Event, error) {
+// countryOnly is the location precision of a row placed only in its country.
+const countryOnly = "6"
+
+// Parse reads one monthly release: the events it can place, and the rows it
+// places only in a country. Any malformed record fails the file: a half-read
+// month would show a war as quieter than it was.
+func Parse(body []byte) ([]domain.Event, []domain.CountryDeaths, error) {
 	r := csv.NewReader(bytes.NewReader(body))
 	r.ReuseRecord = true
 	header, err := r.Read()
 	if err != nil {
-		return nil, fmt.Errorf("ucdp: header: %w", err)
+		return nil, nil, fmt.Errorf("ucdp: header: %w", err)
 	}
 	col := map[string]int{}
 	for i, h := range header {
@@ -225,25 +255,33 @@ func Parse(body []byte) ([]domain.Event, error) {
 	}
 	for _, c := range columns {
 		if _, ok := col[c]; !ok {
-			return nil, fmt.Errorf("ucdp: no %s column", c)
+			return nil, nil, fmt.Errorf("ucdp: no %s column", c)
 		}
 	}
 	var out []domain.Event
+	var country []domain.CountryDeaths
 	for line := 2; ; line++ {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
-			return out, nil
+			return out, country, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("ucdp: %w", err)
+			return nil, nil, fmt.Errorf("ucdp: %w", err)
 		}
 		f := func(name string) string { return strings.TrimSpace(rec[col[name]]) }
 		e, ok, err := event(f)
 		if err != nil {
-			return nil, fmt.Errorf("ucdp: record %d (id %q): %w", line, f("id"), err)
+			return nil, nil, fmt.Errorf("ucdp: record %d (id %q): %w", line, f("id"), err)
 		}
-		if ok {
+		switch {
+		case ok:
 			out = append(out, e)
+		case f("where_prec") == countryOnly:
+			d, err := countryDeaths(f)
+			if err != nil {
+				return nil, nil, fmt.Errorf("ucdp: record %d (id %q): %w", line, f("id"), err)
+			}
+			country = append(country, d)
 		}
 	}
 }
@@ -261,7 +299,7 @@ func event(f func(string) string) (e domain.Event, ok bool, err error) {
 	}
 	wp, mappable := wherePrec[f("where_prec")]
 	if !mappable {
-		if p := f("where_prec"); p != "6" && p != "7" {
+		if p := f("where_prec"); p != countryOnly && p != "7" {
 			return e, false, fmt.Errorf("bad where_prec %q", p)
 		}
 		return e, false, nil
@@ -273,10 +311,9 @@ func event(f func(string) string) (e domain.Event, ok bool, err error) {
 		}
 	}
 	best, low, high := n[0], n[1], n[2]
-	lat, err1 := strconv.ParseFloat(f("latitude"), 64)
-	lon, err2 := strconv.ParseFloat(f("longitude"), 64)
-	if err1 != nil || err2 != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
-		return e, false, fmt.Errorf("bad coordinates %q,%q", f("latitude"), f("longitude"))
+	lon, lat, err := point(f)
+	if err != nil {
+		return e, false, err
 	}
 	start, err1 := day(f("date_start"))
 	end, err2 := day(f("date_end"))
@@ -336,6 +373,34 @@ func event(f func(string) string) (e domain.Event, ok bool, err error) {
 	}, true, nil
 }
 
+// countryDeaths maps a row placed only in its country. UCDP takes the deaths
+// of events it can place out of such a summary (GED codebook,
+// "event_clarity"), so the two add up without counting anyone twice.
+func countryDeaths(f func(string) string) (domain.CountryDeaths, error) {
+	best, err := strconv.Atoi(f("best"))
+	if err != nil || best < 0 {
+		return domain.CountryDeaths{}, fmt.Errorf("bad best %q", f("best"))
+	}
+	lon, lat, err := point(f)
+	if err != nil {
+		return domain.CountryDeaths{}, err
+	}
+	end, err := day(f("date_end"))
+	if err != nil {
+		return domain.CountryDeaths{}, fmt.Errorf("bad date_end %q", f("date_end"))
+	}
+	return domain.CountryDeaths{SourceEventID: f("id"), Lon: lon, Lat: lat, Deaths: best, ExpiresAt: end.Add(Window)}, nil
+}
+
+func point(f func(string) string) (lon, lat float64, err error) {
+	lat, err1 := strconv.ParseFloat(f("latitude"), 64)
+	lon, err2 := strconv.ParseFloat(f("longitude"), 64)
+	if err1 != nil || err2 != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+		return 0, 0, fmt.Errorf("bad coordinates %q,%q", f("latitude"), f("longitude"))
+	}
+	return lon, lat, nil
+}
+
 // day reads UCDP's dates: "2026-09-21 00:00:00.000", or a bare date.
 func day(s string) (time.Time, error) {
 	if len(s) >= 10 {
@@ -348,13 +413,16 @@ func name(s string) string {
 	return unnamed.ReplaceAllString(s, "Unidentified group")
 }
 
-// deaths is the source's own figure: "28 deaths (3–31)", "1 death".
+// deaths is the source's own figure: "28 deaths (3–31)", "1 death". A range
+// that misses the best estimate is left out: UCDP takes placed events out of
+// a summary's estimates one by one, which can leave the high one below the
+// best (GED codebook, "event_clarity").
 func deaths(best, low, high int) string {
 	unit := "deaths"
 	if best == 1 {
 		unit = "death"
 	}
-	if low == best && high == best {
+	if (low == best && high == best) || best < low || best > high {
 		return fmt.Sprintf("%d %s", best, unit)
 	}
 	return fmt.Sprintf("%d %s (%d–%d)", best, unit, low, high)

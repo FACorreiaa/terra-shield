@@ -50,4 +50,58 @@ public enum ConflictLayer {
         let n = count == 0 ? "none in this view" : count == 1 ? "1 in this view" : "\(count) in this view"
         return "Armed conflicts, past 90 days · \(n)" + (truncated ? " · zoom in for all" : "")
     }
+
+    /// The deaths behind the layer (ADR 46), a line each, in the web's words: at the places on the
+    /// map, then those UCDP knows only by country, which belong to no marker and don't shrink as
+    /// the map zooms in. "In Ukraine" is where people died, not who they were. None without a total.
+    public static func deathLines(_ deaths: ConflictDeaths?) -> [String] {
+        guard let deaths else { return [] }
+        var lines: [String] = []
+        if deaths.placed > 0 {
+            lines.append("\(about(deaths.placed)) \(deaths.placed == 1 ? "death" : "deaths") at mapped places")
+        }
+        let total = deaths.unplaced.reduce(0) { $0 + $1.deaths }
+        guard let most = deaths.unplaced.first, total > 0 else { return lines }
+        let many = "\(about(total)) \(deaths.placed > 0 ? "more" : total == 1 ? "death" : "deaths")"
+        let country = Locale(identifier: "en").localizedString(forRegionCode: most.iso2) ?? most.iso2
+        if deaths.unplaced.count == 1 {
+            lines.append("\(many) in \(country) with no exact place")
+        } else if most.deaths * 2 > total {
+            lines.append("\(many) with no exact place, mostly in \(country)")
+        } else {
+            lines.append("\(many) in \(deaths.unplaced.count) countries with no exact place")
+        }
+        return lines
+    }
+
+    /// An estimate added up is no exact count: 1196 → "About 1,200", 544 → "About 540", 57 → "About 57".
+    private static func about(_ count: Int) -> String {
+        let step = count < 100 ? 1.0 : count < 1000 ? 10 : 100
+        return "About " + Figures.number((Double(count) / step).rounded() * step)
+    }
+}
+
+/// The best estimates behind a view of the conflicts layer, added up by the server (ADR 46).
+/// `placed` and `unplaced` never hold the same death.
+public struct ConflictDeaths: Sendable, Hashable {
+    /// One country's deaths with no exact place.
+    public struct InCountry: Sendable, Hashable {
+        public let iso2: String
+        public let deaths: Int
+
+        public init(iso2: String, deaths: Int) {
+            self.iso2 = iso2
+            self.deaths = deaths
+        }
+    }
+
+    /// Every event that matched, listed or not.
+    public let placed: Int
+    /// For each country in view, most first.
+    public let unplaced: [InCountry]
+
+    public init(placed: Int, unplaced: [InCountry]) {
+        self.placed = placed
+        self.unplaced = unplaced
+    }
 }

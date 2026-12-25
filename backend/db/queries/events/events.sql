@@ -288,3 +288,21 @@ WHERE EXISTS (
                ELSE false END
 )
 ORDER BY q.idx;
+
+-- name: DeleteExpiredCountryDeaths :exec
+DELETE FROM conflict_country_deaths WHERE expires_at <= now();
+
+-- name: UpsertCountryDeaths :execrows
+-- Parallel arrays. The country is the one holding the source's reference
+-- point (ADR 46); a row whose point is in none is not stored, so the count
+-- says how many were.
+INSERT INTO conflict_country_deaths (source_event_id, iso2, deaths, expires_at)
+SELECT d.id, c.iso2, (@deaths::int[])[d.idx], (@expires::timestamptz[])[d.idx]
+FROM unnest(@ids::text[]) WITH ORDINALITY AS d(id, idx)
+JOIN LATERAL (
+    SELECT co.iso2 FROM countries co
+    WHERE ST_Intersects(co.geom, ST_SetSRID(ST_MakePoint((@lons::float8[])[d.idx], (@lats::float8[])[d.idx]), 4326)::geography)
+    ORDER BY co.iso2 LIMIT 1
+) c ON true
+ON CONFLICT (source_event_id) DO UPDATE
+SET iso2 = EXCLUDED.iso2, deaths = EXCLUDED.deaths, expires_at = EXCLUDED.expires_at;

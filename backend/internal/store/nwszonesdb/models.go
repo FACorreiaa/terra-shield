@@ -37,6 +37,13 @@ type AgentUsage struct {
 	CostMicros       int64
 }
 
+type ConflictCountryDeath struct {
+	SourceEventID string
+	Iso2          string
+	Deaths        int32
+	ExpiresAt     time.Time
+}
+
 type Country struct {
 	Iso2 string
 	Iso3 string

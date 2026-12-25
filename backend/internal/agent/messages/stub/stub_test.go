@@ -31,6 +31,10 @@ func (e events) List(context.Context, domain.EventQuery) ([]domain.EventRecord, 
 	return e.list, false, nil
 }
 
+func (events) ConflictDeaths(context.Context, domain.EventQuery) (domain.ConflictDeaths, bool, error) {
+	return domain.ConflictDeaths{}, false, nil
+}
+
 func (events) FirstSeen(context.Context) (time.Time, error) { return time.Time{}, nil }
 
 func (events) Detail(context.Context, uuid.UUID) (domain.EventDetail, error) {

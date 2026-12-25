@@ -1425,7 +1425,8 @@ struct MapScreen: View {
         if model.showsConflicts {
             HStack {
                 ConflictLegend(count: model.conflicts?.totalCount, truncated: model.conflicts?.truncated ?? false,
-                               failed: model.conflictsFailed, empty: model.emptiness(LayerSource.conflicts))
+                               failed: model.conflictsFailed, empty: model.emptiness(LayerSource.conflicts),
+                               deaths: model.conflicts?.conflictDeaths)
                 Spacer()
             }
             .transition(.opacity)
@@ -1795,10 +1796,12 @@ private struct ConflictLegend: View {
     var truncated = false
     var failed: Bool
     var empty = LayerEmptiness.noneInView
+    var deaths: ConflictDeaths?
 
     var body: some View {
         LayerLegend(symbol: HazardType.conflict.sfSymbol,
                     headline: ConflictLayer.headline(count: count, truncated: truncated, failed: failed, empty: empty),
+                    facts: failed ? [] : ConflictLayer.deathLines(deaths),
                     note: ConflictLayer.note, failed: failed)
     }
 }
@@ -1807,6 +1810,7 @@ private struct ConflictLegend: View {
 private struct LayerLegend: View {
     var symbol: String
     var headline: String
+    var facts: [String] = []
     var note: String
     var failed: Bool
 
@@ -1820,6 +1824,12 @@ private struct LayerLegend: View {
                     .font(ShieldFont.meta.weight(.semibold))
             }
             .foregroundStyle(failed ? Color.warning : Color.ink)
+            ForEach(facts, id: \.self) { fact in
+                Text(fact)
+                    .font(ShieldFont.meta)
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(note)
                 .font(ShieldFont.meta)
                 .foregroundStyle(Color.muted)

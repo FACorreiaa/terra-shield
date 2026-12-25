@@ -254,19 +254,23 @@ LIMIT $3`, vnum, rec.SourceID, maxRelated)
 	return out, rows.Err()
 }
 
+// inBox is the test that a geography column touches bb.
+func inBox(b *sqlBuilder, column string, bb *domain.BBox) string {
+	env := func(minLon, maxLon float64) string {
+		return "ST_Intersects(" + column + "::geometry, ST_MakeEnvelope(" +
+			b.arg(minLon) + ", " + b.arg(bb.MinLat) + ", " + b.arg(maxLon) + ", " + b.arg(bb.MaxLat) + ", 4326))"
+	}
+	if bb.MinLon <= bb.MaxLon {
+		return env(bb.MinLon, bb.MaxLon)
+	}
+	// Crosses the antimeridian: two rectangles.
+	return "(" + env(bb.MinLon, 180) + " OR " + env(-180, bb.MaxLon) + ")"
+}
+
 func listFilters(b *sqlBuilder, q *domain.EventQuery) string {
 	var where []string
 	if q.BBox != nil {
-		bb := q.BBox
-		env := func(minLon, maxLon float64) string {
-			return "ST_Intersects(e.geom::geometry, ST_MakeEnvelope(" +
-				b.arg(minLon) + ", " + b.arg(bb.MinLat) + ", " + b.arg(maxLon) + ", " + b.arg(bb.MaxLat) + ", 4326))"
-		}
-		if bb.MinLon <= bb.MaxLon {
-			where = append(where, env(bb.MinLon, bb.MaxLon))
-		} else { // crosses the antimeridian: two rectangles
-			where = append(where, "("+env(bb.MinLon, 180)+" OR "+env(-180, bb.MaxLon)+")")
-		}
+		where = append(where, inBox(b, "e.geom", q.BBox))
 	}
 	if len(q.Types) > 0 {
 		where = append(where, "e.type = ANY("+b.arg(strs(q.Types))+")")

@@ -543,7 +543,10 @@ Client work follows the API: endpoint, then DTO in `shield-api`, then view. This
      armed-conflict events, highest severity severe"). Under the notices a key reads "Armed
      conflicts, past 90 days · 12 in this view" (listed plus clustered), "· zoom in for all",
      "Armed conflicts · loading…" or "Armed conflicts didn’t load", always over "Conflict data are
-     monthly research estimates (UCDP), not live reports.". While our server has never read a layer's
+     monthly research estimates (UCDP), not live reports.". Between the two, the deaths (ADR 46,
+     2026-12-24; the apps too): "About 1,200 deaths at mapped places", then "About 15,500 more in
+     Ukraine with no exact place", or "… with no exact place, mostly in Ukraine" / "… in 4 countries
+     with no exact place". Nothing when there are none, or when the load failed. While our server has never read a layer's
      source (no `lastSuccessAt`), an empty answer reads "· no data yet", never "none in this view",
      for conflicts, ash and heat alike (2026-12-13: UCDP was down and Ukraine read "none"). The Apple app does the same (2026-12-16), and for military bases and historic sites too ("Military bases · no data yet", "Historic sites · no data yet", without "Zoom in to see each site."). The list shows them in their own section
      after the hazards ("Armed conflicts · past 90 days", with how many the map grouped); a row

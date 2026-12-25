@@ -663,6 +663,7 @@ export interface components {
             clusters: components["schemas"]["Cluster"][];
             /** @description More events matched than limit. */
             truncated: boolean;
+            conflictDeaths?: components["schemas"]["ConflictDeaths"];
             /** Format: date-time */
             generatedAt: string;
             /**
@@ -675,6 +676,22 @@ export interface components {
              * @description Only on replay, and only while Shield's record is shorter than the 90 days replay reaches: the first minute it can show. An `asOf` before it has no record: say so, never that nothing was active. It is one time for the whole service; a source that loaded later has its own gap.
              */
             recordedSince?: string;
+        };
+        /** @description Only on `/v1/events` with `type=conflict` alone, narrowed by nothing but `bbox`, `country` and a `kind` that includes `observed` (ADR 46). UCDP's best estimates of deaths, added up by the server. Absent until the deaths known only by country have loaded: say nothing then, not zero. `placed` and `unplaced` never hold the same death twice: show them apart, since `unplaced` is the whole country's, however small the view. */
+        ConflictDeaths: {
+            /**
+             * Format: int64
+             * @description Deaths in every event that matched, including those merged into clusters or left out by `limit`.
+             */
+            placed: number;
+            /** @description Deaths UCDP places only in a country, for each country the view touches, most first. Empty when there are none. */
+            unplaced: components["schemas"]["CountryDeaths"][];
+        };
+        CountryDeaths: {
+            /** @description ISO 3166-1 alpha-2 code of the country the deaths were in, not of who died. */
+            iso2: string;
+            /** Format: int64 */
+            deaths: number;
         };
         /** @description A GeoJSON geometry (RFC 7946), WGS 84, longitude first. */
         Geometry: {
