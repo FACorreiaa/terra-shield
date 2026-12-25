@@ -24,6 +24,8 @@ type stubs struct {
 	events      []domain.EventRecord
 	more        bool
 	lastEvents  domain.EventQuery
+	deaths      *domain.ConflictDeaths // nil: not loaded
+	lastDeaths  *domain.EventQuery     // nil: not asked
 	detail      domain.EventDetail
 	lastChanges domain.ChangeQuery
 	changes     []domain.Change
@@ -38,8 +40,12 @@ func (s *stubs) List(_ context.Context, q domain.EventQuery) ([]domain.EventReco
 	return s.events, s.more, nil
 }
 
-func (*stubs) ConflictDeaths(context.Context, domain.EventQuery) (domain.ConflictDeaths, bool, error) {
-	return domain.ConflictDeaths{}, false, nil
+func (s *stubs) ConflictDeaths(_ context.Context, q domain.EventQuery) (domain.ConflictDeaths, bool, error) {
+	s.lastDeaths = &q
+	if s.deaths == nil {
+		return domain.ConflictDeaths{}, false, nil
+	}
+	return *s.deaths, true, nil
 }
 
 func (*stubs) FirstSeen(context.Context) (time.Time, error) { return time.Time{}, nil }
@@ -605,6 +611,87 @@ func TestNeverLoadedIsNotNothing(t *testing.T) {
 		if res := run(t, r, nil, c.tool, c.input); !strings.Contains(res.Content, c.want) {
 			t.Errorf("%s: %s", c.tool, res.Content)
 		}
+	}
+}
+
+// Over Ukraine the listed events held 1,150 deaths and the map's key gave
+// 15,506 more with no exact place: Ask read only the first (ADR 46).
+func TestConflictDeathTotals(t *testing.T) {
+	ukraine := &domain.ConflictDeaths{Placed: 1150, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15_506}, {ISO2: "SD", Deaths: 28}}}
+	const totals = `"conflictDeaths":{"atMappedPlaces":1150,"noExactPlace":15534,"noExactPlaceByCountry":[{"iso2":"UA","deaths":15506},{"iso2":"SD","deaths":28}],"note":"`
+
+	for _, input := range []string{
+		`{"types":["conflict"]}`,
+		`{"categories":["conflicts"],"country":"UA"}`,
+		`{"types":["conflict"],"bbox":[22,44,41,53],"kinds":["observed"]}`,
+		`{"types":["conflict"],"sort":"newest","limit":1}`, // an order hides nothing
+	} {
+		s := &stubs{deaths: ukraine}
+		res := run(t, newRegistry(t, s), nil, "search_events", input)
+		if res.IsError || !strings.Contains(res.Content, totals) || strings.Contains(res.Content, "deathTotals") {
+			t.Errorf("%s: %s", input, res.Content)
+		}
+		// Known only by country, with no event listed: UCDP still gets its credit.
+		if !strings.Contains(res.Content, `"credits":[{"source":"ucdp"`) {
+			t.Errorf("%s has no credit: %s", input, res.Content)
+		}
+	}
+
+	s := &stubs{deaths: ukraine}
+	run(t, newRegistry(t, s), nil, "search_events", `{"types":["conflict"],"country":"UA","bbox":[22,44,41,53]}`)
+	if s.lastDeaths == nil || s.lastDeaths.Country != "UA" || s.lastDeaths.BBox == nil {
+		t.Errorf("deaths asked for %+v", s.lastDeaths)
+	}
+}
+
+// Deaths with no exact place cannot be filtered, so a filtered search has
+// no totals. It says so: the model would add up the events it was given.
+func TestFilteredConflictsHaveNoDeathTotals(t *testing.T) {
+	loaded := &domain.ConflictDeaths{Placed: 1150}
+	for _, input := range []string{
+		`{"types":["conflict"],"startedSince":"2026-12-01T00:00:00Z"}`,
+		`{"types":["conflict"],"since":"2026-12-01T00:00:00Z"}`,
+		`{"types":["conflict"],"near":[37.6,48.5]}`,
+		`{"types":["conflict"],"severities":["extreme"]}`,
+		`{"types":["conflict"],"statuses":["active","resolved"]}`,
+		`{"types":["conflict","earthquake"]}`,
+	} {
+		s := &stubs{deaths: loaded}
+		res := run(t, newRegistry(t, s), nil, "search_events", input)
+		if res.IsError || strings.Contains(res.Content, "conflictDeaths") || !strings.Contains(res.Content, `"deathTotals":"None for this search`) {
+			t.Errorf("%s: %s", input, res.Content)
+		}
+		if s.lastDeaths != nil {
+			t.Errorf("%s asked for totals it cannot use", input)
+		}
+	}
+
+	// Never loaded: the events alone are not everyone who died.
+	res := run(t, newRegistry(t, &stubs{}), nil, "search_events", `{"types":["conflict"]}`)
+	if strings.Contains(res.Content, "conflictDeaths") || !strings.Contains(res.Content, `"deathTotals":"Not loaded yet`) {
+		t.Errorf("not loaded: %s", res.Content)
+	}
+	// Hazards have nothing to say about it.
+	s := &stubs{deaths: loaded}
+	if res := run(t, newRegistry(t, s), nil, "search_events", `{}`); strings.Contains(res.Content, "eath") || s.lastDeaths != nil {
+		t.Errorf("hazards: %s", res.Content)
+	}
+}
+
+// A list cut to fit takes nothing off the totals.
+func TestDeathTotalsSurviveACutList(t *testing.T) {
+	s := &stubs{deaths: &domain.ConflictDeaths{Placed: 1150, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15_506}}}}
+	for range 50 {
+		s.events = append(s.events, domain.EventRecord{ID: uuid.NewString(), SourceID: "ucdp", Event: domain.Event{
+			Type: domain.TypeConflict, Title: strings.Repeat("t", 200), Summary: strings.Repeat("s", 400), SourceSeverity: "3 deaths",
+		}})
+	}
+	res := run(t, newRegistry(t, s), nil, "search_events", `{"types":["conflict"],"limit":50}`)
+	if res.IsError || len(res.Content) > MaxResultBytes {
+		t.Fatalf("%d bytes, error %v", len(res.Content), res.IsError)
+	}
+	if !strings.Contains(res.Content, `"truncated":true`) || !strings.Contains(res.Content, `"atMappedPlaces":1150,"noExactPlace":15506`) {
+		t.Errorf("%.300s", res.Content)
 	}
 }
 

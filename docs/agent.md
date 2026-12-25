@@ -132,7 +132,7 @@ Results are compact JSON (about 12 KB at most, flagged when cut short) and carry
 
 | Tool | Reads |
 |---|---|
-| `search_events` | events, with every filter the API has. **Conflicts and volcanic ash are opt-in: the model must name them.** |
+| `search_events` | events, with every filter the API has. **Conflicts and volcanic ash are opt-in: the model must name them.** A search for conflicts alone also gives the map key's two death totals (ADR 46) |
 | `get_event` | one event in full: attrs, forecast track, sources, why it has its severity |
 | `list_countries`, `country_summary` | per-country counts and summaries |
 | `what_changed` | new, escalated and ended events in the last 7 days |

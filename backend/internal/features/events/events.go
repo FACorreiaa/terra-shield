@@ -133,7 +133,7 @@ func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge
 	}
 	page.Events = toWireList(singles)
 	page.Truncated = truncated
-	if isConflictLayer(&p.query) {
+	if IsConflictLayer(&p.query) {
 		d, ok, err := f.events.ConflictDeaths(c.Request().Context(), p.query)
 		if err != nil {
 			return err
@@ -160,10 +160,10 @@ func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge
 	return httpx.Cached(c, mimeJSON, body, httpx.ETag(etagSource), maxAge)
 }
 
-// isConflictLayer: q asks for the live conflicts layer, over a view or a
+// IsConflictLayer: q asks for the live conflicts layer, over a view or a
 // country. Only then can the deaths be added up: those known only by
 // country have no severity, distance or day to filter by.
-func isConflictLayer(q *domain.EventQuery) bool {
+func IsConflictLayer(q *domain.EventQuery) bool {
 	return slices.Equal(q.Types, []domain.EventType{domain.TypeConflict}) &&
 		slices.Equal(q.Statuses, []domain.Status{domain.StatusActive}) &&
 		(len(q.Kinds) == 0 || slices.Contains(q.Kinds, domain.KindObserved)) &&
