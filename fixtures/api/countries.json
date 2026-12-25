@@ -1,0 +1,5 @@
+{"countries": [
+ {"iso2": "FJ", "iso3": "FJI", "name": "Fiji", "activeEvents": 0, "bbox": [-180, -21.705859, 180, -12.476953]},
+ {"iso2": "PT", "iso3": "PRT", "name": "Portugal", "activeEvents": 22, "maxSeverity": "severe",
+  "bbox": [-31.282959, 32.648291, -6.2125, 42.137402]}
+]}

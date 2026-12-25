@@ -1,0 +1,169 @@
+{
+ "country": {
+  "iso2": "HR",
+  "iso3": "HRV",
+  "name": "Croatia",
+  "activeEvents": 81,
+  "maxSeverity": "severe",
+  "bbox": [
+   13.517188,
+   42.43291,
+   19.400977,
+   46.534619
+  ]
+ },
+ "counts": [
+  {
+   "type": "wind",
+   "severity": "severe",
+   "count": 12
+  },
+  {
+   "type": "wind",
+   "severity": "moderate",
+   "count": 43
+  },
+  {
+   "type": "storm",
+   "severity": "moderate",
+   "count": 13
+  },
+  {
+   "type": "heavy_rain",
+   "severity": "moderate",
+   "count": 9
+  },
+  {
+   "type": "flood",
+   "severity": "minor",
+   "count": 1
+  },
+  {
+   "type": "landslide",
+   "severity": "minor",
+   "count": 2
+  },
+  {
+   "type": "sandstorm",
+   "severity": "minor",
+   "count": 1
+  }
+ ],
+ "coverage": {
+  "officialWarnings": true,
+  "sources": [
+   "eonet",
+   "firms",
+   "gdacs",
+   "meteoalarm",
+   "usgs"
+  ]
+ },
+ "events": [
+  {
+   "id": "2106776e-afd3-489b-ad19-3085c33fdc07",
+   "source": "meteoalarm",
+   "type": "wind",
+   "kind": "warning",
+   "status": "active",
+   "severity": "severe",
+   "sourceSeverity": "Orange warning",
+   "title": "Orange wind warning",
+   "centroid": {
+    "latitude": 45.381195,
+    "longitude": 17.7656216276972
+   },
+   "countries": [
+    {
+     "iso2": "HR",
+     "relation": "within"
+    }
+   ],
+   "startedAt": "2026-11-19T17:00:00Z",
+   "observedAt": "2026-11-19T08:57:54Z",
+   "updatedAt": "2026-11-19T08:57:54Z",
+   "fetchedAt": "2026-11-19T10:39:22.972588Z",
+   "url": "https://meteoalarm.org/",
+   "attrs": {
+    "areas": [
+     "Požeško-slavonska"
+    ],
+    "awarenessLevel": 3
+   }
+  },
+  {
+   "id": "261b4b20-e980-4c6c-8343-0cbfcc1c26d8",
+   "source": "meteoalarm",
+   "type": "wind",
+   "kind": "warning",
+   "status": "active",
+   "severity": "severe",
+   "sourceSeverity": "Orange warning",
+   "title": "Orange wind warning",
+   "centroid": {
+    "latitude": 45.73354,
+    "longitude": 17.644556770258518
+   },
+   "countries": [
+    {
+     "iso2": "HR",
+     "relation": "within"
+    }
+   ],
+   "startedAt": "2026-11-19T17:00:00Z",
+   "observedAt": "2026-11-19T08:57:54Z",
+   "updatedAt": "2026-11-19T08:57:54Z",
+   "fetchedAt": "2026-11-19T10:39:22.972588Z",
+   "url": "https://meteoalarm.org/",
+   "attrs": {
+    "areas": [
+     "Virovitičko-podravska"
+    ],
+    "awarenessLevel": 3
+   }
+  }
+ ],
+ "recentChanges": [
+  {
+   "eventId": "9e70aa50-7e92-4057-8c56-4d4ef50a98e6",
+   "title": "Flood in Croatia",
+   "at": "2026-11-19T10:09:07.189239Z",
+   "changes": {
+    "endedAt": {
+     "from": "2026-11-14T01:00:00Z",
+     "to": null
+    },
+    "geometry": {
+     "changed": true
+    },
+    "status": {
+     "from": "resolved",
+     "to": "active"
+    }
+   }
+  },
+  {
+   "eventId": "not-a-uuid",
+   "title": "x",
+   "at": "2026-11-19T09:00:00Z",
+   "changes": {
+    "severity": {
+     "from": "minor",
+     "to": "severe"
+    }
+   }
+  },
+  {
+   "eventId": "9e70aa50-7e92-4057-8c56-4d4ef50a98e6",
+   "title": "y",
+   "at": "2026-11-19T08:00:00Z",
+   "changes": {
+    "population": {
+     "from": 1,
+     "to": 2
+    }
+   }
+  }
+ ],
+ "generatedAt": "2026-11-19T11:33:12.655564Z"
+}

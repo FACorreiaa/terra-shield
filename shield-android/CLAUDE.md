@@ -26,6 +26,10 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 
 - **Heartbeat.** The stream's heartbeat is an `id`-only line. `okhttp-sse` reports nothing for it and does not advance the id. Use our own reader.
 - **Zoom.** The API counts zoom in 256 px tiles and MapLibre in 512 px, so send `floor(zoom) + 1`.
+- **Map insets.** Compare new insets with the last ones applied, never with `cameraPosition.padding`: that comes back rounded, and the map then corrects itself for ever.
+- **MapLibre first.** `MapLibre.getInstance` runs before any MapLibre object is made. Use `android-sdk-opengl`; the default build needs Vulkan.
+- **Device tests** run on every connected device. Set `ANDROID_SERIAL` to your own emulator. On Android 9 it needs `-gpu host -feature GLESDynamicVersion`.
+- **Java methods.** `core:model` compiles against the full JDK, so a method that Android 9 lacks fails only on the phone.
 - **Event type.** `type` is an open string (ADR 18). An unknown one becomes `other`, never an error.
 - **Dates** from Go may carry nanoseconds or no fraction at all.
 - **Application id** `com.fernandocorreia.shield` can never change once a build is on Play.

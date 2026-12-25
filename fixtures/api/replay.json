@@ -1,0 +1,17 @@
+{
+  "events": [{
+    "id": "6f1c2a7e-0000-4000-8000-000000000001", "source": "usgs", "type": "earthquake",
+    "kind": "observed", "status": "active", "severity": "severe", "sourceSeverity": "M 6.1",
+    "title": "M 6.1 - 38 km W of Coquimbo, Chile", "centroid": {"latitude": -30.2, "longitude": -71.6},
+    "countries": [{"iso2": "CL", "relation": "nearby", "distanceKm": 38}],
+    "observedAt": "2026-11-16T13:26:00Z", "updatedAt": "2026-11-16T13:34:00Z",
+    "fetchedAt": "2026-11-16T13:35:00Z", "attrs": {}
+  }],
+  "clusters": [{
+    "centroid": {"latitude": -25.1, "longitude": 134.2}, "count": 77, "maxSeverity": "minor",
+    "types": {"wildfire": 76, "landslide": 1}, "severities": {"minor": 75, "moderate": 2},
+    "statuses": {"active": 77}, "activeSeverities": {"minor": 75, "moderate": 2},
+    "bbox": [113.4, -43.1, 153.6, -10.9]
+  }],
+  "truncated": false, "asOf": "2026-11-14T09:00:00Z", "recordedSince": "2026-11-20T11:25:00Z", "generatedAt": "2026-11-16T14:19:58.5Z"
+}

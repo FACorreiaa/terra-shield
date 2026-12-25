@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","aggregation":"none","truncated":true,"updatedAt":"2026-11-25T17:22:55.982972Z",
+ "attribution":"Wikidata","license":"CC0 1.0","note":"Historic sites listed on Wikidata: forts, castles, bunkers, barracks, war cemeteries and former bases. Some are ruins or memorials and some are still in use; for military installations listed as in use, see the bases layer.",
+ "features":[
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[10.6761,47.5486]},
+   "properties":{"id":"Q1013009","name":"Burg Loch","description":"castle ruin in Pinswang, Austria",
+                 "kind":"castle","class":"castle ruin","country":"AT","worldHeritage":false,"sitelinks":4,
+                 "url":"https://www.wikidata.org/wiki/Q1013009"}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[10.61,47.59]},
+   "properties":{"id":"Q9","name":"Old granary","kind":"building","class":"granary",
+                 "worldHeritage":false,"sitelinks":0,"url":"https://www.wikidata.org/wiki/Q9"}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[11.2558,43.7731]},
+   "properties":{"id":"Q2063","name":"Florence Cathedral","kind":"general","class":"cathedral",
+                 "country":"IT","worldHeritage":true,"sitelinks":120,"url":"https://www.wikidata.org/wiki/Q2063"}}
+ ]}

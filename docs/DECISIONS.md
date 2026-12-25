@@ -294,6 +294,7 @@
     - **Contract.** It generates its client from `backend/api/openapi.yaml` in this repo, with an `UNKNOWN` member on every enum, so main being ahead of production cannot break it.
     - **Clustering is our own from zoom 6**, in plain Kotlin. MapLibre's cannot keep hazards and conflicts apart while leaving ash, resolved and selected events out, which is what the Apple app does.
     - **The live stream is read by our own parser.** The heartbeat is an `id`-only line, and OkHttp's event reader reports nothing for it, so neither the 45 s watchdog nor the cursor would work.
+    - **MapLibre's OpenGL build, not its default Vulkan one** (Phase 0 spike). On the Android 9 emulator Vulkan fails to start on the library's own thread, which ends the app, although the device says it supports Vulkan 1.1.
     - **Two backend additions, each with its own ADR when built:** place search (`GET /v1/places`) from GeoNames in our Postgres, because Apple's search does not exist on Android and Photon needs far more memory and disk than the node has; and a report route for Ask's answers, which Google Play's AI policy asks for.
     - **Ahead of the gate.** The rule is 10 strangers before Phase 2+ work (BACKLOG S4.3). The owner chose to start Android now.
 

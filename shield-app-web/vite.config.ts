@@ -121,7 +121,7 @@ export default defineConfig({
     overrides: [
       {
         // Config files and Vitest reporters must default-export; tools run in Node.
-        files: ["**/*.config.ts", "tools/**"],
+        files: ["**/*.config.ts", "**/tools/**"],
         rules: {
           "import/no-default-export": "off",
           "import/no-nodejs-modules": "off",

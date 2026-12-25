@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","aggregation":"grid","cellDegrees":0.17578125,"truncated":false,
+ "attribution":"Wikidata","license":"CC0 1.0","note":"Historic sites listed on Wikidata: forts, castles, bunkers, barracks, war cemeteries and former bases. Some are ruins or memorials and some are still in use; for military installations listed as in use, see the bases layer.",
+ "features":[
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[4.48242,50.88867]},
+   "properties":{"count":15,"kinds":{"castle":9,"memorial":6}}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[3.95508,50.18555]},
+   "properties":{"count":14,"kinds":{"memorial":14}}}
+ ]}

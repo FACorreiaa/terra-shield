@@ -1,0 +1,9 @@
+{"aircraft":[
+  {"hex":"407179","callsign":"EXS94K","registration":"G-JZBL","typeCode":"B738","lon":-9.420649,"lat":38.681931,
+   "altitudeFt":38000,"onGround":false,"groundSpeedKt":417.3,"trackDeg":27.24,"verticalRateFpm":-128,
+   "squawk":"2205","military":false,"positionAt":"2026-11-25T13:22:22Z"},
+  {"hex":"~2a0001","lon":-7.685913,"lat":37.424136,"onGround":true,"military":true,
+   "emergency":"general","positionAt":"2026-11-25T13:22:20Z"}
+],
+"dataAt":"2026-11-25T13:22:22.057Z","complete":true,"attribution":"© adsb.lol contributors",
+"license":"ODbL 1.0","licenseUrl":"https://opendatacommons.org/licenses/odbl/1-0/"}
