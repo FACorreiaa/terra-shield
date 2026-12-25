@@ -253,7 +253,9 @@ func (x *data) searchEvents() Tool {
 			"For events in the last N hours or days use startedSince, not since: since also matches older events that are still active. " +
 			"For the strongest earthquakes sort by magnitude; for the latest or recent events sort by newest. " +
 			"A warning or forecast that has not begun counts from its last update in startedSince and newest. " +
-			"A resolved conflict record is one Shield no longer shows: date it by startedAt, never as ended or resolved on a date.",
+			"A resolved conflict record is one Shield no longer shows: date it by startedAt, never as ended or resolved on a date. " +
+			"For how many died in a conflict, search conflicts alone, by country, bbox or neither, with no other filter: " +
+			"only then does the result carry conflictDeaths. Never add up the events' own deaths.",
 		Kind: KindData,
 		Input: llm.Object(
 			llm.Field("types", llm.Optional(llm.Array("Event types.", llm.String("", allTypes()...)))),
@@ -364,18 +366,27 @@ func (x *data) searchEvents() Tool {
 				out = append(out, fromRecord(&recs[i]))
 				srcIDs = append(srcIDs, recs[i].SourceID)
 			}
+			deaths, noDeaths, err := x.conflictDeaths(ctx, &q, started != nil)
+			if err != nil {
+				return nil, err
+			}
+			if deaths != nil {
+				srcIDs = append(srcIDs, onlySource[domain.TypeConflict])
+			}
 			notCovered := x.notCovered(ctx, q.Types)
 			shown := 0
 			res := fit(out, func(items []event, cut bool) any {
 				shown = len(items)
 				return struct {
-					Events     []event  `json:"events"`
-					More       bool     `json:"more"`
-					Truncated  bool     `json:"truncated,omitempty"`
-					Partial    string   `json:"partial,omitempty"`
-					NotCovered string   `json:"notCovered,omitempty"`
-					Credits    []credit `json:"credits,omitempty"`
-				}{items, more || cut, cut, partial, notCovered, x.credits(ctx, srcIDs...)}
+					Events     []event      `json:"events"`
+					More       bool         `json:"more"`
+					Truncated  bool         `json:"truncated,omitempty"`
+					Partial    string       `json:"partial,omitempty"`
+					NotCovered string       `json:"notCovered,omitempty"`
+					Deaths     *deathTotals `json:"conflictDeaths,omitempty"`
+					NoDeaths   string       `json:"deathTotals,omitempty"`
+					Credits    []credit     `json:"credits,omitempty"`
+				}{items, more || cut, cut, partial, notCovered, deaths, noDeaths, x.credits(ctx, srcIDs...)}
 			})
 			for i := range out[:shown] {
 				t.cite(out[i].citable())
@@ -383,6 +394,58 @@ func (x *data) searchEvents() Tool {
 			return res, nil
 		},
 	}
+}
+
+// deathTotals are the deaths behind a conflicts search, as the map's key
+// gives them (ADR 46): two numbers that share no record.
+type deathTotals struct {
+	Placed    int64           `json:"atMappedPlaces"`
+	Unplaced  int64           `json:"noExactPlace"`
+	ByCountry []countryDeaths `json:"noExactPlaceByCountry,omitempty"` // most first
+	Note      string          `json:"note"`
+}
+
+type countryDeaths struct {
+	ISO2   string `json:"iso2"`
+	Deaths int64  `json:"deaths"`
+}
+
+const (
+	deathTotalsNote = "UCDP's best estimates for the past 90 days, not a full count. " +
+		"atMappedPlaces covers every matching event, listed or not. noExactPlace is more deaths, known only by country, " +
+		"and covers each whole country even when the search was a smaller area. " +
+		"Give both, apart, each with \"about\" and rounded to the nearest hundred (to ten below 1,000, exact below 100). " +
+		"They say where people died: never say who they were, their nationality or their side."
+	deathTotalsFiltered = "None for this search: they exist only for conflicts alone, by country, bbox or neither, " +
+		"with no near, time, severity, source or status. To say how many died, search that way; never add up the listed events."
+	deathTotalsNotLoaded = "Not loaded yet: say that Shield cannot give a total now, and never add up the listed events."
+)
+
+// conflictDeaths are the death totals of a search for q, or why a search
+// that includes conflicts has none: the model would else add up the events
+// it was given, which misses most of the deaths. Both are empty for a
+// search without conflicts. picked: the search also drops events by when
+// they started, which the totals cannot follow.
+func (x *data) conflictDeaths(ctx context.Context, q *domain.EventQuery, picked bool) (*deathTotals, string, error) {
+	if !slices.Contains(q.Types, domain.TypeConflict) {
+		return nil, "", nil
+	}
+	if picked || !events.IsConflictLayer(q) {
+		return nil, deathTotalsFiltered, nil
+	}
+	d, ok, err := x.d.Events.ConflictDeaths(ctx, *q)
+	if err != nil {
+		return nil, "", err
+	}
+	if !ok {
+		return nil, deathTotalsNotLoaded, nil
+	}
+	out := &deathTotals{Placed: d.Placed, Note: deathTotalsNote}
+	for _, c := range d.Unplaced {
+		out.Unplaced += c.Deaths
+		out.ByCountry = append(out.ByCountry, countryDeaths(c))
+	}
+	return out, "", nil
 }
 
 // onlySource are the types a single source feeds. With it off, finding no
