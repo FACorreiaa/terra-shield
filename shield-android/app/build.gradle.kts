@@ -1,6 +1,8 @@
 plugins {
     id("shield.android.application")
     id("shield.compose")
+    id("shield.hilt")
+    id("shield.screenshot")
 }
 
 android {
@@ -13,4 +15,10 @@ android {
     buildTypes { debug { applicationIdSuffix = ".debug" } }
 }
 
-dependencies { implementation(libs.activity.compose) }
+dependencies {
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:map"))
+    implementation(project(":feature:monitor"))
+    implementation(libs.activity.compose)
+    testImplementation(libs.hilt.android.testing)
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ShieldColors.canvas, for what Android draws without Compose. MainActivityTest compares them. -->
+    <color name="canvas">#080E1A</color>
+</resources>

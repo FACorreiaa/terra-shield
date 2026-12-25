@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What Android draws while the app starts. ShieldTheme draws everything after. -->
+    <style name="Theme.Shield" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+    </style>
+</resources>

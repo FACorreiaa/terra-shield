@@ -37,6 +37,7 @@ dependencyAnalysis {
                     "com.google.dagger:hilt-android",
                     "androidx.compose.material3:material3",
                     "androidx.compose.ui:ui-test-junit4",
+                    "org.junit.jupiter:junit-jupiter",
                 )
             }
         }

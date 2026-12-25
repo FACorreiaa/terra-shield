@@ -19,7 +19,9 @@ rootProject.name = "shield"
 
 include(":app")
 
-include(":core:designsystem")
+include(":core:designsystem", ":core:map", ":core:screenshot")
+
+include(":feature:monitor")
 
 include(":detekt-rules")
 

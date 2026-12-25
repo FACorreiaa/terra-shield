@@ -3,13 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
+        android:name=".ShieldApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/Theme.Shield"
         tools:targetApi="33">
         <activity
             android:name=".MainActivity"
