@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- MapLibre draws with OpenGL ES 3.0. -->
+    <uses-feature
+        android:glEsVersion="0x00030000"
+        android:required="true" />
+
     <application
         android:name=".ShieldApplication"
         android:allowBackup="true"
@@ -12,8 +17,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Shield"
         tools:targetApi="33">
+        <!-- Folding, rotating or plugging in a keyboard must not restart the activity: the map would load again. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|keyboard|keyboardHidden|navigation"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -8,6 +8,7 @@ hilt = "2.60.1"
 compose-bom = "2026.11.01"
 activity-compose = "1.13.0"
 androidx-core = "1.19.0"
+maplibre = "13.8.1"
 kotlinx-serialization = "1.13.0"
 junit = "6.1.3"
 robolectric = "4.18.1"
@@ -41,6 +42,8 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+# The OpenGL build: the default one needs a Vulkan driver and dies without it (docs/spikes/S1-map.md).
+maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
 

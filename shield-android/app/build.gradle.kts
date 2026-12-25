@@ -3,6 +3,7 @@ plugins {
     id("shield.compose")
     id("shield.hilt")
     id("shield.screenshot")
+    id("shield.device-test")
 }
 
 android {

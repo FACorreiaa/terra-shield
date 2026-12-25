@@ -11,6 +11,7 @@ on:
       - "backend/api/openapi.yaml"
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
+      - "shield-android/core/map/src/main/assets/basemap.json"
       - ".github/workflows/ci-web.yml"
   pull_request:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - "backend/api/openapi.yaml"
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
+      - "shield-android/core/map/src/main/assets/basemap.json"
       - ".github/workflows/ci-web.yml"
 
 concurrency:
@@ -158,6 +160,13 @@ jobs:
             echo "Run 'bun run generate' in shield-app-web/packages/api-client and commit the result." >&2
             exit 1
           fi
+
+      # The web owns the map style; Android ships a copy (shield-android/core/map).
+      - name: Android's basemap matches basemapStyle.ts
+        working-directory: shield-app-web/apps/web
+        run: >-
+          ../../node_modules/.bin/vpx ./tools/export-basemap.ts
+          ../../../shield-android/core/map/src/main/assets/basemap.json --check
 
   # Smoke test against the production build, API mocked per test.
   e2e:

@@ -1,11 +1,8 @@
 package com.fernandocorreia.shield
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import com.fernandocorreia.shield.core.designsystem.ShieldColors
-import com.fernandocorreia.shield.core.map.MapInsets
+import android.app.Activity
+import androidx.lifecycle.LifecycleOwner
+import com.fernandocorreia.shield.core.map.MapHost
 import com.fernandocorreia.shield.core.map.MapSurface
 import dagger.Module
 import dagger.Provides
@@ -16,11 +13,9 @@ import dagger.hilt.android.scopes.ActivityScoped
 @Module
 @InstallIn(ActivityComponent::class)
 internal object MapModule {
+    /** One map for the whole life of the activity, which it follows. */
     @Provides
     @ActivityScoped
-    fun map(): MapSurface =
-        object : MapSurface {
-            @Composable
-            override fun Content(insets: MapInsets, modifier: Modifier) = Box(modifier.background(ShieldColors.canvas))
-        }
+    fun map(activity: Activity): MapSurface =
+        MapHost(activity).also { (activity as LifecycleOwner).lifecycle.addObserver(it) }
 }
