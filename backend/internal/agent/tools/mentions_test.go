@@ -69,6 +69,7 @@ func TestMentions(t *testing.T) {
 		{"a shared word and a shared start", "M 2.6 in the Aegean Sea. A wind warning for the Cyclades starts 21:59 UTC.", []domain.AgentEvent{ev("ne", domain.TypeWind, "Yellow warning for North East Aegean Islands", "02 21:59", "02 14:47")}, ""},
 		{"one time is not enough", "Data as of 11:20 UTC.", quakes, ""},
 		{"an attack needs its day, on its line", "- Dnipro train station (29 Dec): 15 deaths\n- Kramatorsk (8 Dec): 33 deaths\n- Zaporizhzhia, 29 Dec", attacks, "dnipro kram8"},
+		{"death totals name no event", "In the past 90 days: about 1,200 deaths at mapped places in Ukraine, and about 15,500 more with no exact place (UCDP).", attacks, ""},
 		{"a country names no event", "Indonesia and Sudan have several active events.", others, ""},
 		{"a cyclone by name", "Typhoon Kalmaegi is east of Luzon.", others, "kalmaegi"},
 		{"order of the answer", "Rain in Namur. Flooding in Lenoir County.", others, "namur nc"},
