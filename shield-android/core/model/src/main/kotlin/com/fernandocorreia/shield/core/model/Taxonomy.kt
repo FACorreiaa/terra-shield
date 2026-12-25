@@ -35,21 +35,23 @@ public fun HazardType.Companion.fromWire(value: String): HazardType =
 
 /**
  * Our own severity, from least to most severe (DECISIONS #2). The source's is [HazardEvent.sourceSeverity]; the two are
- * never merged.
+ * never merged. [wire] is the API's value.
  */
-public enum class Severity(public val label: String) {
-    Minor("Minor"),
-    Moderate("Moderate"),
-    Severe("Severe"),
-    Extreme("Extreme"),
+public enum class Severity(public val wire: String, public val label: String) {
+    Minor("minor", "Minor"),
+    Moderate("moderate", "Moderate"),
+    Severe("severe", "Severe"),
+    Extreme("extreme", "Extreme"),
 }
 
-/** What sort of statement a record is (DECISIONS #3). The words are fixed by DESIGN.md §2. */
-public enum class EventKind(public val label: String, internal val pluralLabel: String) {
-    Observed("Observed", "observed"),
-    Warning("Official warning", "warnings"),
-    Forecast("Forecast", "forecasts"),
-    Detection("Satellite heat detection", "heat detections"),
+/**
+ * What sort of statement a record is (DECISIONS #3). The words are fixed by DESIGN.md §2. [wire] is the API's value.
+ */
+public enum class EventKind(public val wire: String, public val label: String, internal val pluralLabel: String) {
+    Observed("observed", "Observed", "observed"),
+    Warning("warning", "Official warning", "warnings"),
+    Forecast("forecast", "Forecast", "forecasts"),
+    Detection("detection", "Satellite heat detection", "heat detections"),
 }
 
 public enum class EventStatus {

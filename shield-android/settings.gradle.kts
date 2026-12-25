@@ -19,7 +19,15 @@ rootProject.name = "shield"
 
 include(":app")
 
-include(":core:model", ":core:api", ":core:network", ":core:designsystem", ":core:map", ":core:screenshot")
+include(
+    ":core:model",
+    ":core:api",
+    ":core:network",
+    ":core:data",
+    ":core:designsystem",
+    ":core:map",
+    ":core:screenshot",
+)
 
 include(":feature:monitor")
 
