@@ -89,8 +89,10 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:map"))
+    implementation(project(":core:network"))
     implementation(project(":feature:monitor"))
     implementation(libs.activity.compose)
     testImplementation(libs.hilt.android.testing)

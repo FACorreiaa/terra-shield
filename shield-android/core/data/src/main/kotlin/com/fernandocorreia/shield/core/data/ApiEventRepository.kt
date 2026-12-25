@@ -17,7 +17,7 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlin.time.toJavaDuration
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 internal class ApiEventRepository
 @Inject
@@ -52,7 +52,7 @@ constructor(
 
     override suspend fun sources(): Outcome<List<Source>> = apiCall({ it.toSources() }) { sources.listSources() }
 
-    override fun changes(cursor: String?): Flow<LiveUpdate> = emptyFlow()
+    override fun changes(cursor: String?): Flow<LiveUpdate> = stream.open(cursor).map { it.toUpdate() }
 
     /** Sorted, so the same query is always the same address and the HTTP cache finds it. */
     private fun list(values: List<String>) = values.sorted().joinToString(",")

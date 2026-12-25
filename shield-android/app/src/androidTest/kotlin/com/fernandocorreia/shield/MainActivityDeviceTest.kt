@@ -74,12 +74,19 @@ class MainActivityDeviceTest {
 
     private fun centre(): Coordinate = checkNotNull(read { it.host.center })
 
-    /** Throws the map eastwards and says where it was just after the finger left. */
+    /**
+     * Throws the map eastwards and says where it was just after the finger left. On a busy machine the app can sleep
+     * through a whole swipe; its moves then arrive as one, which is no gesture, and it takes another swipe.
+     */
     private fun fling(): Coordinate {
         val start = centre()
         val (width, height) = read { it.host.view.width to it.host.view.height }
-        shell("input swipe ${width * 3 / 4} ${height / 2} ${width / 4} ${height / 2} 100")
-        return centre().also { assertTrue("the map moved from $start to $it", it.longitude > start.longitude + 5) }
+        repeat(3) {
+            shell("input swipe ${width * 3 / 4} ${height / 2} ${width / 4} ${height / 2} 100")
+            val now = centre()
+            if (now.longitude > start.longitude + 5) return now
+        }
+        error("the map did not move from $start")
     }
 
     /** The centre, once it has stopped changing. */

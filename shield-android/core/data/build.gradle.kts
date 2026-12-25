@@ -1,6 +1,7 @@
 plugins {
     id("shield.core")
     id("shield.hilt")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val fixtures = rootProject.layout.projectDirectory.dir("../fixtures/api")
@@ -10,7 +11,7 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:network"))
     implementation(libs.kotlinx.coroutines.core)
-    testImplementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.okhttp)
     testImplementation(libs.retrofit)

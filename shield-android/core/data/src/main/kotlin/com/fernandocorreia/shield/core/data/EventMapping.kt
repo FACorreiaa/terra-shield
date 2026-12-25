@@ -96,7 +96,7 @@ private fun ClusterDto.toCluster(): EventCluster? {
 
 /** `[west, south, east, north]`, the order of [GeoBox]. */
 private fun box(corners: List<Double>): GeoBox? =
-    if (corners.size == BOX_NUMBERS) GeoBox(corners[0], corners[1], corners[2], corners[3]) else null
+    if (corners.size == BOX_NUMBERS) GeoBox(corners[0], corners[1], corners[2], corners.last()) else null
 
 private const val BOX_NUMBERS = 4
 
