@@ -46,11 +46,16 @@ function conflictLocationNote(attrs: Attrs): string | undefined {
   return precision === undefined ? undefined : LOCATION_NOTES.get(precision);
 }
 
-/** The estimate's range, when it is one: "335–823". */
+/**
+ * The estimate's range, when it is one: "335–823". UCDP's can miss its own best estimate (it takes
+ * placed events out of a summary's figures), and then it says nothing.
+ */
 function rangeRow(attrs: Attrs): FigureRow {
   const low = attrInt(attrs, "deathsLow");
   const high = attrInt(attrs, "deathsHigh");
-  if (low === undefined || high === undefined || low === high) {
+  const best = attrInt(attrs, "deathsBest");
+  const misses = best !== undefined && low !== undefined && high !== undefined && (best < low || best > high);
+  if (low === undefined || high === undefined || low === high || misses) {
     return ["Estimate range", undefined];
   }
   return ["Estimate range", `${formatNumber(low)}–${formatNumber(high)}`];

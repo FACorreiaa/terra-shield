@@ -37,12 +37,17 @@ func byID(events []domain.Event) map[string]domain.Event {
 // The fixture is eight real September 2026 rows with the news-source
 // columns blanked.
 func TestParse(t *testing.T) {
-	events, err := Parse(fixture(t))
+	events, country, err := Parse(fixture(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := byID(events)
-	// 644962 is located only to its country, 642206 at sea: skipped.
+	// 644962 is located only to its country (Bangladesh): kept apart, never
+	// drawn. 642206 is at sea: skipped.
+	want := domain.CountryDeaths{SourceEventID: "644962", Lon: 90, Lat: 24, Deaths: 1, ExpiresAt: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}
+	if len(country) != 1 || country[0] != want {
+		t.Errorf("country-level rows %+v, want %+v", country, want)
+	}
 	if len(events) != 6 || m["644962"].SourceEventID != "" || m["642206"].SourceEventID != "" {
 		t.Fatalf("got %d events: %v", len(events), m)
 	}
@@ -96,8 +101,30 @@ func TestParseFailsClosed(t *testing.T) {
 		"short record":   header + "\r\n" + first[:200],
 		"empty":          "",
 	} {
-		if _, err := Parse([]byte(body)); err == nil {
+		if _, _, err := Parse([]byte(body)); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// UCDP subtracts events it can place from a summary event, but not always
+// from its range, so the best estimate can lie outside it (GED codebook,
+// "event_clarity"). Such a range says nothing: "57 deaths (26–26)" was on
+// the map on 2026-12-24.
+func TestSourceSeverityDropsARangeThatMissesTheEstimate(t *testing.T) {
+	for _, c := range []struct {
+		best, low, high int
+		want            string
+	}{
+		{28, 3, 31, "28 deaths (3–31)"},
+		{7, 7, 7, "7 deaths"},
+		{57, 26, 26, "57 deaths"},
+		{13, 13, 0, "13 deaths"},
+		{5, 10, 0, "5 deaths"},
+		{1, 2, 3, "1 death"},
+	} {
+		if got := deaths(c.best, c.low, c.high); got != c.want {
+			t.Errorf("deaths(%d, %d, %d) = %q, want %q", c.best, c.low, c.high, got, c.want)
 		}
 	}
 }
@@ -122,8 +149,14 @@ func TestMonthsAndFileName(t *testing.T) {
 
 type fakeStore struct {
 	batches  [][]domain.Event
+	country  []domain.CountryDeaths
 	sweptAt  time.Time
 	expiries int
+}
+
+func (f *fakeStore) SaveCountryDeaths(_ context.Context, rows []domain.CountryDeaths) (int, error) {
+	f.country = append(f.country, rows...)
+	return len(rows), nil
 }
 
 func (f *fakeStore) Upsert(_ context.Context, sourceID string, events []domain.Event) (int, error) {
@@ -184,8 +217,25 @@ func TestPoll(t *testing.T) {
 	if !slices.Equal(got, []string{"644306", "645393", "645598"}) {
 		t.Fatalf("stored %v", got)
 	}
+	// Bangladesh's country-level row ended 2026-09-30: still inside.
+	if len(store.country) != 1 || store.country[0].SourceEventID != "644962" {
+		t.Errorf("country-level rows %+v", store.country)
+	}
 	if res.Upserted != 3+2 || !res.SourceUpdatedAt.Equal(time.Date(2026, 10, 20, 20, 37, 37, 0, time.UTC)) {
 		t.Fatalf("result %+v", res)
+	}
+}
+
+func TestPollLeavesOutExpiredCountryDeaths(t *testing.T) {
+	srv := serve(t, map[string][]byte{"GEDEvent_v26_0_9.csv": fixture(t)})
+	now := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC) // 90 days after 2026-09-30
+	store := &fakeStore{}
+	s := &Source{base: srv.URL + "/", client: fetch.New(fetch.Options{HostGap: time.Millisecond}), store: store, now: func() time.Time { return now }}
+	if _, err := s.Poll(t.Context(), domain.Validators{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.country) != 0 {
+		t.Errorf("stored %+v", store.country)
 	}
 }
 

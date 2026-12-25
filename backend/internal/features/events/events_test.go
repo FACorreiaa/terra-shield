@@ -43,6 +43,14 @@ type fakeLister struct {
 	got    domain.EventQuery
 	detail *domain.EventDetail
 	first  time.Time
+	deaths domain.ConflictDeaths
+	summed *domain.EventQuery // the query last added up, if any
+	noSum  bool               // no country-level rows loaded yet
+}
+
+func (f *fakeLister) ConflictDeaths(_ context.Context, q domain.EventQuery) (domain.ConflictDeaths, bool, error) {
+	f.summed = &q
+	return f.deaths, !f.noSum, f.err
 }
 
 func (f *fakeLister) FirstSeen(context.Context) (time.Time, error) { return f.first, f.err }
@@ -392,5 +400,52 @@ func TestListDefaultsToHazards(t *testing.T) {
 	}
 	if w := get(t, l, "/v1/events?category=ash", nil); w.Code != http.StatusOK || !slices.Equal(l.got.Types, []domain.EventType{domain.TypeVolcanicAsh}) {
 		t.Fatalf("ash %d %v", w.Code, l.got.Types)
+	}
+}
+
+// The conflicts layer's answer carries its deaths (ADR 46): summed by the
+// server, since the list is capped. A narrower question gets none, because
+// country-level deaths cannot be filtered by severity, time or distance.
+func TestListConflictDeaths(t *testing.T) {
+	l := &fakeLister{deaths: domain.ConflictDeaths{Placed: 1196, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15506}}}}
+	const want = `"conflictDeaths":{"placed":1196,"unplaced":[{"iso2":"UA","deaths":15506}]}`
+	for _, target := range []string{
+		"/v1/events?type=conflict", "/v1/events?category=conflicts&kind=observed&status=active",
+		"/v1/events?type=conflict&zoom=2&bbox=20,40,45,55&limit=1", "/v1/events?type=conflict&country=UA",
+	} {
+		if w := get(t, l, target, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+	if l.summed == nil || l.summed.Country != "UA" {
+		t.Errorf("summed %+v, want the list's own filters", l.summed)
+	}
+
+	for _, target := range []string{
+		"/v1/events", "/v1/events?type=conflict,earthquake", "/v1/events?type=conflict&severity=extreme",
+		"/v1/events?type=conflict&status=resolved", "/v1/events?type=conflict&status=active,resolved",
+		"/v1/events?type=conflict&since=2026-11-01T00:00:00Z", "/v1/events?type=conflict&until=2026-11-01T00:00:00Z",
+		"/v1/events?type=conflict&near=30,50&radiusKm=100", "/v1/events?type=conflict&source=ucdp", "/v1/events?type=conflict&kind=warning",
+		"/v1/replay?at=2026-11-10T08:30:00Z&type=conflict",
+	} {
+		l.summed = nil
+		if w := get(t, l, target, nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "conflictDeaths") || l.summed != nil {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+
+	// None known by country is an empty list, not null, and a new total is
+	// a new ETag.
+	before := get(t, l, "/v1/events?type=conflict", nil).Header().Get("ETag")
+	l.deaths = domain.ConflictDeaths{Placed: 3}
+	w := get(t, l, "/v1/events?type=conflict", nil)
+	if !strings.Contains(w.Body.String(), `"conflictDeaths":{"placed":3,"unplaced":[]}`) || w.Header().Get("ETag") == before {
+		t.Errorf("%s, etag %q then %q", w.Body, before, w.Header().Get("ETag"))
+	}
+
+	// Half a total would read as all of it.
+	l.noSum = true
+	if w := get(t, l, "/v1/events?type=conflict", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "conflictDeaths") {
+		t.Errorf("before a first load: %d %s", w.Code, w.Body)
 	}
 }

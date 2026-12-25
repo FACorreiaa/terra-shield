@@ -205,4 +205,46 @@ enum ConflictFixture {
         let again = LiveMapModel(provider: ScriptedProvider(), filters: store, debounce: .zero)
         #expect(again.showsConflicts)
     }
+
+    // MARK: Deaths added up (ADR 46), in the web's words (conflicts.test.ts)
+
+    private func lines(_ placed: Int, _ unplaced: [(String, Int)] = []) -> [String] {
+        ConflictLayer.deathLines(ConflictDeaths(placed: placed, unplaced: unplaced.map { .init(iso2: $0.0, deaths: $0.1) }))
+    }
+
+    @Test func noTotalSaysNothing() {
+        #expect(ConflictLayer.deathLines(nil).isEmpty)
+        #expect(lines(0).isEmpty)
+    }
+
+    @Test func mappedDeathsAreRounded() {
+        #expect(lines(1) == ["About 1 death at mapped places"])
+        #expect(lines(57) == ["About 57 deaths at mapped places"])
+        #expect(lines(544) == ["About 540 deaths at mapped places"])
+        #expect(lines(1196) == ["About 1,200 deaths at mapped places"])
+        #expect(lines(15_409) == ["About 15,400 deaths at mapped places"])
+    }
+
+    @Test func deathsWithNoPlaceStayApart() {
+        #expect(lines(1196, [("UA", 15_506)])
+                == ["About 1,200 deaths at mapped places", "About 15,500 more in Ukraine with no exact place"])
+        #expect(lines(0, [("UA", 15_506)]) == ["About 15,500 deaths in Ukraine with no exact place"])
+        #expect(lines(0, [("UA", 15_506), ("SD", 28)])
+                == ["About 15,500 deaths with no exact place, mostly in Ukraine"])
+        #expect(lines(5, [("SD", 28), ("ML", 28)])
+                == ["About 5 deaths at mapped places", "About 56 more in 2 countries with no exact place"])
+    }
+
+    /// UCDP's range can miss its own best estimate ("57 deaths (26–26)"); then it says nothing.
+    @Test func aRangeThatMissesTheEstimateIsLeftOut() {
+        var e = ConflictFixture.yemen()
+        e.attrs["deathsBest"] = .number(13); e.attrs["deathsLow"] = .number(13); e.attrs["deathsHigh"] = .number(0)
+        #expect(!e.keyFigures.contains { $0.label == "Estimate range" })
+    }
+
+    @Test func aPatchedSnapshotKeepsItsDeaths() {
+        let deaths = ConflictDeaths(placed: 3, unplaced: [])
+        let s = MapSnapshot(events: [], clusters: [], truncated: false, generatedAt: .now, conflictDeaths: deaths)
+        #expect(s.replacing(events: []).conflictDeaths == deaths)
+    }
 }

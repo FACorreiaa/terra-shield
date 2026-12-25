@@ -1,7 +1,7 @@
 import type { EventCluster } from "@shield/api-client";
 import { describe, expect, it } from "vite-plus/test";
 
-import { conflictCount, conflictHeadline, conflictSectionNote } from "./conflicts.ts";
+import { conflictCount, conflictDeathLines, conflictHeadline, conflictSectionNote } from "./conflicts.ts";
 import { makeEvent } from "./testEvents.ts";
 
 function cluster(count: number): EventCluster {
@@ -54,6 +54,52 @@ describe(conflictHeadline, () => {
     expect(conflictHeadline({ list: { events: TWO, clusters: [], truncated: false }, failed: true })).toBe(
       "Armed conflicts didn’t load",
     );
+  });
+});
+
+function placed(deaths: number): string[] {
+  return conflictDeathLines({ placed: deaths, unplaced: [] });
+}
+
+describe(conflictDeathLines, () => {
+  const UA = { iso2: "UA", deaths: 15_506 };
+
+  it("says nothing without a total, or with no deaths", () => {
+    expect(conflictDeathLines(undefined)).toStrictEqual([]);
+    expect(conflictDeathLines({ placed: 0, unplaced: [] })).toStrictEqual([]);
+  });
+
+  it("rounds an estimate, and says it is of mapped places", () => {
+    expect(placed(1)).toStrictEqual(["About 1 death at mapped places"]);
+    expect(placed(57)).toStrictEqual(["About 57 deaths at mapped places"]);
+    expect(placed(544)).toStrictEqual(["About 540 deaths at mapped places"]);
+    expect(placed(1196)).toStrictEqual(["About 1,200 deaths at mapped places"]);
+    expect(placed(15_409)).toStrictEqual(["About 15,400 deaths at mapped places"]);
+  });
+
+  it("keeps deaths with no exact place apart, by where they were", () => {
+    expect(conflictDeathLines({ placed: 1196, unplaced: [UA] })).toStrictEqual([
+      "About 1,200 deaths at mapped places",
+      "About 15,500 more in Ukraine with no exact place",
+    ]);
+    expect(conflictDeathLines({ placed: 0, unplaced: [UA] })).toStrictEqual([
+      "About 15,500 deaths in Ukraine with no exact place",
+    ]);
+  });
+
+  it("names the country that holds most of them, or counts the countries", () => {
+    expect(conflictDeathLines({ placed: 0, unplaced: [UA, { iso2: "SD", deaths: 28 }] })).toStrictEqual([
+      "About 15,500 deaths with no exact place, mostly in Ukraine",
+    ]);
+    expect(
+      conflictDeathLines({
+        placed: 5,
+        unplaced: [
+          { iso2: "SD", deaths: 28 },
+          { iso2: "ML", deaths: 28 },
+        ],
+      }),
+    ).toStrictEqual(["About 5 deaths at mapped places", "About 56 more in 2 countries with no exact place"]);
   });
 });
 

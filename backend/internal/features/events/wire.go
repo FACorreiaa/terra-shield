@@ -74,7 +74,31 @@ type eventPage struct {
 	Events    []Event   `json:"events"`
 	Clusters  []Cluster `json:"clusters"`
 	Truncated bool      `json:"truncated"`
+	// ConflictDeaths is set only on the live conflicts layer (ADR 46).
+	ConflictDeaths *ConflictDeaths `json:"conflictDeaths,omitempty"`
 	replayMark
+}
+
+// ConflictDeaths adds up the best estimates behind a view of conflicts.
+type ConflictDeaths struct {
+	// Placed is the deaths of every event that matched, listed or not.
+	Placed int64 `json:"placed"`
+	// Unplaced is the deaths known only by country, most first.
+	Unplaced []CountryDeaths `json:"unplaced"`
+}
+
+// CountryDeaths is one country's deaths with no exact place.
+type CountryDeaths struct {
+	ISO2   string `json:"iso2"`
+	Deaths int64  `json:"deaths"`
+}
+
+func toWireDeaths(d domain.ConflictDeaths) *ConflictDeaths {
+	out := &ConflictDeaths{Placed: d.Placed, Unplaced: make([]CountryDeaths, 0, len(d.Unplaced))}
+	for _, c := range d.Unplaced {
+		out.Unplaced = append(out.Unplaced, CountryDeaths(c))
+	}
+	return out
 }
 
 // replayMark is what a replay answer adds; the live list leaves both out.

@@ -66,13 +66,14 @@ interface Served {
 
 /** Answers hazards and conflicts apart: both are `/v1/events`, the conflicts' with `type=conflict`. */
 async function serve(page: Page, hazards: readonly Record<string, unknown>[], conflictStatus = 200): Promise<Served> {
+  const conflictDeaths = { placed: 1196, unplaced: [{ iso2: "UA", deaths: 15_506 }] };
   const served: Served = { hazards: [], conflicts: [] };
   await page.route("**/v1/events?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
     if (query.get("type") === "conflict") {
       served.conflicts.push(query);
       return conflictStatus === 200
-        ? route.fulfill({ json: list([CONFLICT], [CONFLICT_CLUSTER]) })
+        ? route.fulfill({ json: { ...list([CONFLICT], [CONFLICT_CLUSTER]), conflictDeaths } })
         : route.fulfill({ status: conflictStatus, json: { error: "unavailable" } });
     }
     served.hazards.push(query);
@@ -115,6 +116,8 @@ test.describe("armed conflicts", () => {
     await page.goto("/map");
     await toggle(page).click();
     await expect(legend(page)).toContainText("Armed conflicts, past 90 days · 15 in this view");
+    await expect(legend(page)).toContainText("About 1,200 deaths at mapped places");
+    await expect(legend(page)).toContainText("About 15,500 more in Ukraine with no exact place");
     await expect(legend(page)).toContainText("Conflict data are monthly research estimates (UCDP), not live reports.");
     await expect(
       page.getByRole("button", { name: "Cluster, 14 armed-conflict events, highest severity severe" }),
@@ -184,6 +187,7 @@ test.describe("armed conflicts", () => {
     await page.goto("/map");
     await toggle(page).click();
     await expect(page.locator("[data-conflict-legend] output")).toHaveText("Armed conflicts didn’t load");
+    await expect(legend(page)).not.toContainText("deaths");
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });
@@ -191,12 +195,25 @@ test.describe("armed conflicts", () => {
 test.describe("armed conflicts on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+  test("a world's worth of conflicts keeps its headline inside the key", async ({ page }) => {
+    await page.route("**/v1/events?**", (route) => {
+      const conflicts = new URL(route.request().url()).searchParams.get("type") === "conflict";
+      return route.fulfill({ json: conflicts ? list([CONFLICT], [{ ...CONFLICT_CLUSTER, count: 4937 }]) : list([]) });
+    });
+    await page.goto("/map");
+    await toggle(page).tap();
+    await expect(legend(page)).toContainText("Armed conflicts, past 90 days · 4938 in this view");
+    const overflow = await legend(page).evaluate((key) => key.scrollWidth - key.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test("both layer keys sit clear of the controls", async ({ page }) => {
     await serve(page, [QUAKE]);
     await page.goto("/map");
     await toggle(page).tap();
     await page.getByRole("button", { name: "Satellite heat detections" }).tap();
     await expect(legend(page)).toBeVisible();
+    await expect(legend(page)).toContainText("About 15,500 more in Ukraine with no exact place");
     const controls = await toggle(page).boundingBox();
     const boxes = await Promise.all(
       [legend(page), page.locator("[data-detection-legend]")].map((key) => key.boundingBox()),

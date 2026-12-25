@@ -361,7 +361,10 @@ extension HazardEvent {
         func deaths(_ n: Int) -> String { n == 1 ? "1 death" : "\(Figures.number(Double(n))) deaths" }
 
         add("Deaths", int("deathsBest").map { Figures.number(Double($0)) }, lead: true)
-        if let low = int("deathsLow"), let high = int("deathsHigh"), low != high {
+        // UCDP's range can miss its own best estimate (it takes placed events out of a summary's
+        // figures), and then it says nothing.
+        if let low = int("deathsLow"), let high = int("deathsHigh"), low < high,
+           int("deathsBest").map({ (low...high).contains($0) }) ?? true {
             add("Estimate range", "\(Figures.number(Double(low)))–\(Figures.number(Double(high)))")
         }
         let violence: String? = switch string("violenceType") {

@@ -1,13 +1,12 @@
 import { CloudFog } from "lucide-react";
 import type { ReactElement } from "react";
 
+import { WrappingParts } from "@/components/WrappingParts.tsx";
 import { ASH_NOTE, ashHeadline } from "@/domain/ash.ts";
 import { useNeverLoaded } from "@/features/sources/useSources.ts";
 import { cn } from "@/lib/utils.ts";
 
 import type { Ash } from "./useAsh.ts";
-
-const PART = " · ";
 
 /**
  * The ash layer's key, under the map's notices while the layer is on, as the conflicts' key is: how
@@ -25,11 +24,7 @@ function AshLegend({ ash }: { ash: Ash }): ReactElement {
       <span className={cn("flex items-start gap-2 text-meta font-semibold", failed ? "text-warning" : "text-ink")}>
         <CloudFog className="mt-0.5 size-3 shrink-0" strokeWidth={2.5} aria-hidden />
         <span>
-          {headline.split(PART).map((part, index) => (
-            <span key={part} className="whitespace-nowrap">
-              {index === 0 ? part : `${PART}${part}`}
-            </span>
-          ))}
+          <WrappingParts text={headline} />
         </span>
       </span>
       <span className="text-meta text-muted">{ASH_NOTE}</span>

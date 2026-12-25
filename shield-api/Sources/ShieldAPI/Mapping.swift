@@ -324,3 +324,10 @@ extension HistoricSite {
                   worldHeritage: s.worldHeritage, sitelinks: s.sitelinks)
     }
 }
+
+extension ConflictDeaths {
+    init(_ wire: Components.Schemas.ConflictDeaths) {
+        self.init(placed: Int(wire.placed),
+                  unplaced: wire.unplaced.map { InCountry(iso2: $0.iso2, deaths: Int($0.deaths)) })
+    }
+}

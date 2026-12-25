@@ -65,7 +65,8 @@ public struct APIEventProvider: HazardEventProvider {
                 events: events.filter { query.matches($0, now: now()) },
                 clusters: list.clusters.compactMap(EventCluster.init),
                 truncated: list.truncated,
-                generatedAt: list.generatedAt
+                generatedAt: list.generatedAt,
+                conflictDeaths: list.conflictDeaths.map(ConflictDeaths.init)
             )
         case .notModified:
             throw APIError.unexpectedNotModified

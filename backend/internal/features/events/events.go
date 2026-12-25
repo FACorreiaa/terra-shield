@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"shield/internal/domain"
@@ -26,6 +27,10 @@ type Repository interface {
 	// FirstSeen returns when Shield first saw any event it still holds, or
 	// the zero time when it has seen none.
 	FirstSeen(ctx context.Context) (time.Time, error)
+	// ConflictDeaths adds up the deaths behind the conflicts matching q,
+	// however many q.Limit lists. ok is false before the deaths known only
+	// by country have ever loaded.
+	ConflictDeaths(ctx context.Context, q domain.EventQuery) (d domain.ConflictDeaths, ok bool, err error)
 }
 
 const (
@@ -128,6 +133,15 @@ func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge
 	}
 	page.Events = toWireList(singles)
 	page.Truncated = truncated
+	if isConflictLayer(&p.query) {
+		d, ok, err := f.events.ConflictDeaths(c.Request().Context(), p.query)
+		if err != nil {
+			return err
+		}
+		if ok {
+			page.ConflictDeaths = toWireDeaths(d)
+		}
+	}
 	if mark.AsOf != nil {
 		page.replayMark = mark
 		for i := range page.Events {
@@ -144,6 +158,17 @@ func (f *Feature) respond(c *echo.Context, p listParams, mark replayMark, maxAge
 		return err
 	}
 	return httpx.Cached(c, mimeJSON, body, httpx.ETag(etagSource), maxAge)
+}
+
+// isConflictLayer: q asks for the live conflicts layer, over a view or a
+// country. Only then can the deaths be added up: those known only by
+// country have no severity, distance or day to filter by.
+func isConflictLayer(q *domain.EventQuery) bool {
+	return slices.Equal(q.Types, []domain.EventType{domain.TypeConflict}) &&
+		slices.Equal(q.Statuses, []domain.Status{domain.StatusActive}) &&
+		(len(q.Kinds) == 0 || slices.Contains(q.Kinds, domain.KindObserved)) &&
+		len(q.Severities) == 0 && len(q.Sources) == 0 &&
+		q.Near == nil && q.Since == nil && q.Until == nil && q.AsOf == nil
 }
 
 func (f *Feature) listGeoJSON(c *echo.Context, p listParams, mark replayMark, maxAge time.Duration) error {

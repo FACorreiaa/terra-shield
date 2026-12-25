@@ -77,6 +77,13 @@ describe("conflict key figures", () => {
     expect(keyFigures(yemen())[0]?.isLead).toBe(true);
   });
 
+  it("leave out a range that misses the best estimate", () => {
+    const base = yemen();
+    const event = { ...base, attrs: { ...base.attrs, deathsBest: 57, deathsLow: 20, deathsHigh: 26 } };
+    expect(rows(event)).toContain("Deaths: 57");
+    expect(rows(event).filter((row) => row.startsWith("Estimate range"))).toStrictEqual([]);
+  });
+
   it("count the civilians for one-sided violence", () => {
     const figures = rows(oneSided());
     expect(figures).toContain("Violence: One-sided (against civilians)");
