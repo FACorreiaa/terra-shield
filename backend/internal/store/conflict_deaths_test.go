@@ -38,9 +38,9 @@ func TestConflictDeaths(t *testing.T) {
 
 	later := time.Now().Add(24 * time.Hour)
 	country := []domain.CountryDeaths{
-		{SourceEventID: "pt-sep", Lon: -8, Lat: 39.5, Deaths: 4000, ExpiresAt: later},
-		{SourceEventID: "pt-oct", Lon: -8, Lat: 39.5, Deaths: 1000, ExpiresAt: later},
-		{SourceEventID: "es-oct", Lon: -3, Lat: 40, Deaths: 7, ExpiresAt: later},
+		{SourceEventID: "pt-sep", Lon: -8, Lat: 39.5, Deaths: 4000, Forces: "Russia", ForcesDeaths: 2000, ExpiresAt: later},
+		{SourceEventID: "pt-oct", Lon: -8, Lat: 39.5, Deaths: 1000, Forces: "Russia", ForcesDeaths: 900, ExpiresAt: later},
+		{SourceEventID: "es-oct", Lon: -3, Lat: 40, Deaths: 7, Forces: "France", ForcesDeaths: 3, ExpiresAt: later},
 		{SourceEventID: "es-old", Lon: -3, Lat: 40, Deaths: 900, ExpiresAt: time.Now().Add(-time.Hour)},
 		{SourceEventID: "es-zero", Lon: -3, Lat: 40, Deaths: 0, ExpiresAt: later},
 		{SourceEventID: "pt-1", Lon: -8, Lat: 39.5, Deaths: 10, ExpiresAt: later}, // UCDP has since placed it
@@ -55,7 +55,9 @@ func TestConflictDeaths(t *testing.T) {
 	}
 
 	base := domain.EventQuery{Types: []domain.EventType{domain.TypeConflict}, Statuses: []domain.Status{domain.StatusActive}, Limit: 1}
-	pt, es := domain.CountryDeathTotal{ISO2: "PT", Deaths: 5000}, domain.CountryDeathTotal{ISO2: "ES", Deaths: 7}
+	// Named only when most of a country's deaths are one government's: 2,900
+	// of Portugal's 5,000, but 3 of Spain's 7.
+	pt, es := domain.CountryDeathTotal{ISO2: "PT", Deaths: 5000, Forces: "Russia", ForcesDeaths: 2900}, domain.CountryDeathTotal{ISO2: "ES", Deaths: 7}
 	for name, c := range map[string]struct {
 		bbox    *domain.BBox
 		country string
@@ -79,11 +81,11 @@ func TestConflictDeaths(t *testing.T) {
 	}
 
 	// A later save corrects a row in place, and drops what has expired.
-	if _, err := repo.SaveCountryDeaths(ctx, []domain.CountryDeaths{{SourceEventID: "es-oct", Lon: -3, Lat: 40, Deaths: 9, ExpiresAt: later}}); err != nil {
+	if _, err := repo.SaveCountryDeaths(ctx, []domain.CountryDeaths{{SourceEventID: "es-oct", Lon: -3, Lat: 40, Deaths: 9, Forces: "France", ForcesDeaths: 9, ExpiresAt: later}}); err != nil {
 		t.Fatal(err)
 	}
 	got, ok, err := repo.ConflictDeaths(ctx, base)
-	if err != nil || !ok || !reflect.DeepEqual(got.Unplaced, []domain.CountryDeathTotal{pt, {ISO2: "ES", Deaths: 9}}) {
+	if err != nil || !ok || !reflect.DeepEqual(got.Unplaced, []domain.CountryDeathTotal{pt, {ISO2: "ES", Deaths: 9, Forces: "France", ForcesDeaths: 9}}) {
 		t.Errorf("after a correction %+v, %v", got, err)
 	}
 	var old int

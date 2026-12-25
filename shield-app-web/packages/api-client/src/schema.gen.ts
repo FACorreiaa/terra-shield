@@ -692,6 +692,17 @@ export interface components {
             iso2: string;
             /** Format: int64 */
             deaths: number;
+            forces?: components["schemas"]["ForcesDeaths"];
+        };
+        /** @description Set when more than half of a country's `deaths` were the forces of another country's government, by UCDP's count of each side's own dead. Absent says nothing about who died. A side UCDP has no such count for may have lost as many: never compare sides with this. */
+        ForcesDeaths: {
+            /** @description The government's country, in English: `Russia`. */
+            country: string;
+            /**
+             * Format: int64
+             * @description How many of the country's `deaths` were theirs.
+             */
+            deaths: number;
         };
         /** @description A GeoJSON geometry (RFC 7946), WGS 84, longitude first. */
         Geometry: {

@@ -617,8 +617,15 @@ func TestNeverLoadedIsNotNothing(t *testing.T) {
 // Over Ukraine the listed events held 1,150 deaths and the map's key gave
 // 15,506 more with no exact place: Ask read only the first (ADR 46).
 func TestConflictDeathTotals(t *testing.T) {
-	ukraine := &domain.ConflictDeaths{Placed: 1150, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15_506}, {ISO2: "SD", Deaths: 28}}}
-	const totals = `"conflictDeaths":{"atMappedPlaces":1150,"noExactPlace":15534,"noExactPlaceByCountry":[{"iso2":"UA","deaths":15506},{"iso2":"SD","deaths":28}],"note":"`
+	ukraine := &domain.ConflictDeaths{Placed: 1150, Unplaced: []domain.CountryDeathTotal{
+		{ISO2: "UA", Deaths: 15_506, Forces: "Russia", ForcesDeaths: 15_506}, {ISO2: "ML", Deaths: 544, Forces: "Niger", ForcesDeaths: 300}, {ISO2: "SD", Deaths: 28},
+	}}
+	// Rounded as the key rounds: given 1150, the model wrote "about 1,150"
+	// beside the key's "About 1,200".
+	const totals = `"conflictDeaths":{"atMappedPlaces":"about 1,200","noExactPlace":"about 16,100","noExactPlaceByCountry":[` +
+		`{"iso2":"UA","deaths":"about 15,500","whose":"all documented losses of Russia's forces"},` +
+		`{"iso2":"ML","deaths":"about 540","whose":"mostly documented losses of Niger's forces"},` +
+		`{"iso2":"SD","deaths":"about 28"}],"note":"`
 
 	for _, input := range []string{
 		`{"types":["conflict"]}`,
@@ -678,6 +685,17 @@ func TestFilteredConflictsHaveNoDeathTotals(t *testing.T) {
 	}
 }
 
+func TestAbout(t *testing.T) {
+	for n, want := range map[int64]string{
+		0: "none", 1: "about 1", 57: "about 57", 544: "about 540", 995: "about 1,000", 1150: "about 1,200", 1249: "about 1,200",
+		15_409: "about 15,400", 1_234_567: "about 1,234,600",
+	} {
+		if got := about(n); got != want {
+			t.Errorf("about(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 // A list cut to fit takes nothing off the totals.
 func TestDeathTotalsSurviveACutList(t *testing.T) {
 	s := &stubs{deaths: &domain.ConflictDeaths{Placed: 1150, Unplaced: []domain.CountryDeathTotal{{ISO2: "UA", Deaths: 15_506}}}}
@@ -690,7 +708,7 @@ func TestDeathTotalsSurviveACutList(t *testing.T) {
 	if res.IsError || len(res.Content) > MaxResultBytes {
 		t.Fatalf("%d bytes, error %v", len(res.Content), res.IsError)
 	}
-	if !strings.Contains(res.Content, `"truncated":true`) || !strings.Contains(res.Content, `"atMappedPlaces":1150,"noExactPlace":15506`) {
+	if !strings.Contains(res.Content, `"truncated":true`) || !strings.Contains(res.Content, `"atMappedPlaces":"about 1,200","noExactPlace":"about 15,500"`) {
 		t.Errorf("%.300s", res.Content)
 	}
 }

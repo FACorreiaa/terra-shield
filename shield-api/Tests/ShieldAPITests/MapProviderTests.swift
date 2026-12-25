@@ -103,10 +103,12 @@ private let firePoints = """
         let viewport = MapViewport(box: .world, zoom: 2)
         let answer = worldView.replacingOccurrences(
             of: #""truncated": false"#,
-            with: #""truncated": false, "conflictDeaths": {"placed": 1196, "unplaced": [{"iso2": "UA", "deaths": 15506}]}"#)
+            with: #""truncated": false, "conflictDeaths": {"placed": 1196, "unplaced": [{"iso2": "UA", "deaths": 15506, "forces": {"country": "Russia", "deaths": 15506}}, {"iso2": "SD", "deaths": 28}]}"#)
         let (p, _) = provider(["/v1/events": (.ok, answer)])
         let s = try await p.snapshot(matching: .conflicts, in: viewport)
-        #expect(s.conflictDeaths == ConflictDeaths(placed: 1196, unplaced: [.init(iso2: "UA", deaths: 15_506)]))
+        #expect(s.conflictDeaths == ConflictDeaths(placed: 1196, unplaced: [
+            .init(iso2: "UA", deaths: 15_506, forces: .init(country: "Russia", deaths: 15_506)), .init(iso2: "SD", deaths: 28),
+        ]))
 
         let (old, _) = provider(["/v1/events": (.ok, worldView)])
         #expect(try await old.snapshot(matching: .conflicts, in: viewport).conflictDeaths == nil)

@@ -91,6 +91,51 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// Whose losses a country-level row holds, only where UCDP says so and "in
+// Ukraine" would mislead: a war between states, the forces of a government
+// that is not the country's own.
+func TestCountryDeathsNameForeignForces(t *testing.T) {
+	const russia, ukraine = "Government of Russia (Soviet Union)", "Government of Ukraine"
+	const yemen = "Yemen (North Yemen)"
+	row := func(violence, country, sideA, sideB string, a, b, civilians, unknown int) func(string) string {
+		m := map[string]string{
+			"id": "1", "latitude": "49", "longitude": "32", "date_end": "2026-11-30 00:00:00.000", "type_of_violence": violence,
+			"country": country, "side_a": sideA, "side_b": sideB, "best": strconv.Itoa(a + b + civilians + unknown),
+			"deaths_a": strconv.Itoa(a), "deaths_b": strconv.Itoa(b),
+		}
+		return func(k string) string { return m[k] }
+	}
+	for name, c := range map[string]struct {
+		row    func(string) string
+		forces string
+		deaths int
+	}{
+		"Russia's in Ukraine":           {row("1", "Ukraine", russia, ukraine, 4152, 0, 0, 0), "Russia", 4152},
+		"with others beside":            {row("1", "Ukraine", russia, ukraine, 10, 3, 5, 1), "Russia", 10},
+		"the visitor is side b":         {row("1", "Ukraine", ukraine, russia, 0, 9, 0, 0), "Russia", 9},
+		"the country's own government":  {row("1", yemen, "Government of "+yemen, "Forces of the Presidential Leadership Council", 3, 0, 0, 0), "", 0},
+		"a group":                       {row("1", "Niger", "JNIM", "IS", 0, 7, 0, 0), "", 0},
+		"several governments as a side": {row("1", "Kuwait", "Government of Kuwait", "Government of Israel, Government of United States of America", 0, 2, 0, 0), "", 0},
+		"civilians only":                {row("1", "Ukraine", russia, ukraine, 0, 0, 8, 0), "", 0},
+		"violence against civilians":    {row("3", "Ukraine", russia, "Civilians", 8, 0, 0, 0), "", 0},
+		"fighting with no state in it":  {row("2", "Ukraine", russia, "IS", 8, 0, 0, 0), "", 0},
+	} {
+		d, err := countryDeaths(c.row)
+		if err != nil || d.Forces != c.forces || d.ForcesDeaths != c.deaths {
+			t.Errorf("%s: %q %d, %v", name, d.Forces, d.ForcesDeaths, err)
+		}
+	}
+	bad := row("1", "Ukraine", russia, ukraine, 1, 0, 0, 0)
+	if _, err := countryDeaths(func(k string) string {
+		if k == "deaths_a" {
+			return "many"
+		}
+		return bad(k)
+	}); err == nil {
+		t.Error("a side's deaths that are no number were accepted")
+	}
+}
+
 func TestParseFailsClosed(t *testing.T) {
 	good := string(fixture(t))
 	header, rows, _ := strings.Cut(good, "\r\n")
