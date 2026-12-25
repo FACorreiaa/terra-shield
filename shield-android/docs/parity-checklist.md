@@ -51,6 +51,7 @@ Differences agreed on purpose are in the design's table, not here. File names ar
 | ☐ | Heat: density grid below zoom 6, dots from 6 | `DetectionOverlay`, `Detections` | 4 | S |
 | ☐ | Flights: at most four 5° cells, else "zoom in"; every 60 s; stop in the background | `Flights`, `Aircraft` | 4 | U |
 | ☐ | Conflicts: own snapshot and clusters | `MapScreen` | 4 | U |
+| ☐ | Conflicts: deaths on the map and deaths without a place, never added together (ADR 46) | `ConflictDeaths`, `MapScreen` | 4 | U |
 | ☐ | Ash: never clustered | `Ash` | 4 | U |
 | ☐ | Bases: loaded once; a failure waits 60 s | `Bases` | 4 | U |
 | ☐ | Historic: grid below zoom 8, then at most 1,000 chips and dots | `Historic` | 4 | U |
