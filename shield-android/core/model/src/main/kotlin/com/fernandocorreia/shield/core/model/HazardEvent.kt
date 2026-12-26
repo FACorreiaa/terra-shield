@@ -5,10 +5,6 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
 
 /** A country an event touches. */
 public data class EventCountry(val iso2: String, val relation: Relation, val distanceKm: Double? = null) {
@@ -104,10 +100,3 @@ public fun List<HazardEvent>.sortedForDisplay(): List<HazardEvent> =
     sortedWith(
         compareBy<HazardEvent> { it.isResolved }.thenByDescending { it.severity }.thenByDescending { it.updatedAt }
     )
-
-// A quoted "6.1" is text, as in Swift: only JSON's own types count.
-private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-
-private fun JsonObject.number(key: String) = (get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
-
-private fun JsonObject.boolean(key: String) = (get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
