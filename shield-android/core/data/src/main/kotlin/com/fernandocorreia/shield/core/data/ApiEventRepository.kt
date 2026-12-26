@@ -58,10 +58,12 @@ internal class ApiEventRepository(
                     kind = list(query.kinds.map { it.wire }),
                     status = if (query.includeResolved) "active,resolved" else null,
                     country = query.country,
+                    // An active event matches any window (ADR 36), and a time that moves every second would make every
+                    // poll a new address, which the cache can't answer.
                     since =
-                        query.window?.let {
-                            clock.instant().minus(it.toJavaDuration()).truncatedTo(ChronoUnit.SECONDS)
-                        },
+                        query.window
+                            ?.takeIf { query.includeResolved }
+                            ?.let { clock.instant().minus(it.toJavaDuration()).truncatedTo(ChronoUnit.SECONDS) },
                 )
             }
         }
