@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 import OpenAPIRuntime
 import OpenAPIURLSession
 
@@ -8,8 +9,29 @@ extension Client {
         Client(
             serverURL: baseURL,
             configuration: Configuration(dateTranscoder: RFC3339DateTranscoder()),
-            transport: transport ?? URLSessionTransport(configuration: .init(session: .shield))
+            transport: transport ?? URLSessionTransport(configuration: .init(session: .shield)),
+            middlewares: [EventRevalidation()]
         )
+    }
+}
+
+/// Events are always checked with the server, which answers 304 when nothing changed. It also lets
+/// an answer be used for 15 s without asking, but a live change is followed by a reload sooner than
+/// that, and URLSession would answer it with the copy from before the change.
+struct EventRevalidation: ClientMiddleware {
+    private static let operations: Set = [Operations.ListEvents.id, Operations.GetEvent.id]
+
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        // Not `no-cache`: `max-age=0` was measured to send `If-None-Match`.
+        if Self.operations.contains(operationID) { request.headerFields[.cacheControl] = "max-age=0" }
+        return try await next(request, body, baseURL)
     }
 }
 

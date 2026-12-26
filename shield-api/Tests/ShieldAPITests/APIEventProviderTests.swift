@@ -101,16 +101,29 @@ private let now = Date(timeIntervalSince1970: 1_794_838_800) // 2026-11-16T14:20
         #expect(q["kind"] == "forecast,observed,warning") // detections off by default
         #expect(q["country"] == "PT")
         #expect(q["type"] == nil) // every type: no filter sent
-        #expect(q["since"] == "2026-11-15T14:20:00Z")
         #expect(q["status"] == nil) // active only is the server's default
+        // An active event matches any window (ADR 36), and a time that moves every second
+        // would make every poll a new address that no cache can answer.
+        #expect(q["since"] == nil)
     }
 
-    @Test func includeResolvedAsksForBothStatuses() async throws {
+    /// The server lets an answer be used for 15 s without asking again. A reload after a live change
+    /// comes sooner than that, and the kept answer is from before the change.
+    @Test func eventsAreAlwaysCheckedWithTheServer() async {
+        let (p, t) = provider([:])
+        _ = try? await p.snapshot(matching: EventQuery(), in: .world)
+        _ = try? await p.detail(id: UUID())
+        _ = try? await p.sources()
+        #expect(t.requests.map { $0.headerFields[.cacheControl] } == ["max-age=0", "max-age=0", nil])
+    }
+
+    @Test func includeResolvedAsksForBothStatusesInTheWindow() async throws {
         let (p, t) = provider(["/v1/events": (.ok, #"{"events":[],"clusters":[],"truncated":false,"generatedAt":"2026-11-16T13:35:02Z"}"#)])
         _ = try await p.events(matching: EventQuery(includeResolved: true))
         let path = try #require(t.requests.first?.path)
         let q = URLComponents(string: path)?.queryItems ?? []
         #expect(q.first { $0.name == "status" }?.value == "active,resolved")
+        #expect(q.first { $0.name == "since" }?.value == "2026-11-15T14:20:00Z")
     }
 
     @Test func missingEventIsNil() async throws {
