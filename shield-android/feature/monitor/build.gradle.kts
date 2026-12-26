@@ -5,8 +5,12 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:map"))
+    implementation(project(":core:model"))
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(project(":core:screenshot"))
     testImplementation(libs.androidx.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
