@@ -107,6 +107,16 @@ private let now = Date(timeIntervalSince1970: 1_794_838_800) // 2026-11-16T14:20
         #expect(q["since"] == nil)
     }
 
+    /// The server lets an answer be used for 15 s without asking again. A reload after a live change
+    /// comes sooner than that, and the kept answer is from before the change.
+    @Test func eventsAreAlwaysCheckedWithTheServer() async {
+        let (p, t) = provider([:])
+        _ = try? await p.snapshot(matching: EventQuery(), in: .world)
+        _ = try? await p.detail(id: UUID())
+        _ = try? await p.sources()
+        #expect(t.requests.map { $0.headerFields[.cacheControl] } == ["max-age=0", "max-age=0", nil])
+    }
+
     @Test func includeResolvedAsksForBothStatusesInTheWindow() async throws {
         let (p, t) = provider(["/v1/events": (.ok, #"{"events":[],"clusters":[],"truncated":false,"generatedAt":"2026-11-16T13:35:02Z"}"#)])
         _ = try await p.events(matching: EventQuery(includeResolved: true))
