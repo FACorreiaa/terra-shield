@@ -2,9 +2,11 @@ package com.fernandocorreia.shield.core.model
 
 import com.fernandocorreia.shield.core.model.StreamOutput.Cursor
 import com.fernandocorreia.shield.core.model.StreamOutput.Message
+import java.io.IOException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class EventStreamDecoderTest {
     private fun decode(text: String, decoder: EventStreamDecoder = EventStreamDecoder()): List<StreamOutput> =
@@ -79,5 +81,23 @@ class EventStreamDecoderTest {
         assertEquals(listOf(Cursor("41")), decode("id: 4\u00002\n\n", decoder))
         assertEquals(emptyList<StreamOutput>(), decode("id:\n\n", decoder))
         assertNull(decoder.lastEventId)
+    }
+
+    /** Not our server, or a broken one: the app must not keep reading into memory for ever. */
+    @Test
+    fun `a block without an end is given up`() {
+        val decoder = EventStreamDecoder()
+        assertThrows<IOException> { repeat(LIMIT + 1) { decoder.feed('x'.code.toByte()) } }
+        assertThrows<IOException> { decode("data: xxxxxxx\n".repeat(LIMIT / 10)) }
+    }
+
+    @Test
+    fun `the limit is on one block, not on the stream`() {
+        val block = "data: " + "x".repeat(LIMIT / 2) + "\n\n"
+        assertEquals(3, decode(block.repeat(3)).size)
+    }
+
+    private companion object {
+        const val LIMIT = 1024 * 1024
     }
 }

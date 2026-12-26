@@ -137,4 +137,19 @@ class ApiCallTest {
     }
 
     @Test fun `any other network trouble is offline`() = assertEquals(offline, failing(IOException("reset")))
+
+    @Test
+    fun `a call that may find nothing says so`() {
+        fun load(response: MockResponse): Outcome<Int?> {
+            server.enqueue(response)
+            val api = shieldRetrofit(server.url("/").toString(), defaultClient(cache)).create<EventsApi>()
+            return runBlocking { apiCallOrNull({ it.revisions.size }) { api.getEvent("7") } }
+        }
+        assertEquals(Outcome.Ok(null), load(error(404, "no such event")))
+        assertEquals(Outcome.Ok(3), load(json(fixture("event-detail-revisions.json"))))
+        assertEquals(
+            unreachable("Evenwatch’s server had a problem (500). Try again shortly."),
+            load(error(500, "a stack trace")),
+        )
+    }
 }

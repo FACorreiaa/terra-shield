@@ -30,6 +30,7 @@ private const val ID = "0b5f4a9e-2a0c-4c47-9a39-3b1f2b8a1c11"
 
 class LiveChangesTest {
     private val server = MockWebServer()
+    private val log = mutableListOf<String>()
 
     @BeforeEach fun start() = server.start()
 
@@ -59,7 +60,7 @@ class LiveChangesTest {
 
     private fun updates(body: String, cursor: String? = null): List<LiveUpdate> {
         server.enqueue(stream(body))
-        return runBlocking { repository(server).changes(cursor).toList() }
+        return runBlocking { repository(server, log = log::add).changes(cursor).toList() }
     }
 
     private fun change(event: String, data: String): LiveChange? =
@@ -98,6 +99,11 @@ class LiveChangesTest {
         assertNull(change("event.updated", WILDFIRE.with("504bcc3b-8763-4c81-978f-3a5eebb205f9", "no id")))
         assertNull(change("event.removed", """{"id":"no id"}"""))
         assertNull(change("event.removed", "{}"))
+        // Never what was in it, and nothing at all for a name that a later server may send.
+        val message = "Left out: event.updated at 7"
+        val withoutId = "Left out: event no id"
+        val removed = "Left out: event.removed at 7"
+        assertEquals(listOf(message, message, message, withoutId, removed, removed), log)
     }
 
     @Test

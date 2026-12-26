@@ -31,11 +31,13 @@ class EventMappingTest {
     private val clusters = fixture("events-clusters.json")
     private val sources = fixture("sources.json")
 
+    private val log = mutableListOf<String>()
+
     private fun snapshot(json: String): MapSnapshot =
-        ApiJson.tolerant.decodeFromString(EventListDto.serializer(), json).toSnapshot()
+        ApiJson.tolerant.decodeFromString(EventListDto.serializer(), json).toSnapshot(log::add)
 
     private fun sources(json: String): List<Source> =
-        ApiJson.tolerant.decodeFromString(ListSources200ResponseDto.serializer(), json).toSources()
+        ApiJson.tolerant.decodeFromString(ListSources200ResponseDto.serializer(), json).toSources(log::add)
 
     @Test
     fun `an event keeps what the source said`() {
@@ -97,6 +99,7 @@ class EventMappingTest {
     fun `an event with a bad id is left out and the rest load`() {
         val list = snapshot(events.with("6F1C2A7E-0000-4000-8000-000000000001", "not an id"))
         assertEquals(listOf("Reykjanes"), list.events.map { it.title })
+        assertEquals(listOf("Left out: event not an id"), log)
     }
 
     @Test
@@ -104,6 +107,26 @@ class EventMappingTest {
         val list = snapshot(events.with("https://earthquake.usgs.gov/earthquakes", "https://[earthquake"))
         assertEquals(2, list.events.size)
         assertNull(list.events.first().url)
+        assertEquals(emptyList<String>(), log)
+    }
+
+    /** The app opens these, and `intent:` could start any app on the phone. */
+    @Test
+    fun `only a web address is a link`() {
+        for (address in listOf("javascript:alert(1)", "intent://x#Intent;end", "file:///sdcard/x", "/page", "https:")) {
+            val list = snapshot(events.with("https://earthquake.usgs.gov/earthquakes/eventpage/us7000abcd", address))
+            assertNull(list.events.first().url, address)
+        }
+        val list = snapshot(events.with("https://earthquake.usgs.gov/earth", "HTTP://earthquake.usgs.gov/earth"))
+        assertEquals("earthquake.usgs.gov", list.events.first().url?.host)
+    }
+
+    /** "In" would be a guess, and the country's own list is built on it. */
+    @Test
+    fun `a country related in a way we don't know is left out`() {
+        val list = snapshot(events.with("\"relation\": \"within\"", "\"relation\": \"upwind\""))
+        assertEquals(listOf(listOf("CL"), emptyList()), list.events.map { event -> event.countries.map { it.iso2 } })
+        assertEquals(listOf("Left out: country IS"), log)
     }
 
     @Test
@@ -143,6 +166,7 @@ class EventMappingTest {
         val list = snapshot(clusters.with("[113.4, -43.1, 153.6, -10.9]", "[113.4, -43.1]"))
         assertEquals(emptyList<Any>(), list.clusters)
         assertEquals(1, list.events.size)
+        assertEquals(listOf("Left out: cluster of 77"), log)
     }
 
     @Test
@@ -173,5 +197,6 @@ class EventMappingTest {
             )
         assertEquals(listOf("ucdp", "adsblol"), list.map { it.id })
         assertNull(list.first().termsUrl)
+        assertEquals(listOf("Left out: source usgs"), log)
     }
 }

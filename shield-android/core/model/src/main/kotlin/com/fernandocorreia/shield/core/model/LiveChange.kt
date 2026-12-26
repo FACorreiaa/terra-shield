@@ -31,3 +31,6 @@ public data class LiveUpdate(val change: LiveChange?, val cursor: String?)
 /** The stream refused us for now (429, 503). Try again after [retryAfter] and say nothing: polling still runs. */
 public class StreamUnavailable(public val status: Int, public val retryAfter: Duration?) :
     IOException("The stream answered $status")
+
+/** The server doesn't know the cursor it was given: connect again without one, and load the events again. */
+public class CursorRefused : IOException("The stream refused its cursor")
