@@ -200,7 +200,7 @@ public interface MapSurface {
 - Modify: `shield-android/{README.md,CLAUDE.md,docs/parity-checklist.md}`, `docs/BACKLOG.md`
 
 **Interfaces:**
-- Consumes: `MonitorState`, `MonitorAction`, `MonitorViewModel` (2a); `MapSurface`
+- Consumes: `MonitorState`, `MonitorAction`, `MonitorViewModel` (2a); `MapSurface`. Markers fade by `SessionState.isStale`, which looks only at the event's source; the capsule shows the age of the whole load by `MonitorState.dataIsStale`
 - Produces: `@Composable fun MonitorRoute(map: MapSurface)`, which `:app` calls; `internal fun MonitorScreen(state: MonitorState, onAction: (MonitorAction) -> Unit, map: MapSurface, now: Instant)`; `internal fun capsuleState(state: MonitorState, now: Instant): CapsuleState`
 
 - [ ] **Step 1: `CapsuleStateTest`,** one case per row, words as in `MapScreen.swift`:

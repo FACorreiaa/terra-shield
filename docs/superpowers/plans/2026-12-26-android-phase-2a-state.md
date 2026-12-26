@@ -125,7 +125,7 @@ internal data class SessionState(
     val arrivals: Set<UUID> = emptySet(),
     val toast: HazardEvent? = null,
 ) {
-    /** Its source, or the whole load, is too old to call the event current. */
+    /** Its source is stale, as on iPhone. The age of the whole load is `MonitorState.dataIsStale`. */
     fun isStale(event: HazardEvent, now: Instant): Boolean
 }
 

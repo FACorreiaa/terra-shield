@@ -77,7 +77,7 @@ internal enum class BackStep { ClosePanel, LowerSheet }
 |---|---|
 | nothing loaded yet | Loading events… |
 | failed, nothing loaded | the failure's message, Retry (`ReloadMap`) |
-| failed, with data | the message and Retry above the list, which stays |
+| failed, with data | the message and Retry (`ReloadMap`) above the list, which stays |
 | no event, no cluster | No active events in this view from covered sources. / Absence of data is not safety. Official warnings come from national services. / Zoom out |
 | only clusters | 40 events are grouped on the map. Tap a circle to list them. |
 | events and clusters | the rows, then: 40 events are also grouped on the map. Tap a circle to list them. |
@@ -93,7 +93,7 @@ internal enum class BackStep { ClosePanel, LowerSheet }
 - Create: `.../feature/monitor/list/{ClusterAreaPanel,Places}.kt`
 - Test: `.../feature/monitor/list/{PlacesTest,ClusterAreaPanelTest}.kt`
 
-- [ ] **Step 1: Failing tests:** "40 events here"; "Spain", "Spain and Portugal", "Spain, Portugal and France", "Spain, Portugal, France and 2 more", most events first, with the country's English name from `Locale`; "Showing the 100 most severe of 240. Zoom in for all." when it is cut; a failure with Retry; "Zoom in here" frames the cluster's box, widened 1.4 times and at least 1°, and closes the list; the close button's label is "Close the list".
+- [ ] **Step 1: Failing tests:** "40 events here"; "Spain", "Spain and Portugal", "Spain, Portugal and France", "Spain, Portugal, France and 2 more", most events first, with the country's English name from `Locale`; "Showing the 100 most severe of 240. Zoom in for all." when it is cut; a failure with Retry (`RetryPanel`); "Zoom in here" frames the cluster's box, widened 1.4 times and at least 1°, and closes the list; the close button's label is "Close the list".
 - [ ] **Step 2: Run, port `ClusterAreaView.swift`, run again.** Expected: FAIL, then PASS. **Commit** `android: cluster list`.
 
 ### Task 4: The detail
