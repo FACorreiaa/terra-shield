@@ -9,10 +9,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fernandocorreia.shield.core.designsystem.ShieldColors
 import com.fernandocorreia.shield.core.map.MapInsets
 import com.fernandocorreia.shield.core.map.MapSurface
+import com.fernandocorreia.shield.feature.monitor.MonitorViewModel
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -20,6 +22,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -53,6 +56,13 @@ class MainActivityTest {
     @Suppress("DEPRECATION")
     fun theNavigationBarIsTheCanvasOnAndroid9() = compose.runOnIdle {
         assertEquals(ShieldColors.canvas.toArgb(), compose.activity.window.navigationBarColor)
+    }
+
+    /** What loads events is made by Hilt: a missing piece shows only when a screen asks for it. */
+    @Test
+    @Config(sdk = [37])
+    fun theActivityHasTheMonitorsModel() = compose.runOnIdle {
+        assertNotNull(ViewModelProvider(compose.activity)[MonitorViewModel::class.java])
     }
 
     private fun assertDarkWindow() {
