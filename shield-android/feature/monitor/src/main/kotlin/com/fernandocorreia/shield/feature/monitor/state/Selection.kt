@@ -62,8 +62,8 @@ internal class Selection(private val repository: EventRepository, private val sc
         detail = state?.let { Panel.Detail(it.event.id, it, opening = null, focusTitle = focusTitle) }
     }
 
-    /** What is shown stays until the answer comes. */
-    private fun loadDetail() {
+    /** Asks for the open event again. What is shown stays until the answer comes. */
+    fun loadDetail() {
         val id = detail?.id ?: return
         detailLoad?.cancel()
         detailLoad = scope.launch {

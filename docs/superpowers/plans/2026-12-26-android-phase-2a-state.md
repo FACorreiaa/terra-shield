@@ -251,7 +251,8 @@ internal sealed interface MonitorAction {
     data class MapClusterTapped(val ids: List<UUID>) : MonitorAction
     data object EmptyMapTapped : MonitorAction
     data object ClosePanel : MonitorAction
-    data object Retry : MonitorAction
+    data object ReloadMap : MonitorAction
+    data object RetryPanel : MonitorAction
     data object ToastDismissed : MonitorAction
     data class TitleFocused(val id: UUID) : MonitorAction
 }

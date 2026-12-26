@@ -47,9 +47,12 @@ internal class MonitorModel(
     private var following: Job? = null
     private var stopping: Job? = null
 
+    /** What the map held at the last look. */
+    private var listed: Set<UUID> = emptySet()
+
     init {
         scope.launch {
-            session.state.map { it.snapshot?.events.orEmpty() }.distinctUntilChanged().collect(::refreshOpenEvent)
+            session.state.map { it.snapshot?.events.orEmpty() }.distinctUntilChanged().collect(::followOpenEvent)
         }
     }
 
@@ -68,7 +71,8 @@ internal class MonitorModel(
             // Of what is open, only the event is on the map.
             MonitorAction.EmptyMapTapped -> if (selection.panel.value is Panel.Detail) selection.close()
             MonitorAction.ClosePanel -> selection.close()
-            MonitorAction.Retry -> if (selection.panel.value == Panel.Events) session.reload() else selection.retry()
+            MonitorAction.ReloadMap -> session.reload()
+            MonitorAction.RetryPanel -> selection.retry()
             MonitorAction.ToastDismissed -> session.dismissToast()
             is MonitorAction.TitleFocused -> selection.titleFocused(action.id)
         }
@@ -101,15 +105,24 @@ internal class MonitorModel(
     }
 
     private fun changed(change: LiveChange) {
-        session.apply(change, streamReady = connection.state.value.ready)
+        // The open event first: once the map changes, [followOpenEvent] runs at once and would ask for it again.
         selection.apply(change)
+        session.apply(change, streamReady = connection.state.value.ready)
     }
 
-    /** What a poll brings is as good as a live change, and without a stream it is the only news of the open event. */
-    private fun refreshOpenEvent(events: List<HazardEvent>) {
-        val shown = (selection.panel.value as? Panel.Detail)?.detail?.event ?: return
-        val copy = events.find { it.id == shown.id } ?: return
-        if (copy.fetchedAt > shown.fetchedAt) selection.apply(LiveChange.Upsert(copy))
+    /**
+     * Without a stream the polls are the only news of the open event. A newer copy is as good as a live change. An
+     * event that leaves the list was withdrawn, or is only out of view: the server knows which.
+     */
+    private fun followOpenEvent(events: List<HazardEvent>) {
+        val before = listed
+        listed = events.mapTo(mutableSetOf()) { it.id }
+        val shown = (selection.panel.value as? Panel.Detail)?.detail ?: return
+        val copy = events.find { it.id == shown.event.id }
+        when {
+            copy != null -> if (copy.fetchedAt > shown.event.fetchedAt) selection.apply(LiveChange.Upsert(copy))
+            shown !is DetailState.Gone && shown.event.id in before -> selection.loadDetail()
+        }
     }
 
     /** The map's copy first, because it is the freshest. An event in a list or a toast may not be on the map. */

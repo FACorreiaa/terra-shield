@@ -40,7 +40,11 @@ internal sealed interface MonitorAction {
 
     data object ClosePanel : MonitorAction
 
-    data object Retry : MonitorAction
+    /** The capsule's and the event list's "Retry", whatever else is open. */
+    data object ReloadMap : MonitorAction
+
+    /** "Retry" in an open event or an open cluster's list. */
+    data object RetryPanel : MonitorAction
 
     data object ToastDismissed : MonitorAction
 

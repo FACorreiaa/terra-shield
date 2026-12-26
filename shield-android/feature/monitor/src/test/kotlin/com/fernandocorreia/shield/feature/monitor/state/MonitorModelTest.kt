@@ -17,14 +17,22 @@ import com.fernandocorreia.shield.core.model.Outcome
 import com.fernandocorreia.shield.core.model.RelatedEvent
 import com.fernandocorreia.shield.core.model.Severity
 import java.util.UUID
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -35,6 +43,24 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+
+/** As `Dispatchers.Main.immediate`: what starts on the main thread runs at once, in the middle of what started it. */
+@OptIn(InternalCoroutinesApi::class)
+private class MainThread(private val test: TestDispatcher) : CoroutineDispatcher(), Delay by test {
+    private var running = false
+
+    override fun isDispatchNeeded(context: CoroutineContext) = !running
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) =
+        test.dispatch(context) {
+            running = true
+            try {
+                block.run()
+            } finally {
+                running = false
+            }
+        }
+}
 
 class MonitorModelTest {
     private val repository = FakeEventRepository()
@@ -49,14 +75,15 @@ class MonitorModelTest {
         runCurrent()
     }
 
-    private fun TestScope.model() = MonitorModel(repository, backgroundScope, { now() }, Random(1))
+    private fun TestScope.model(scope: CoroutineScope = backgroundScope) =
+        MonitorModel(repository, scope, { now() }, Random(1))
 
     /** On screen, live, and with [events] loaded. */
-    private fun TestScope.live(vararg events: HazardEvent, zoom: Int = 9): MonitorModel {
+    private fun TestScope.live(vararg events: HazardEvent, scope: CoroutineScope = backgroundScope): MonitorModel {
         repository.onSnapshot = { _, _ -> Outcome.Ok(snapshot(*events)) }
-        val model = model()
+        val model = model(scope)
         model.setVisible(true)
-        model.onAction(MonitorAction.ViewportChanged(MapViewport(GeoBox.World, zoom)))
+        model.onAction(MonitorAction.ViewportChanged(MapViewport(GeoBox.World, 9)))
         send(LiveChange.Ready, "1")
         wait(1.seconds)
         repository.asked.clear()
@@ -145,6 +172,53 @@ class MonitorModelTest {
         repository.onSnapshot = { _, _ -> Outcome.Ok(snapshot(event(1))) }
         wait(60.seconds)
         assertEquals(newer, model.openEvent().detail.event)
+    }
+
+    /** Where only the polls get through, leaving the list is the one sign that an event was withdrawn. */
+    @Test
+    fun `an open event that leaves the list is asked for once`() = runTest {
+        val model = live(event(1), event(2))
+        repository.onDetail = { Outcome.Ok(EventDetail(event(1), EventGeometry.Point(Paris))) }
+        model.onAction(MonitorAction.EventTapped(uuid(1)))
+        wait(60.seconds)
+        assertEquals(1, repository.details.size)
+        repository.onSnapshot = { _, _ -> Outcome.Ok(snapshot(event(2))) }
+        repository.onDetail = { Outcome.Ok(null) }
+        wait(60.seconds)
+        assertTrue(model.openEvent().detail is DetailState.Gone)
+        assertEquals(event(1), model.openEvent().detail.event)
+        repository.onSnapshot = { _, _ -> Outcome.Ok(snapshot()) }
+        wait(60.seconds)
+        assertEquals(2, repository.details.size)
+    }
+
+    @Test
+    fun `an open event that is only out of view stays as it is`() = runTest {
+        val model = live(event(1))
+        repository.onDetail = { Outcome.Ok(EventDetail(event(1), EventGeometry.Point(Paris))) }
+        model.onAction(MonitorAction.EventTapped(uuid(1)))
+        runCurrent()
+        repository.onSnapshot = { _, _ -> Outcome.Ok(snapshot()) }
+        model.onAction(MonitorAction.ViewportChanged(MapViewport(Europe, 9)))
+        wait(1.seconds)
+        assertEquals(2, repository.details.size)
+        assertTrue(model.openEvent().detail is DetailState.Loaded)
+    }
+
+    @Test
+    fun `on the main thread a live change asks for the open event only once`() = runTest {
+        val main = CoroutineScope(backgroundScope.coroutineContext + MainThread(StandardTestDispatcher(testScheduler)))
+        val model = live(event(1), scope = main)
+        repository.onDetail = { Outcome.Ok(EventDetail(event(1), EventGeometry.Point(Paris))) }
+        model.onAction(MonitorAction.EventTapped(uuid(1)))
+        runCurrent()
+        val changed = event(1).copy(title = "Revised", fetchedAt = START.plusSeconds(90))
+        repository.onDetail = { Outcome.Ok(EventDetail(changed, EventGeometry.Point(Paris))) }
+        send(LiveChange.Upsert(changed))
+        assertEquals(2, repository.details.size)
+        send(LiveChange.Removed(uuid(1)))
+        assertEquals(2, repository.details.size)
+        assertTrue(model.openEvent().detail is DetailState.Gone)
     }
 
     // The phone put away
@@ -290,19 +364,38 @@ class MonitorModelTest {
         assertEquals(Panel.Events, model.state.value.panel)
     }
 
+    /** The capsule says "Offline" above an open event too, and its button is about the map. */
     @Test
-    fun `trying again loads what failed`() = runTest {
+    fun `the map can be loaded again whatever is open`() = runTest {
+        val model = live(event(1), event(2))
+        repository.onDetail = { Outcome.Failed(LoadFailure.Offline) }
+        model.onAction(MonitorAction.ReloadMap)
+        runCurrent()
+        assertEquals(1, repository.snapshotCalls)
+        model.onAction(MonitorAction.MapClusterTapped(listOf(uuid(1), uuid(2))))
+        model.onAction(MonitorAction.ReloadMap)
+        runCurrent()
+        assertEquals(2, repository.snapshotCalls)
+        model.onAction(MonitorAction.EventTapped(uuid(1)))
+        runCurrent()
+        model.onAction(MonitorAction.ReloadMap)
+        runCurrent()
+        assertEquals(3 to 1, repository.snapshotCalls to repository.details.size)
+    }
+
+    @Test
+    fun `an open event that failed is loaded again, and the map is not`() = runTest {
         val model = live(event(1))
         repository.onDetail = { Outcome.Failed(LoadFailure.Offline) }
         model.onAction(MonitorAction.EventTapped(uuid(1)))
         runCurrent()
-        model.onAction(MonitorAction.Retry)
+        model.onAction(MonitorAction.RetryPanel)
         runCurrent()
         assertEquals(2 to 0, repository.details.size to repository.snapshotCalls)
         model.onAction(MonitorAction.ClosePanel)
-        model.onAction(MonitorAction.Retry)
+        model.onAction(MonitorAction.RetryPanel)
         runCurrent()
-        assertEquals(2 to 1, repository.details.size to repository.snapshotCalls)
+        assertEquals(2 to 0, repository.details.size to repository.snapshotCalls)
     }
 
     @Test
