@@ -50,22 +50,24 @@ class ApiEventRepositoryTest {
                 "severity" to "extreme,severe",
                 "kind" to "forecast,observed,warning",
                 "country" to "PT",
-                "since" to "2026-11-15T14:20:00Z",
             ),
             asked(EventQuery(minimumSeverity = Severity.Severe, country = "PT")),
         )
 
-    /** Conflicts and ash come only when they are named (ADR 27, 38), and no severity means every one. */
+    /**
+     * Conflicts and ash come only when they are named (ADR 27, 38), no severity means every one, and an active event
+     * matches any window (ADR 36). A time that moves every second would make every poll an address no cache can answer.
+     */
     @Test
     fun `what the server does by itself is not sent`() =
-        assertEquals(
-            mapOf("kind" to "forecast,observed,warning", "since" to "2026-11-15T14:20:00Z"),
-            asked(EventQuery()),
-        )
+        assertEquals(mapOf("kind" to "forecast,observed,warning"), asked(EventQuery()))
 
     @Test
-    fun `resolved events are asked for beside the active ones`() =
-        assertEquals("active,resolved", asked(EventQuery(includeResolved = true))["status"])
+    fun `resolved events are asked for beside the active ones, in the window`() {
+        val asked = asked(EventQuery(includeResolved = true))
+        assertEquals("active,resolved", asked["status"])
+        assertEquals("2026-11-15T14:20:00Z", asked["since"])
+    }
 
     @Test
     fun `a layer names its type and takes any age`() {

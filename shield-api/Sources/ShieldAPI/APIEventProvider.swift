@@ -397,7 +397,9 @@ extension Operations.ListEvents.Input.Query {
             // Omitted for active only, the server's default.
             status: q.includeResolved ? "active,resolved" : nil,
             country: q.country,
-            since: q.window.map { now.addingTimeInterval(-$0) }
+            // An active event matches any window (ADR 36), and a time that moves every second would
+            // make every poll a new address: the server's ETag could never answer one.
+            since: q.includeResolved ? q.window.map { now.addingTimeInterval(-$0) } : nil
         )
     }
 }
