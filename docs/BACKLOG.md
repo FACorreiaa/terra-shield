@@ -83,7 +83,7 @@
     - [ ] Left from the 1b review. In A2: a refused cursor (400) must not be retried for ever; an answer on the stream that isn't an event stream is a failure; a limit on the length of a line; the stream gets its own OkHttp dispatcher; log what can't be read, as iPhone does; open only http and https links; an unknown country relation should not read as "in"
     - [ ] Before the first build on Play: take `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, which MapLibre adds, out of the manifest, and let `verifyReleaseManifest` check it
     - [ ] iPhone and Android: `since` changes every second, so the 60 s poll never gets a 304. The server ignores `since` for active events; send it only with resolved ones
-  - [ ] A2 Live map, first build on Play internal testing. With the first screen that loads events, check on `minified` that R8 keeps the API's classes
+  - [ ] A2 Live map, first build on Play internal testing. Plans: `superpowers/plans/2026-12-26-android-phase-2{a,b,c}-*.md`. With the first screen that loads events, check on `minified` that R8 keeps the API's classes
   - [ ] A3 Filters, countries, search (needs B1)
   - [ ] A4 Layers and replay
   - [ ] A5 Sidebar layout

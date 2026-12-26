@@ -38,6 +38,7 @@ My calls, open to correction:
 | Area | iPhone | Android |
 |---|---|---|
 | Basemap | Apple's muted map | Our web map style on OpenFreeMap. The most visible difference |
+| Type icons | Apple's SF Symbols, which may not be used on Android | Lucide, as on the web |
 | Place results | Apple's, may include streets | Cities and regions from GeoNames |
 | Sheet background | Blurred material | iOS's opaque "Reduce Transparency" look (a GL surface can't be blurred) **(F)** |
 | Back | None | Closes the selection, then area, country, search, lowers the sheet, then exits |
@@ -127,7 +128,7 @@ Each phase is one or more PRs from a worktree under `.worktrees/`, gets its own 
 |---|---|---|
 | 0 | **Documents and spikes.** Design doc in `docs/superpowers/specs/`, an ADR, `shield-android/CLAUDE.md`, a parity checklist from the iPhone inventory. Three spikes: (a) map + three-stop sheet + own clustering + TalkBack nodes, on Android 9 and 17, Vulkan vs OpenGL; (b) generated client from our spec; (c) stream reader against a local API | Each spike has a written result; any failure changes this plan before Phase 1 |
 | 1 | **Foundation.** Build logic, modules, checks, `ci-android.yml`, Kotlin output in `scripts/generate-tokens.mjs`, network, stream, port of the core `shield-core` types | `./gradlew check` green in CI; app opens on the styled map |
-| 2 | **Live map.** `MapSession`, `LiveConnection`, `Selection`, markers, clusters, status capsule, sheet, event list, detail, areas and cyclone tracks | Live events patch in place; first build on Play internal testing |
+| 2 | **Live map.** `MapSession`, `LiveConnection`, `Selection`, markers, clusters, status capsule, sheet, event list, detail, areas and cyclone tracks | Live events patch in place. The first build on Play internal testing follows when the owner's account and keys exist; Phase 3 does not wait for it |
 | 3 | **Find things.** Filters, chips, country view, search with places (needs B1) | Same events and countries as iPhone for the same view and filters; places come from B1 |
 | 4 | **Layers and time.** Heat, flights, conflicts, ash, bases, historic, front line, replay | Each layer checked side by side with iPhone |
 | 5 | **Sidebar layout** for 840 dp and wider: sidebar (Monitor, Countries, Sources, Settings) and the detail/Ask side panel | Folding, unfolding and rotating keep the selection and map position |
