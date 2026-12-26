@@ -1,16 +1,16 @@
 # Brand assets
 
-## Evenwatch (current, owner 2026-12-23)
+## Evenwatch (current, updated 2026-12-26)
 
 | Path | What | Exported to |
 |---|---|---|
-| `evenwatch/icon.svg` | The mark on opaque `#080E1A` | `AppIcon.appiconset` (every size), the web's `favicon.png` and `apple-touch-icon.png` |
-| `evenwatch/lockup.svg` | The mark above the word "Evenwatch", transparent | `BrandLockup.imageset`, the web's `brand/lockup*.webp` and `brand/og.png` |
-| `evenwatch/mark.svg` | The mark alone, transparent | the web's `brand/mark.svg` (nav mark) |
+| `evenwatch/source-concept.jpg` | Original uploaded logo artwork (globe, crosshair reticle, 5 hazard icons, `EVENWATCH` wordmark) | Reference master |
+| `evenwatch/icon.svg` | Dark-mode globe + crosshair reticle on opaque `#080E1A` | `AppIcon.appiconset` (iOS + macOS, RGB no alpha), web `favicon.png` & `apple-touch-icon.png`, Android `drawable-*/ic_launcher_foreground.png` & `ic_launcher_monochrome.png` |
+| `evenwatch/mark.svg` | Transparent globe + crosshair reticle (for dark `#080E1A` UI) | web `brand/mark.svg` |
+| `evenwatch/lockup.svg` | Transparent globe + reticle above two-tone `EVENWATCH` wordmark | `BrandLockup.imageset` (768×768 RGBA), web `brand/lockup.webp` & `brand/lockup-576.webp` |
+| `evenwatch/og.svg` | 1200×630 Open Graph social card on `#080E1A` | web `brand/og.png` (RGB no alpha) |
 
-The mark is redrawn by hand from a concept made with Gemini. The word is Figtree SemiBold turned into outlines; Figtree is
-under the SIL Open Font License 1.1, which allows logos. Apple's SF fonts are not licensed for that. Export with
-`rsvg-convert -w <px>`; app icons must have no alpha channel.
+Continents, wildfire flame, cyclone spiral, and the `EVENWATCH` wordmark were vector-traced from `source-concept.jpg` with `potrace`, paired with exact geometric reticle arcs, graticule, seismic rings, warning triangle, and cluster dots adapted for dark `#080E1A` surfaces. Export RGB icons via `rsvg-convert` + `ffmpeg -pix_fmt rgb24` so App Store icons carry no alpha channel. Android uses density-bucketed PNGs (`drawable-{mdpi..xxxhdpi}`) inside the adaptive icon's `66dp` safe zone to keep the vector path compact and avoid lint/API-28 clipping issues.
 
 `owl.png` is the mascot, made with Gemini and chosen by the owner (2026-12-23). It was cut out of its dark background, and
 the post under the log removed because the picture's edge cut through it; nothing else is changed. The apps use it as it
