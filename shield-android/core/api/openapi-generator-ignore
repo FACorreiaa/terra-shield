@@ -1,0 +1,4 @@
+# Hand-written instead: the OkHttp and Retrofit setup, and the Json instance (ApiJson).
+**/infrastructure/ApiClient.kt
+**/infrastructure/Serializer.kt
+**/auth/**

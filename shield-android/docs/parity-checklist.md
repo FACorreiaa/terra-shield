@@ -10,7 +10,8 @@ Differences agreed on purpose are in the design's table, not here. File names ar
 |---|---|---|---|---|
 | ☐ | Opens on the world; dark map; no rotation or pitch | `MapScreen`, `HazardMapView` | 2 | S |
 | ☐ | Events for the view load 350 ms after a pan and every 60 s | `LiveMapModel` | 2 | U |
-| ☐ | Stream: resumes with `Last-Event-ID`; 45 s of silence is dead; backoff 5–60 s with jitter or `Retry-After` | `ServerSentEvents`, `LiveStream` | 1 | U |
+| ☑ | Stream: resumes with `Last-Event-ID`; 45 s of silence is dead | `ServerSentEvents`, `LiveStream` | 1 | U |
+| ☐ | Stream: connects again after 5–60 s with jitter, or after `Retry-After` | `LiveMapModel` | 2 | U |
 | ☐ | `ready` and `reset` reload; patches in place only at zoom 6+ and untruncated; over 50 a second becomes one reload | `LiveMapModel` | 2 | U |
 | ☐ | Markers: severity sets shape, size and colour; kind sets fill; extreme pulses | `HazardMarker`, `MarkerShape` | 2 | S |
 | ☐ | Server clusters below zoom 6, ours from 6; hazards and conflicts apart; ash, resolved and selected never join | `HazardMapView`, `MapAnnotations` | 2 | U |
@@ -51,6 +52,7 @@ Differences agreed on purpose are in the design's table, not here. File names ar
 | ☐ | Heat: density grid below zoom 6, dots from 6 | `DetectionOverlay`, `Detections` | 4 | S |
 | ☐ | Flights: at most four 5° cells, else "zoom in"; every 60 s; stop in the background | `Flights`, `Aircraft` | 4 | U |
 | ☐ | Conflicts: own snapshot and clusters | `MapScreen` | 4 | U |
+| ☐ | Conflicts: deaths on the map and deaths without a place, never added together (ADR 46) | `ConflictDeaths`, `MapScreen` | 4 | U |
 | ☐ | Ash: never clustered | `Ash` | 4 | U |
 | ☐ | Bases: loaded once; a failure waits 60 s | `Bases` | 4 | U |
 | ☐ | Historic: grid below zoom 8, then at most 1,000 chips and dots | `Historic` | 4 | U |

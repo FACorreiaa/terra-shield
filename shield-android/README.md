@@ -44,4 +44,10 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :core:map:connectedDebugAndroidTest :app:
 - Start an Android 9 emulator with `-gpu host -feature GLESDynamicVersion`, or it has no OpenGL ES 3.0.
 - The size-change test needs room for 900 × 600 dp. On a small emulator, first run `adb shell wm density 380`.
 
+`LocalApiTest` needs the local API above, with events in its database, and is skipped unless you ask for it:
+
+```bash
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.localApi=true
+```
+
 Maestro flows start in Phase 2, with the first path worth following.

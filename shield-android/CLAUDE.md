@@ -2,7 +2,7 @@
 
 Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shield`; the product is **Evenwatch**.
 
-**Status:** Phase 1. The app opens on the map; there is no data on it yet. `spikes/` is Phase 0's throwaway code: Phase 2 takes the sheet and the markers from it, then deletes it.
+**Status:** Phase 1 is done. The app opens on the map, and `EventRepository` loads events, sources and live changes; no screen uses it yet. `spikes/` is Phase 0's throwaway code: Phase 2 takes the sheet and the markers from it, then deletes it.
 
 ## Commands
 
@@ -13,7 +13,7 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 
 ## Modules
 
-`:app`, `:core:model` (plain Kotlin), `:core:designsystem` (tokens, theme), `:core:map` (MapLibre behind `MapSurface`), `:core:screenshot` (tests only), `:feature:monitor`. What may depend on what: `build-logic/convention/src/main/kotlin/com/fernandocorreia/shield/buildlogic/ModuleGraph.kt`.
+`:app`, `:core:model` (plain Kotlin), `:core:api` (generated from `openapi.yaml` in each build), `:core:network` (OkHttp, errors, the event stream), `:core:data` (repositories: the only way to our API for a feature), `:core:designsystem` (tokens, theme), `:core:map` (MapLibre behind `MapSurface`), `:core:screenshot` (tests only), `:feature:monitor`. What may depend on what: `build-logic/convention/src/main/kotlin/com/fernandocorreia/shield/buildlogic/ModuleGraph.kt`.
 
 ## Sources of truth
 
@@ -45,6 +45,8 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 - **Device tests** run on every connected device. Set `ANDROID_SERIAL` to your own emulator. On Android 9 it needs `-gpu host -feature GLESDynamicVersion`.
 - **Java methods.** `core:model` compiles against the full JDK, which has methods that Android 9 lacks. Lint doesn't read that module; `checkApiLevel`, part of `check`, does.
 - **Event type.** `type` is an open string (ADR 18). An unknown one becomes `other`, never an error.
+- **Generated client.** The generator can't read some of `openapi.yaml`, so `core/api/build.gradle.kts` rewrites those places first and counts them. When a count is wrong, look at what changed in the contract before you change the number.
+- **No Accept header for `application/geo+json`** on `/v1/events`: the server then answers another shape.
 - **Dates** from Go may carry nanoseconds or no fraction at all.
 - **Application id** `com.fernandocorreia.shield` can never change once a build is on Play.
 - **Stale iPhone copy.** Do not port error texts that say "Shield", or the cluster hint that says "Zooms in".
