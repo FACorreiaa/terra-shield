@@ -1,7 +1,9 @@
 package com.fernandocorreia.shield.core.data
 
+import android.util.Log
 import com.fernandocorreia.shield.core.api.endpoint.EventsApi
 import com.fernandocorreia.shield.core.api.endpoint.SourcesApi
+import com.fernandocorreia.shield.core.model.EventDetail
 import com.fernandocorreia.shield.core.model.EventQuery
 import com.fernandocorreia.shield.core.model.HazardType
 import com.fernandocorreia.shield.core.model.LiveUpdate
@@ -12,8 +14,10 @@ import com.fernandocorreia.shield.core.model.Severity
 import com.fernandocorreia.shield.core.model.Source
 import com.fernandocorreia.shield.core.network.EventStream
 import com.fernandocorreia.shield.core.network.apiCall
+import com.fernandocorreia.shield.core.network.apiCallOrNull
 import java.time.Clock
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,6 +34,8 @@ internal class ApiEventRepository(
     private val clock: Clock,
     /** Reads the answers: a burst of changes is too much work for the thread that draws. */
     private val work: CoroutineDispatcher,
+    /** Told of each record that is left out: its kind and id, never what was in it. */
+    private val log: (String) -> Unit,
 ) : EventRepository {
     @Inject
     constructor(
@@ -37,12 +43,12 @@ internal class ApiEventRepository(
         sources: SourcesApi,
         stream: EventStream,
         clock: Clock,
-    ) : this(events, sources, stream, clock, Dispatchers.Default)
+    ) : this(events, sources, stream, clock, Dispatchers.Default, { Log.w("Evenwatch", it) })
 
     override suspend fun snapshot(query: EventQuery, viewport: MapViewport): Outcome<MapSnapshot> =
         withContext(work) {
             apiCall({ list ->
-                val snapshot = list.toSnapshot()
+                val snapshot = list.toSnapshot(log)
                 // Matching again here keeps the time window exact, and agrees with how a live change is matched.
                 snapshot.copy(events = snapshot.events.filter { query.matches(it, clock.instant()) })
             }) {
@@ -68,10 +74,16 @@ internal class ApiEventRepository(
             }
         }
 
-    override suspend fun sources(): Outcome<List<Source>> =
-        withContext(work) { apiCall({ it.toSources() }) { sources.listSources() } }
+    override suspend fun detail(id: UUID): Outcome<EventDetail?> =
+        withContext(work) {
+            // Without its event there is no detail: `apiCall` makes a failure of it.
+            apiCallOrNull({ requireNotNull(it.toDetail(log)) }) { events.getEvent(id.toString()) }
+        }
 
-    override fun changes(cursor: String?): Flow<LiveUpdate> = stream.open(cursor).map { it.toUpdate() }.flowOn(work)
+    override suspend fun sources(): Outcome<List<Source>> =
+        withContext(work) { apiCall({ it.toSources(log) }) { sources.listSources() } }
+
+    override fun changes(cursor: String?): Flow<LiveUpdate> = stream.open(cursor).map { it.toUpdate(log) }.flowOn(work)
 
     /** Sorted, so the same filters always make the same address. */
     private fun list(values: List<String>) = values.sorted().joinToString(",")

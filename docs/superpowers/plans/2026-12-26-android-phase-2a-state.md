@@ -125,7 +125,7 @@ internal data class SessionState(
     val arrivals: Set<UUID> = emptySet(),
     val toast: HazardEvent? = null,
 ) {
-    /** Its source, or the whole load, is too old to call the event current. */
+    /** Its source is stale, as on iPhone. The age of the whole load is `MonitorState.dataIsStale`. */
     fun isStale(event: HazardEvent, now: Instant): Boolean
 }
 
@@ -251,7 +251,8 @@ internal sealed interface MonitorAction {
     data class MapClusterTapped(val ids: List<UUID>) : MonitorAction
     data object EmptyMapTapped : MonitorAction
     data object ClosePanel : MonitorAction
-    data object Retry : MonitorAction
+    data object ReloadMap : MonitorAction
+    data object RetryPanel : MonitorAction
     data object ToastDismissed : MonitorAction
     data class TitleFocused(val id: UUID) : MonitorAction
 }

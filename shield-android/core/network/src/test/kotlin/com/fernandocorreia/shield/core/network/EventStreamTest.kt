@@ -1,5 +1,6 @@
 package com.fernandocorreia.shield.core.network
 
+import com.fernandocorreia.shield.core.model.CursorRefused
 import com.fernandocorreia.shield.core.model.StreamOutput
 import com.fernandocorreia.shield.core.model.StreamUnavailable
 import java.io.IOException
@@ -34,7 +35,9 @@ import okio.ForwardingSource
 import okio.buffer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -116,7 +119,7 @@ class EventStreamTest {
                         object : ForwardingSource(response.body.source()) {
                             override fun read(sink: Buffer, byteCount: Long): Long = error("broken")
                         }
-                    response.newBuilder().body(source.buffer().asResponseBody()).build()
+                    response.newBuilder().body(source.buffer().asResponseBody(response.body.contentType())).build()
                 }
                 .build()
         val stream = stream(client = broken)
@@ -199,5 +202,49 @@ class EventStreamTest {
         EventSources.createFactory(client).newEventSource(Request.Builder().url(server.url("/")).build(), listener)
         assertTrue(closed.await(5, TimeUnit.SECONDS))
         assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun `a cursor the server doesn't know is told apart`() {
+        server.enqueue(MockResponse.Builder().code(400).build())
+        assertThrows<CursorRefused> { runBlocking { stream().open("old").toList() } }
+    }
+
+    /** Without a cursor there is none to drop, and connecting again at once would never end. */
+    @Test
+    fun `a refusal without a cursor is a break like any other`() {
+        server.enqueue(MockResponse.Builder().code(400).build())
+        val failure = assertThrows<IOException> { runBlocking { stream().open(null).toList() } }
+        assertTrue(failure !is CursorRefused)
+    }
+
+    /** A hotel's login page answers 200 for our server. Reading it as a stream would say that we are live. */
+    @Test
+    fun `a page is not a stream`() {
+        val received = mutableListOf<StreamOutput>()
+        server.enqueue(answer("id: 1\n\n").newBuilder().setHeader("Content-Type", "text/html").build())
+        assertThrows<IOException> { runBlocking { stream().open(null).toList(received) } }
+        assertEquals(emptyList<StreamOutput>(), received)
+    }
+
+    @Test
+    fun `a stream may name its characters`() = runBlocking {
+        val body = answer("id: 1\n\n").newBuilder().setHeader("Content-Type", "text/event-stream; charset=utf-8")
+        server.enqueue(body.build())
+        assertEquals(listOf<StreamOutput>(StreamOutput.Cursor("1")), stream().open(null).toList())
+    }
+
+    @Test
+    fun `a line that never ends breaks the stream`() {
+        server.enqueue(answer("data: " + "x".repeat(1024 * 1024) + "\n\n"))
+        assertThrows<IOException> { runBlocking { stream().open(null).toList() } }
+    }
+
+    /** OkHttp allows five calls to one server at a time, and a stream would hold one of them for ever. */
+    @Test
+    fun `the stream doesn't take a place from the other calls`() {
+        val streaming = streamingClient(client)
+        assertNotSame(client.dispatcher, streaming.dispatcher)
+        assertSame(client.connectionPool, streaming.connectionPool)
     }
 }

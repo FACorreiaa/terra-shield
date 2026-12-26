@@ -15,24 +15,30 @@ import kotlinx.serialization.Serializable
  * No change for a heartbeat, a name this build doesn't know, or data it can't read. The cursor moves all the same: the
  * map also polls, and picks up what was missed.
  */
-internal fun StreamOutput.toUpdate(): LiveUpdate =
+internal fun StreamOutput.toUpdate(log: (String) -> Unit): LiveUpdate =
     when (this) {
         is StreamOutput.Cursor -> LiveUpdate(change = null, cursor = id)
-        is StreamOutput.Message -> LiveUpdate(change = change(), cursor = id)
+        is StreamOutput.Message -> LiveUpdate(change = change(log), cursor = id)
     }
 
-private fun StreamOutput.Message.change(): LiveChange? =
+private fun StreamOutput.Message.change(log: (String) -> Unit): LiveChange? =
     when (event) {
-        "event.created" -> event()?.let(LiveChange::Created)
+        "event.created" -> event(log)?.let(LiveChange::Created)
         "event.updated",
-        "event.resolved" -> event()?.let(LiveChange::Upsert)
-        "event.removed" -> read(RemovedDto.serializer())?.let { uuid(it.id) }?.let(LiveChange::Removed)
+        "event.resolved" -> event(log)?.let(LiveChange::Upsert)
+        "event.removed" ->
+            read(RemovedDto.serializer())?.let { uuid(it.id) }.orLeftOut(log) { place }?.let(LiveChange::Removed)
         "reset" -> LiveChange.Reset
         "ready" -> LiveChange.Ready
         else -> null
     }
 
-private fun StreamOutput.Message.event(): HazardEvent? = read(EventDto.serializer())?.toEvent()
+private fun StreamOutput.Message.event(log: (String) -> Unit): HazardEvent? =
+    read(EventDto.serializer()).orLeftOut(log) { place }?.toEvent(log)
+
+/** Which message, for the log. */
+private val StreamOutput.Message.place
+    get() = "$event at $id"
 
 private fun <T> StreamOutput.Message.read(type: DeserializationStrategy<T>): T? =
     try {

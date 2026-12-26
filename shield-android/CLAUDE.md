@@ -2,7 +2,7 @@
 
 Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shield`; the product is **Evenwatch**.
 
-**Status:** Phase 1 is done. The app opens on the map, and `EventRepository` loads events, sources and live changes; no screen uses it yet. `spikes/` is Phase 0's throwaway code: Phase 2 takes the sheet and the markers from it, then deletes it.
+**Status:** Phase 1 and part 2a are done. The app opens on the map. `MonitorModel` (`feature/monitor/.../state`) loads the events, follows the stream and holds the selection; no screen uses it yet. `spikes/` is Phase 0's throwaway code: Phase 2 takes the sheet and the markers from it, then deletes it.
 
 ## Commands
 

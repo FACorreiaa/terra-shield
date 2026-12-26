@@ -39,6 +39,7 @@ class ContractTest {
             "sources.json" to ListSources200ResponseDto.serializer(),
             "event-detail-cyclone.json" to EventDetailDto.serializer(),
             "event-detail-revisions.json" to EventDetailDto.serializer(),
+            "event-detail-dora.json" to EventDetailDto.serializer(),
             "countries.json" to ListCountries200ResponseDto.serializer(),
             "country-summary.json" to CountrySummaryDto.serializer(),
             "aircraft.json" to AircraftListDto.serializer(),

@@ -76,8 +76,8 @@ internal enum class BackStep { ClosePanel, LowerSheet }
 | State | The list says |
 |---|---|
 | nothing loaded yet | Loading events… |
-| failed, nothing loaded | the failure's message, Retry |
-| failed, with data | the message and Retry above the list, which stays |
+| failed, nothing loaded | the failure's message, Retry (`ReloadMap`) |
+| failed, with data | the message and Retry (`ReloadMap`) above the list, which stays |
 | no event, no cluster | No active events in this view from covered sources. / Absence of data is not safety. Official warnings come from national services. / Zoom out |
 | only clusters | 40 events are grouped on the map. Tap a circle to list them. |
 | events and clusters | the rows, then: 40 events are also grouped on the map. Tap a circle to list them. |
@@ -93,7 +93,7 @@ internal enum class BackStep { ClosePanel, LowerSheet }
 - Create: `.../feature/monitor/list/{ClusterAreaPanel,Places}.kt`
 - Test: `.../feature/monitor/list/{PlacesTest,ClusterAreaPanelTest}.kt`
 
-- [ ] **Step 1: Failing tests:** "40 events here"; "Spain", "Spain and Portugal", "Spain, Portugal and France", "Spain, Portugal, France and 2 more", most events first, with the country's English name from `Locale`; "Showing the 100 most severe of 240. Zoom in for all." when it is cut; a failure with Retry; "Zoom in here" frames the cluster's box, widened 1.4 times and at least 1°, and closes the list; the close button's label is "Close the list".
+- [ ] **Step 1: Failing tests:** "40 events here"; "Spain", "Spain and Portugal", "Spain, Portugal and France", "Spain, Portugal, France and 2 more", most events first, with the country's English name from `Locale`; "Showing the 100 most severe of 240. Zoom in for all." when it is cut; a failure with Retry (`RetryPanel`); "Zoom in here" frames the cluster's box, widened 1.4 times and at least 1°, and closes the list; the close button's label is "Close the list".
 - [ ] **Step 2: Run, port `ClusterAreaView.swift`, run again.** Expected: FAIL, then PASS. **Commit** `android: cluster list`.
 
 ### Task 4: The detail
@@ -125,7 +125,7 @@ internal fun sharedAddress(event: HazardEvent, source: Source?): String? // null
 - [ ] **Step 1: `PlaceWordsTest` and `DetailActionsTest`:** "Portugal, Spain"; "Off the coast of Chile, 38 km"; no country and no note gives no line. The link is the event's address, else the source's, else null, and a withdrawn event's is always the source's. Share sends the event's address, else the source's, with the title as its subject; with neither there is no Share button, as on iPhone.
 - [ ] **Step 2: `EventDetailPanelTest`,** with the four detail fixtures:
   - The order of the parts is that of `EventDetailView.swift`: header, notices, severity, state, times, summary, figures, forecast track, still map, "Show on map", source, "Also reported by", timeline, disclaimer, Share.
-  - `Loading` shows what the list already knew. `Failed` keeps it, with Retry for the history.
+  - `Loading` shows what the list already knew. `Failed` keeps it, with Retry (`RetryPanel`) for the history.
   - `Gone` adds its notice on top without moving the scroll position. Stale likewise.
   - A related report shows its progress in its own row, opens in place, and moves TalkBack's focus to the new title once.
   - Screenshots: earthquake, Dora, an official warning, a withdrawn event; font scales 1 and 2.

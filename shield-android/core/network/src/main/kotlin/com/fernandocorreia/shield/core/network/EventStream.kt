@@ -1,5 +1,6 @@
 package com.fernandocorreia.shield.core.network
 
+import com.fernandocorreia.shield.core.model.CursorRefused
 import com.fernandocorreia.shield.core.model.EventStreamDecoder
 import com.fernandocorreia.shield.core.model.StreamOutput
 import com.fernandocorreia.shield.core.model.StreamUnavailable
@@ -17,6 +18,7 @@ import okhttp3.Request
 import okhttp3.Response
 
 private const val OK = 200
+private const val BAD_REQUEST = 400
 private const val TOO_MANY_REQUESTS = 429
 private const val UNAVAILABLE = 503
 
@@ -28,7 +30,8 @@ constructor(@param:StreamingClient private val client: OkHttpClient, @ApiBaseUrl
 
     /**
      * One connection for each collection, resumed after [cursor]. Ends when the server closes it; fails with
-     * [StreamUnavailable] when the server refuses it for now, and with another [IOException] when it breaks.
+     * [StreamUnavailable] when the server refuses it for now, with [CursorRefused] when it refuses [cursor], and with
+     * another [IOException] when it breaks.
      */
     public fun open(cursor: String?): Flow<StreamOutput> = callbackFlow {
         val request =
@@ -59,17 +62,26 @@ constructor(@param:StreamingClient private val client: OkHttpClient, @ApiBaseUrl
 
     /** Until the server closes the stream, or [send] says that nobody listens any more. */
     private fun Response.read(cursor: String?, send: (StreamOutput) -> Boolean) {
-        when (code) {
-            OK -> Unit
-            TOO_MANY_REQUESTS,
-            UNAVAILABLE -> throw StreamUnavailable(code, headers.retryAfter())
-            else -> throw IOException("The stream answered $code")
-        }
+        refusal(cursor)?.let { throw it }
         val decoder = EventStreamDecoder(cursor)
         val source = body.source()
         while (!source.exhausted()) {
             val output = decoder.feed(source.readByte())
             if (output != null && !send(output)) return
         }
+    }
+}
+
+/** Null for a stream. */
+private fun Response.refusal(cursor: String?): IOException? {
+    val type = body.contentType()
+    return when {
+        code == TOO_MANY_REQUESTS || code == UNAVAILABLE -> StreamUnavailable(code, headers.retryAfter())
+        // The cursor is all that a request of ours can have wrong.
+        code == BAD_REQUEST && cursor != null -> CursorRefused()
+        code != OK -> IOException("The stream answered $code")
+        // A hotel's login page also answers 200.
+        type?.type != "text" || type.subtype != "event-stream" -> IOException("The stream answered with $type")
+        else -> null
     }
 }

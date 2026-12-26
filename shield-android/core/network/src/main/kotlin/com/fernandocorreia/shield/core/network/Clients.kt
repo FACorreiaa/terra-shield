@@ -4,6 +4,7 @@ import com.fernandocorreia.shield.core.api.ApiJson
 import java.io.File
 import java.time.Duration
 import okhttp3.Cache
+import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -39,9 +40,18 @@ private fun checkEvents(chain: Interceptor.Chain): Response {
     return chain.proceed(request.newBuilder().header("Cache-Control", "max-age=0").build())
 }
 
-/** Shares its connections with [client]. */
+/**
+ * Shares its connections with [client], but not its queue: OkHttp allows five calls to one server at a time, and a
+ * stream would hold one of them for as long as the app is open.
+ */
 internal fun streamingClient(client: OkHttpClient): OkHttpClient =
-    client.newBuilder().cache(null).readTimeout(streamPatience).callTimeout(Duration.ZERO).build()
+    client
+        .newBuilder()
+        .dispatcher(Dispatcher())
+        .cache(null)
+        .readTimeout(streamPatience)
+        .callTimeout(Duration.ZERO)
+        .build()
 
 internal fun shieldRetrofit(baseUrl: String, client: OkHttpClient): Retrofit =
     Retrofit.Builder()

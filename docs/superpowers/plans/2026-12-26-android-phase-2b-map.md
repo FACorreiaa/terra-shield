@@ -200,7 +200,7 @@ public interface MapSurface {
 - Modify: `shield-android/{README.md,CLAUDE.md,docs/parity-checklist.md}`, `docs/BACKLOG.md`
 
 **Interfaces:**
-- Consumes: `MonitorState`, `MonitorAction`, `MonitorViewModel` (2a); `MapSurface`
+- Consumes: `MonitorState`, `MonitorAction`, `MonitorViewModel` (2a); `MapSurface`. Markers fade by `SessionState.isStale`, which looks only at the event's source; the capsule shows the age of the whole load by `MonitorState.dataIsStale`
 - Produces: `@Composable fun MonitorRoute(map: MapSurface)`, which `:app` calls; `internal fun MonitorScreen(state: MonitorState, onAction: (MonitorAction) -> Unit, map: MapSurface, now: Instant)`; `internal fun capsuleState(state: MonitorState, now: Instant): CapsuleState`
 
 - [ ] **Step 1: `CapsuleStateTest`,** one case per row, words as in `MapScreen.swift`:
@@ -211,8 +211,8 @@ public interface MapSurface {
 | live | Updated 12 s ago | filled, ok; read aloud as "Live" |
 | polling, fresh | Updated 40 s ago | ring, ok |
 | no answer for three polls | Last update 4 min ago | ring, warning |
-| offline with data | Offline · showing data from 14:20 UTC | ring, muted; Retry |
-| offline without data | Offline | ring, muted; Retry |
+| offline with data | Offline · showing data from 14:20 UTC | ring, muted; Retry (`ReloadMap`) |
+| offline without data | Offline | ring, muted; Retry (`ReloadMap`) |
 | another failure with data | Updated 2 min ago | ring, danger |
 | another failure without data | No data yet | ring, danger |
 

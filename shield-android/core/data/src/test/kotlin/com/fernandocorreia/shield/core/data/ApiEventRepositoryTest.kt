@@ -102,15 +102,16 @@ class ApiEventRepositoryTest {
             }
         val repository = repository(server, work)
 
-        suspend fun assertGivesWorkAway(body: String, ask: suspend () -> Unit) {
+        suspend fun assertGivesWorkAway(answer: MockResponse, ask: suspend () -> Unit) {
             val before = given
-            server.enqueue(json(body))
+            server.enqueue(answer)
             ask()
             assertTrue(given > before)
         }
-        assertGivesWorkAway(fixture("events.json")) { repository.snapshot(EventQuery(), MapViewport.World) }
-        assertGivesWorkAway(fixture("sources.json")) { repository.sources() }
-        assertGivesWorkAway("id: 1\n\n") { repository.changes(null).collect() }
+        assertGivesWorkAway(json(fixture("events.json"))) { repository.snapshot(EventQuery(), MapViewport.World) }
+        assertGivesWorkAway(json(fixture("sources.json"))) { repository.sources() }
+        val stream = json("id: 1\n\n").newBuilder().setHeader("Content-Type", "text/event-stream").build()
+        assertGivesWorkAway(stream) { repository.changes(null).collect() }
     }
 
     @Test

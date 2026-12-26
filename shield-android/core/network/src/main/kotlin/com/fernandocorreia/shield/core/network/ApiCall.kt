@@ -17,6 +17,7 @@ import kotlinx.serialization.SerializationException
 import okhttp3.Headers
 import retrofit2.Response
 
+private const val NOT_FOUND = 404
 private const val TOO_MANY_REQUESTS = 429
 private const val SERVER_ERROR = 500
 private const val UNAVAILABLE = 503
@@ -44,6 +45,13 @@ public suspend fun <T : Any, R> apiCall(map: (T) -> R, block: suspend () -> Resp
         // SerializationException is one of these.
         Outcome.Failed(wentWrong)
     }
+
+/** Like [apiCall], for one thing by its id: null when the server doesn't have it (404). */
+public suspend fun <T : Any, R : Any> apiCallOrNull(map: (T) -> R, block: suspend () -> Response<T>): Outcome<R?> {
+    var missing = false
+    val outcome = apiCall(map) { block().also { missing = it.code() == NOT_FOUND } }
+    return if (missing) Outcome.Ok(null) else outcome
+}
 
 private fun refusal(response: Response<*>): LoadFailure {
     val status = response.code()

@@ -80,10 +80,13 @@
     - [x] App, checks and map (`docs/superpowers/plans/2026-12-25-android-phase-1a-app.md`)
     - [x] Data and live stream (`docs/superpowers/plans/2026-12-25-android-phase-1b-data.md`)
     - [ ] Left from the 1a review: tell MapLibre when memory runs low (`MapView.onLowMemory`); module graph also checks `api` edges and keeps `:core:screenshot` out of `:app`; `verifyReleaseManifest` before every release build, not only in `check`; CI builds `minified`; detekt reports a misspelt rule of our own
-    - [ ] Left from the 1b review. In A2: a refused cursor (400) must not be retried for ever; an answer on the stream that isn't an event stream is a failure; a limit on the length of a line; the stream gets its own OkHttp dispatcher; log what can't be read, as iPhone does; open only http and https links; an unknown country relation should not read as "in"
+    - [x] Left from the 1b review, done in 2a: a refused cursor (400) must not be retried for ever; an answer on the stream that isn't an event stream is a failure; a limit on the length of a line; the stream gets its own OkHttp dispatcher; log what can't be read, as iPhone does; open only http and https links; an unknown country relation should not read as "in"
     - [ ] Before the first build on Play: take `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, which MapLibre adds, out of the manifest, and let `verifyReleaseManifest` check it
     - [x] iPhone and Android: `since` is sent only with resolved events, so the 60 s poll can get a 304
   - [ ] A2 Live map, first build on Play internal testing. Plans: `superpowers/plans/2026-12-26-android-phase-2{a,b,c}-*.md`. With the first screen that loads events, check on `minified` that R8 keeps the API's classes
+    - [x] 2a: the live state, without a screen
+    - [ ] Left from the 2a review, all small: nothing is asked before the map says what it shows (today `ready` can ask for the whole world first), and coming back after a failed first load reloads at once; one published value when a cluster replaces an open event; connect again at once after a refused cursor; a link with an unencoded space is dropped
+    - [ ] iPhone: without a stream, an open event that is withdrawn is never marked (Android asks for it once it leaves the list)
   - [ ] A3 Filters, countries, search (needs B1)
   - [ ] A4 Layers and replay
   - [ ] A5 Sidebar layout

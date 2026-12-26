@@ -38,6 +38,7 @@ internal fun json(body: String): MockResponse =
 internal fun repository(
     server: MockWebServer,
     work: CoroutineDispatcher = Dispatchers.Default,
+    log: (String) -> Unit = {},
 ): EventRepository {
     val address = server.url("/").toString()
     val client = OkHttpClient()
@@ -48,5 +49,5 @@ internal fun repository(
             .addConverterFactory(ApiJson.tolerant.asConverterFactory("application/json".toMediaType()))
             .build()
     val clock = Clock.fixed(now.plusMillis(340), ZoneOffset.UTC)
-    return ApiEventRepository(api.create(), api.create(), EventStream(client, address), clock, work)
+    return ApiEventRepository(api.create(), api.create(), EventStream(client, address), clock, work, log)
 }

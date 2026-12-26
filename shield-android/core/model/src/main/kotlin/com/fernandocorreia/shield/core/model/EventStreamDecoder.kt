@@ -1,6 +1,7 @@
 package com.fernandocorreia.shield.core.model
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 
 /** What the stream sent. */
 public sealed interface StreamOutput {
@@ -12,6 +13,9 @@ public sealed interface StreamOutput {
      */
     public data class Cursor(val id: String) : StreamOutput
 }
+
+/** Far more than an event ever needs. */
+private const val BLOCK_LIMIT = 1024 * 1024
 
 /**
  * The WHATWG event-stream parser, fed one byte at a time: a port of ServerSentEvents.swift. OkHttp's own reader says
@@ -32,7 +36,9 @@ public class EventStreamDecoder(lastEventId: String? = null) {
     private val data = mutableListOf<String>()
     private var blockId = lastEventId
     private var blockHasId = false
+    private var blockBytes = 0
 
+    /** Throws an [IOException] when a block passes 1 MiB without an end: this isn't our stream. */
     public fun feed(byte: Byte): StreamOutput? {
         val endsCrLf = afterCarriageReturn && byte == LF
         afterCarriageReturn = byte == CR
@@ -40,6 +46,7 @@ public class EventStreamDecoder(lastEventId: String? = null) {
             endsCrLf -> null
             byte == LF || byte == CR -> endLine()
             else -> {
+                if (++blockBytes > BLOCK_LIMIT) throw IOException("The stream sent a block without an end")
                 line.write(byte.toInt())
                 null
             }
@@ -78,6 +85,7 @@ public class EventStreamDecoder(lastEventId: String? = null) {
         event = ""
         data.clear()
         blockHasId = false
+        blockBytes = 0
         return output
     }
 
