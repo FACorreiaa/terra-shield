@@ -28,7 +28,8 @@ Differences agreed on purpose are in the design's table, not here. File names ar
 | ☐ | Capsule: live dot, ring while polling, age, offline and replay states, progress, Ask button | `MapScreen` | 2 | S |
 | ☐ | Controls: Layers, Replay, World, Refresh; the Layers menu stays open while switching | `MapScreen` | 4 | M |
 | ☐ | Sheet: measured peek, medium, large; never dismissed; map usable through medium | `MapSheet` | 2 | M |
-| ☐ | A selection lifts peek to medium; search opens large and goes back | `MapSheet`, `MapScreen` | 3 | M |
+| ☐ | A selection lifts peek to medium | `MapSheet` | 2 | U |
+| ☐ | Search opens the sheet at large, and it goes back after | `MapSheet`, `MapScreen` | 3 | M |
 | ☐ | Error, empty, truncated and coverage notices | `EmptyState`, `CoverageNotice` | 2 | U |
 | ☐ | List: by severity, then recency; own sections for conflicts and ash; clustered events only counted | `EventList` | 2 | U |
 | ☐ | Stat strip counts, and its cells filter | `StatStrip` | 3 | M |
