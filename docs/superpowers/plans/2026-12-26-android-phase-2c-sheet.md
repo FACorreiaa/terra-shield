@@ -102,6 +102,7 @@ internal enum class BackStep { ClosePanel, LowerSheet }
 - Create: `.../feature/monitor/detail/{EventDetailPanel,SeverityBlock,KeyFigures,ForecastTrack,RelatedReports,Timeline,PlaceWords,DetailActions}.kt`
 - Create: `shield-android/core/map/src/main/kotlin/com/fernandocorreia/shield/core/map/MapStill.kt`
 - Create: `shield-android/feature/monitor/src/main/res/drawable/header_{precipitation,wildfire}.xml`, from the two SVG files in `shield-apple/Shield/Assets.xcassets`
+- Modify, because they implement `MapSurface`: `FlatMap.kt`, `MainActivityTest.kt`
 - Test: `.../feature/monitor/detail/{PlaceWordsTest,DetailActionsTest,EventDetailPanelTest}.kt`; device: `.../core/map/MapStillTest.kt`
 
 **Interfaces:**
@@ -129,7 +130,7 @@ internal fun sharedAddress(event: HazardEvent, source: Source?): String? // null
   - A related report shows its progress in its own row, opens in place, and moves TalkBack's focus to the new title once.
   - Screenshots: earthquake, Dora, an official warning, a withdrawn event; font scales 1 and 2.
 - [ ] **Step 3: Run, port, run again.** Expected: FAIL, then PASS. "Show on map" takes the sheet to medium and frames `geometry.frame(around = centroid)` once it rests.
-- [ ] **Step 4: `MapStillTest`** on both Androids: the picture of Dora's cone has the area's colour on both sides of ±180°; leaving the panel before it is ready cancels it; without a network the panel shows the canvas colour and the marker, and no error. The marker is drawn by Compose over the centre.
+- [ ] **Step 4: `MapStillTest`** on both Androids: the picture of Dora's cone has the area's colour on both sides of ±180°; leaving the panel before it is ready cancels it; without a network the panel shows the canvas colour and the marker, and no error. The marker is drawn by Compose over the centre, and `MapCredit` in the picture's corner: at large, the sheet covers the map's own credit.
 - [ ] **Step 5: Links** open with `ACTION_VIEW`. With no app to open them, a short message says so.
 - [ ] **Step 6: Commit** `android: event detail`.
 

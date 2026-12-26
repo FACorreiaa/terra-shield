@@ -26,7 +26,8 @@
 
 - `Projection.getVisibleCoordinateBounds` gives north, east, south, west, and does not wrap: around Fiji, east 189 and west 169. It covers the whole view, also under panels.
 - A line from 175 to 185 is drawn on both sides of ±180°. From 175 to −175 it goes the long way round, so every shape is unwrapped first.
-- At the smallest zoom a portrait phone shows about 174° of longitude, not the whole world. The iPhone does the same.
+- At the smallest zoom a portrait phone shows about 174° of longitude, not the whole world.
+- 900 px of bottom inset at zoom 6 moves the whole view's bounds from 42.6–34.6 to 41.1–32.8. The part left free is 41.1–36.3, inside the first.
 
 ## Review Focus
 
@@ -97,6 +98,7 @@ public fun MarkerArt.size(): Dp // 28 dp times the severity's scale, 1.15 more w
 - Modify: `shield-android/core/map/src/main/kotlin/com/fernandocorreia/shield/core/map/{MapSurface,MapHost}.kt`
 - Create: `.../core/map/{MapContent,MarkerLayer,MarkerImages,PlacedMarkers}.kt`
 - Test: `.../core/map/{PlacedMarkersTest,ViewportTest}.kt`; device: `.../core/map/{MapHostTest,MarkerLayerTest}.kt`
+- Modify, because they implement `MapSurface`: `FlatMap.kt` in `feature:monitor`'s tests, `MainActivityTest.kt` in `:app`
 - Uses: the spike's `MapHost.kt` and `MarkerBitmaps.kt`
 
 **Interfaces:**
@@ -132,7 +134,7 @@ public interface MapSurface {
 
 - [ ] **Step 1: `ViewportTest`** on a pure function from MapLibre's four edges and zoom to `MapViewport`: Fiji (north 3.4, east 189, south −35.4, west 169, zoom 4) gives a box from 169 to −171 at zoom 5; the smallest zoom (85.1, 87.2, −85.1, −87.2, 0.9) gives −87.2 to 87.2 at zoom 1; 400° of longitude give the whole world.
 - [ ] **Step 2: `PlacedMarkersTest`** on the pure step from `MapContent` and zoom to features: below zoom 6 server clusters are obstacles; draw order is clusters, then resolved, then severity, the selected one last; a cluster of ours contains the ids that `layoutMarkers` gave it; an arrival is left out while the overlay draws it.
-- [ ] **Step 3: Run, implement, run again.** `./gradlew :core:map:testDebugUnitTest`. Expected: FAIL, then PASS. The layout runs on `Dispatchers.Default` in one job that a newer camera rest or content cancels. Images are made on demand and kept by `MarkerArt` or `ClusterArt`.
+- [ ] **Step 3: Run, implement, run again.** `./gradlew :core:map:testDebugUnitTest`. Expected: FAIL, then PASS. The layout runs on `Dispatchers.Default` in one job that a newer camera rest or content cancels. Images are made on demand and kept by `MarkerArt` or `ClusterArt`. After a rest that only the insets caused, the viewport is sent when the free part (`getVisibleRegion(false)`) is not inside the box last sent; otherwise each selection that lifts the sheet would load again.
 - [ ] **Step 4: Device tests** in `MarkerLayerTest`, on both Androids:
 
 | Case | Expected |
@@ -142,11 +144,13 @@ public interface MapSurface {
 | tap 60 dp from anything | `EmptyTapped` |
 | tap a server cluster, and one of ours | the cluster; its ids |
 | 500 events replaced while the camera moves | after rest, only the new ones; no image is missing |
-| the insets change | `ViewportChanged` is not sent for that alone |
+| the insets grow | no `ViewportChanged`: what is left free was loaded already |
+| the map is moved under a tall sheet, then the insets shrink | one `ViewportChanged` |
 
 - [ ] **Step 5: `frame`:** on a device, a box across ±180° ends centred on 180 in the free part, not on 0. It waits for a gesture to end, as the insets do.
-- [ ] **Step 6: Memory.** `MapHost` passes `onTrimMemory` and `onLowMemory` on to `MapView.onLowMemory` through `ComponentCallbacks2`, and unregisters in `onDestroy`.
-- [ ] **Step 7: Run `./gradlew :core:map:check`** and the device tests. Expected: PASS. **Commit** `android: live markers`.
+- [ ] **Step 6: The opening view.** The map opens at its smallest zoom, centred on longitude 10 as `worldRegion` is on iPhone (today it is longitude 0, zoom 1). `frame(GeoBox.World)` goes back there; 2c's "Zoom out" uses it. Device test: after a pan to Fiji, it is centred on 10 again.
+- [ ] **Step 7: Memory.** `MapHost` passes `onTrimMemory` and `onLowMemory` on to `MapView.onLowMemory` through `ComponentCallbacks2`, and unregisters in `onDestroy`.
+- [ ] **Step 8: Run `./gradlew :core:map:check`** and the device tests. Expected: PASS. **Commit** `android: live markers`.
 
 ### Task 4: Areas, tracks and cones
 
