@@ -12,7 +12,8 @@ its [privacy details](https://developer.apple.com/app-store/app-privacy-details/
   it and submit the build for review. Change the text here, not in App Store Connect: the next release overwrites it.
 - One text serves iPhone, iPad and Mac, in `en-GB`, the app record's language. It describes the Apple app only, so it
   leaves out what only the web has (saved regions, alerts) and what no visitor can see (the widget, front line changes).
-- There is no `release_notes.txt`: Apple has no "What's New" for a first version. Add it with the second.
+- `release_notes.txt` is the "What's New" text, which Apple requires for an update. Rewrite it for every release. fastlane
+  leaves it out for a platform's first version, where Apple has none.
 - `support_url.txt` points at `/support`, which must be live in production before a submission (section 4).
 - The line about the replay record's start (13 December 2026) can go after 13 March 2027, when the record fills the
   90 days.
@@ -97,8 +98,12 @@ change both together, and again when another AI provider is switched on (ADR 40)
       one), iPad 13-inch (2064 × 2752) and Mac (2880 × 1800), uploaded in App Store Connect. A new set needs real data with
       the credits visible, or the Sample data badge (DESIGN §15), and does not lead with the conflicts layer (ADR 27).
       `fastlane/screenshots/` is a live switch too: create it only with the final images.
-- [ ] **The first release:** run "Apple release" by hand with lane `hotfix` and version `1.0`. Not `release`: that one asks
-      for a phased rollout, and Apple phases updates only, never an app's first version. Use `release` from 1.0.1 on.
+- [x] **The first release on iPhone and iPad** (live 2026-12-25): "Apple release", lane `hotfix`, version `1.0`. Not
+      `release`: that one asks for a phased rollout, and Apple phases updates only, never an app's first version. Use
+      `release` from 1.0.1 on.
+- [ ] **The first release on the Mac:** submitted with 1.0 on 2026-12-23, but on 2026-12-28 the store still offered the Mac
+      only the iPad app. Until a Mac version is live, release with platform `ios`, and send the Mac on its own with lane
+      `hotfix` and platform `macos`, in case Apple counts its first version separately.
 - [ ] **The store link on the website:** once 1.0 is live, add the listing in
       `shield-app-web/apps/web/src/features/landing/StoreBadges.tsx` and deploy the web to production.
 - [ ] **External TestFlight** (S4.2), which has its own review.

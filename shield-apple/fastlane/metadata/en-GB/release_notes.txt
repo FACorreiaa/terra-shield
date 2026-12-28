@@ -1,0 +1,1 @@
+New app icon and logo. The conflicts layer now shows estimated deaths, and says whose losses they are when the data does. Smaller fixes.
