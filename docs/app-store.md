@@ -99,11 +99,11 @@ change both together, and again when another AI provider is switched on (ADR 40)
       the credits visible, or the Sample data badge (DESIGN §15), and does not lead with the conflicts layer (ADR 27).
       `fastlane/screenshots/` is a live switch too: create it only with the final images.
 - [x] **The first release on iPhone and iPad** (live 2026-12-25): "Apple release", lane `hotfix`, version `1.0`. Not
-      `release`: that one asks for a phased rollout, and Apple phases updates only, never a platform's first version. Use
+      `release`: that one asks for a phased rollout, and Apple phases updates only, never an app's first version. Use
       `release` from 1.0.1 on.
 - [ ] **The first release on the Mac:** submitted with 1.0 on 2026-12-23, but on 2026-12-28 the store still offered the Mac
       only the iPad app. Until a Mac version is live, release with platform `ios`, and send the Mac on its own with lane
-      `hotfix` and platform `macos`.
+      `hotfix` and platform `macos`, in case Apple counts its first version separately.
 - [ ] **The store link on the website:** once 1.0 is live, add the listing in
       `shield-app-web/apps/web/src/features/landing/StoreBadges.tsx` and deploy the web to production.
 - [ ] **External TestFlight** (S4.2), which has its own review.
