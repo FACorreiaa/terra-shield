@@ -1,5 +1,6 @@
-# Evenwatch iOS + macOS release pipeline (BACKLOG S3.9). Every lane builds and uploads twice:
-# iPhone/iPad, then the Mac. Pattern: apps/aaru/.github/workflows/release-apple.yml.
+# Evenwatch iOS + macOS release pipeline (BACKLOG S3.9). Every lane builds and uploads twice,
+# iPhone/iPad, then the Mac, unless a manual run picks one platform.
+# Pattern: apps/aaru/.github/workflows/release-apple.yml.
 #   "CI apple" green on main -> TestFlight builds of Evenwatch Beta (beta lane, internal)
 #   manual dispatch          -> App Store release or hotfix, gated by the GitHub environment
 #                               "app-store" (give it a required reviewer)
@@ -33,6 +34,12 @@ on:
         description: Marketing version (e.g. 1.0); empty keeps the current one
         required: false
         type: string
+      platform:
+        description: Platform to ship; pick one while iOS and macOS are at different versions
+        required: true
+        type: choice
+        options: [all, ios, macos]
+        default: all
 
 concurrency:
   group: apple-release
@@ -101,7 +108,7 @@ jobs:
 
   release:
     if: github.event_name == 'workflow_dispatch'
-    name: App Store (${{ inputs.lane }})
+    name: App Store (${{ inputs.lane }}, ${{ inputs.platform }})
     runs-on: macos-15
     timeout-minutes: 150 # two archives and two uploads
     environment: app-store
@@ -119,7 +126,7 @@ jobs:
           working-directory: shield-apple
 
       - name: Fastlane ${{ inputs.lane }}
-        run: bundle exec fastlane ${{ inputs.lane }} ${{ inputs.version != '' && format('version:{0}', inputs.version) || '' }}
+        run: bundle exec fastlane ${{ inputs.lane }} ${{ inputs.version != '' && format('version:{0}', inputs.version) || '' }} platform:${{ inputs.platform }}
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

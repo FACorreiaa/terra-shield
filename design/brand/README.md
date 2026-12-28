@@ -10,7 +10,7 @@
 | `evenwatch/lockup.svg` | Transparent globe + reticle above two-tone `EVENWATCH` wordmark | `BrandLockup.imageset` (768×768 RGBA), web `brand/lockup.webp` & `brand/lockup-576.webp` |
 | `evenwatch/og.svg` | 1200×630 Open Graph social card on `#080E1A` | web `brand/og.png` (RGB no alpha) |
 
-Continents, wildfire flame, cyclone spiral, and the `EVENWATCH` wordmark were vector-traced from `source-concept.jpg` with `potrace`, paired with exact geometric reticle arcs, graticule, seismic rings, warning triangle, and cluster dots adapted for dark `#080E1A` surfaces. Export RGB icons via `rsvg-convert` + `ffmpeg -pix_fmt rgb24` so App Store icons carry no alpha channel. Android uses density-bucketed PNGs (`drawable-{mdpi..xxxhdpi}`) inside the adaptive icon's `66dp` safe zone to keep the vector path compact and avoid lint/API-28 clipping issues.
+Continents, wildfire flame, cyclone spiral, and the `EVENWATCH` wordmark were vector-traced from `source-concept.jpg` with `potrace`, paired with exact geometric reticle arcs, graticule, seismic rings, warning triangle, and cluster dots adapted for dark `#080E1A` surfaces. Export RGB icons via `rsvg-convert` + `ffmpeg -pix_fmt rgb24` so App Store icons carry no alpha channel, and the lockup WebPs with `cwebp -q 92`. The Android foreground is `mark.svg` at 0.65 of the 1024 canvas, centred. Android uses density-bucketed PNGs (`drawable-{mdpi..xxxhdpi}`) inside the adaptive icon's `66dp` safe zone to keep the vector path compact and avoid lint/API-28 clipping issues.
 
 `owl.png` is the mascot, made with Gemini and chosen by the owner (2026-12-23). It was cut out of its dark background, and
 the post under the log removed because the picture's edge cut through it; nothing else is changed. The apps use it as it
