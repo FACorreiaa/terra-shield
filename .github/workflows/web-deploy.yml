@@ -67,7 +67,7 @@ jobs:
           ref: ${{ env.SHA }}
           persist-credentials: false
 
-      - uses: voidzero-dev/setup-vp@v1.23.1
+      - uses: voidzero-dev/setup-vp@v1.23.3
         if: steps.secrets.outputs.ready == 'true'
         with:
           working-directory: shield-app-web
