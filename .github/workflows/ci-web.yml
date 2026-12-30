@@ -12,6 +12,8 @@ on:
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
       - "shield-android/core/map/src/main/assets/basemap.json"
+      - "shield-android/core/designsystem/src/main/kotlin/com/fernandocorreia/shield/core/designsystem/Glyphs.gen.kt"
+      - "shield-android/core/designsystem/src/main/assets/licenses/lucide.txt"
       - ".github/workflows/ci-web.yml"
   pull_request:
     branches: [main]
@@ -21,6 +23,8 @@ on:
       - "design/tokens.json"
       - "scripts/generate-tokens.mjs"
       - "shield-android/core/map/src/main/assets/basemap.json"
+      - "shield-android/core/designsystem/src/main/kotlin/com/fernandocorreia/shield/core/designsystem/Glyphs.gen.kt"
+      - "shield-android/core/designsystem/src/main/assets/licenses/lucide.txt"
       - ".github/workflows/ci-web.yml"
 
 concurrency:
@@ -167,6 +171,14 @@ jobs:
         run: >-
           ../../node_modules/.bin/vpx ./tools/export-basemap.ts
           ../../../shield-android/core/map/src/main/assets/basemap.json --check
+
+      # Android draws the web's icons, from the same Lucide version.
+      - name: Android's glyphs match lucide-react
+        working-directory: shield-app-web/apps/web
+        run: >-
+          ../../node_modules/.bin/vpx ./tools/export-glyphs.ts
+          ../../../shield-android/core/designsystem/src/main/kotlin/com/fernandocorreia/shield/core/designsystem/Glyphs.gen.kt
+          ../../../shield-android/core/designsystem/src/main/assets/licenses/lucide.txt --check
 
   # Smoke test against the production build, API mocked per test.
   e2e:

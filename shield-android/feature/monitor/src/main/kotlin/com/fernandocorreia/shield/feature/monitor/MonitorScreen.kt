@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.fernandocorreia.shield.core.designsystem.ShieldSpace
+import com.fernandocorreia.shield.core.map.MapContent
 import com.fernandocorreia.shield.core.map.MapInsets
 import com.fernandocorreia.shield.core.map.MapSurface
 
@@ -19,7 +20,7 @@ import com.fernandocorreia.shield.core.map.MapSurface
 @Composable
 fun MonitorScreen(map: MapSurface, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize()) {
-        map.Content(MapInsets(), Modifier.fillMaxSize())
+        map.Content(MapContent(), MapInsets(), {}, Modifier.fillMaxSize())
         MapCredit(
             Modifier.align(Alignment.BottomStart)
                 .windowInsetsPadding(

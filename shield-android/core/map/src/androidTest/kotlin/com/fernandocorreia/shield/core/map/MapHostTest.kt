@@ -45,7 +45,7 @@ class MapHostTest {
         makeTheMap()
         rule.setContent {
             Box {
-                host.Content(insets, Modifier.fillMaxSize())
+                host.Content(MapContent(), insets, {}, Modifier.fillMaxSize())
                 Box(Modifier.size(48.dp).semantics { contentDescription = BESIDE })
             }
         }
@@ -99,15 +99,15 @@ class MapHostTest {
     fun insetsWaitForTheCamera() {
         val destination = LatLng(42.0, 8.0)
         onMain { host.map?.animateCamera(CameraUpdateFactory.newLatLngZoom(destination, 4.0), 4_000) }
-        rule.waitUntil(2_000) { onMain { host.moving } }
+        rule.waitUntil(2_000) { onMain { host.camera.moving } }
         insets = MapInsets(bottom = 600)
         rule.waitForIdle()
         Thread.sleep(1_000)
-        assertTrue("the map still moves", onMain { host.moving })
+        assertTrue("the map still moves", onMain { host.camera.moving })
         assertEquals(0.0, bottomPadding(), 0.0)
 
         rule.waitUntil(10_000) { bottomPadding() > 0 }
-        rule.waitUntil(2_000) { onMain { !host.moving } }
+        rule.waitUntil(2_000) { onMain { !host.camera.moving } }
         assertEquals(600.0, bottomPadding(), 1.0)
         val end = checkNotNull(onMain { host.center })
         assertEquals(destination.latitude, end.latitude, 0.01)
@@ -123,8 +123,8 @@ class MapHostTest {
         makeTheMap()
         onMain { rule.activity.setContentView(host.view) }
         rule.waitUntil(START) { onMain { host.ready } }
-        onMain { host.setInsets(MapInsets()) }
-        rule.waitUntil(5_000) { onMain { !host.moving } }
+        onMain { host.camera.setInsets(MapInsets()) }
+        rule.waitUntil(5_000) { onMain { !host.camera.moving } }
         assertEquals(0.0, bottomPadding(), 0.0)
     }
 

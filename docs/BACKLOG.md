@@ -74,17 +74,19 @@
 ### Later phases
 - **Phase 2 — Web, now first to launch (ADR 22, owner 2026-11-19):** React + TypeScript (Vite+) + MapLibre GL JS 6 in `shield-app-web/`, on the same API (ADR 19). It launches before the App Store and gates S3.9a. Hosted on **Cloudflare** (Worker via `wrangler`, Aaru's `web-deploy.yml` pattern; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). API hostname chosen by the owner when the web app is done.
 - **Phase 3 — Personal monitoring:** follow countries/regions, saved filters, APNs push (reuse `norviq-backend-v2/internal/platform/push/`), "what changed in 24h", optional sign-in with **Apple + Google + Email** (norviq `internal/auth` pattern; map, countries and detail keep working signed out per App Store 5.1.1(v); Apple ships with Google per 4.8; `DELETE /v1/me` for account deletion). Owner confirmed 2026-11-16: no accounts in the MVP.
-- **Phase 4 — Android (started 2026-12-24, owner; ADR 45):** Kotlin + Compose + MapLibre Native in `shield-android/`, mirroring the iPhone app. Design: `docs/superpowers/specs/2026-12-24-android-app-design.md`. What is left: `shield-android/docs/parity-checklist.md`.
+- **Phase 4 — Android (started 2026-12-24, ADR 45; paused by the owner 2026-12-30, see `docs/HANDOFF.md`):** Kotlin + Compose + MapLibre Native in `shield-android/`, mirroring the iPhone app. Design: `docs/superpowers/specs/2026-12-24-android-app-design.md`. What is left: `shield-android/docs/parity-checklist.md`.
   - [x] A0 Documents and spikes (`docs/superpowers/plans/2026-12-24-android-phase-0.md`; results in `shield-android/docs/spikes/`)
   - [ ] A1 Foundation
     - [x] App, checks and map (`docs/superpowers/plans/2026-12-25-android-phase-1a-app.md`)
     - [x] Data and live stream (`docs/superpowers/plans/2026-12-25-android-phase-1b-data.md`)
-    - [ ] Left from the 1a review: tell MapLibre when memory runs low (`MapView.onLowMemory`); module graph also checks `api` edges and keeps `:core:screenshot` out of `:app`; `verifyReleaseManifest` before every release build, not only in `check`; CI builds `minified`; detekt reports a misspelt rule of our own
+    - [ ] Left from the 1a review: module graph also checks `api` edges and keeps `:core:screenshot` out of `:app`; `verifyReleaseManifest` before every release build, not only in `check`; CI builds `minified`; detekt reports a misspelt rule of our own
     - [x] Left from the 1b review, done in 2a: a refused cursor (400) must not be retried for ever; an answer on the stream that isn't an event stream is a failure; a limit on the length of a line; the stream gets its own OkHttp dispatcher; log what can't be read, as iPhone does; open only http and https links; an unknown country relation should not read as "in"
     - [ ] Before the first build on Play: take `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, which MapLibre adds, out of the manifest, and let `verifyReleaseManifest` check it
     - [x] iPhone and Android: `since` is sent only with resolved events, so the 60 s poll can get a 304
   - [ ] A2 Live map, first build on Play internal testing. Plans: `superpowers/plans/2026-12-26-android-phase-2{a,b,c}-*.md`. With the first screen that loads events, check on `minified` that R8 keeps the API's classes
     - [x] 2a: the live state, without a screen
+    - [ ] 2b: the map. Tasks 1 to 3 of 6 are merged (#216): icons, marker and cluster drawing, and markers, clusters, taps and camera in `:core:map`. Left: areas and tracks, motion and TalkBack, and the screen that shows live events
+    - [ ] 2c: the sheet, with the list and the detail
     - [ ] Left from the 2a review, all small: nothing is asked before the map says what it shows (today `ready` can ask for the whole world first), and coming back after a failed first load reloads at once; one published value when a cluster replaces an open event; connect again at once after a refused cursor; a link with an unencoded space is dropped
     - [ ] iPhone: without a stream, an open event that is withdrawn is never marked (Android asks for it once it leaves the list)
   - [ ] A3 Filters, countries, search (needs B1)

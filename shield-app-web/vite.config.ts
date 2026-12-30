@@ -127,6 +127,8 @@ export default defineConfig({
           "import/no-nodejs-modules": "off",
           "node/no-process-env": "off",
           "node/no-sync": "off",
+          // Contradicts unicorn/prefer-top-level-await; it is for published packages.
+          "node/no-top-level-await": "off",
         },
         plugins: ["node"],
       },

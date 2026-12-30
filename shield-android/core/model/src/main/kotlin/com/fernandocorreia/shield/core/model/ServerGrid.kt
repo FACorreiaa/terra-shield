@@ -1,6 +1,8 @@
 package com.fernandocorreia.shield.core.model
 
 import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.pow
@@ -23,13 +25,17 @@ internal object ServerGrid {
 }
 
 private const val FULL_TURN = 360
+private const val QUARTER_TURN = 90
 
 /** Web Mercator: 0 at 180° west, 1 at 180° east. Not wrapped. */
-internal fun mercatorX(longitude: Double): Double = longitude / FULL_TURN + 1.0 / 2
+public fun mercatorX(longitude: Double): Double = longitude / FULL_TURN + 1.0 / 2
 
 /** Web Mercator: 0 at the northern edge, 1 at the southern one. */
-internal fun mercatorY(latitude: Double): Double {
+public fun mercatorY(latitude: Double): Double {
     val limit = GeoBox.MERCATOR_LATITUDE_LIMIT
     val sine = sin(Math.toRadians(latitude.coerceIn(-limit, limit)))
     return 1.0 / 2 - ln((1 + sine) / (1 - sine)) / (2 * 2 * PI)
 }
+
+/** The latitude at [y] of [mercatorY]. */
+public fun mercatorLatitude(y: Double): Double = QUARTER_TURN - FULL_TURN * atan(exp((y - 1.0 / 2) * 2 * PI)) / PI

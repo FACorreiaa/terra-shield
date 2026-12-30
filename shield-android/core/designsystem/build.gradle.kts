@@ -1,9 +1,14 @@
 plugins {
     id("shield.core")
     id("shield.compose")
+    id("shield.screenshot")
 }
 
-dependencies { testImplementation(libs.kotlinx.serialization.json) }
+dependencies {
+    api(project(":core:model"))
+    testImplementation(project(":core:screenshot"))
+    testImplementation(libs.kotlinx.serialization.json)
+}
 
 // TokensTest compares the generated Kotlin with its source.
 val tokens = rootProject.file("../design/tokens.json")

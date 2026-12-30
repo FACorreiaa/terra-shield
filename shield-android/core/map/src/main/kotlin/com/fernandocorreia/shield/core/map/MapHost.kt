@@ -1,6 +1,8 @@
 package com.fernandocorreia.shield.core.map
 
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -16,9 +18,13 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.savedstate.SavedStateRegistryOwner
 import com.fernandocorreia.shield.core.designsystem.ShieldColors
 import com.fernandocorreia.shield.core.model.Coordinate
+import com.fernandocorreia.shield.core.model.GeoBox
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -53,19 +59,23 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
     internal var map: MapLibreMap? = null
         private set
 
-    internal var moving = false
+    internal var markers: MarkerLayer? by mutableStateOf(null)
         private set
 
-    private var insets = MapInsets()
+    internal val camera: MapCamera
 
-    /** Null until the first time: a restored camera brings back padding that nobody here asked for. */
-    private var applied: MapInsets? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var content = MapContent()
+    private var onEvent: (MapEvent) -> Unit = {}
 
     init {
         MapLibre.getInstance(context) // before anything else of MapLibre's
+        val (start, startZoom) = MapCamera.OPENING
         val options =
             MapLibreMapOptions.createFromAttributes(context)
-                .camera(CameraPosition.Builder().target(START).zoom(START_ZOOM).build())
+                .camera(
+                    CameraPosition.Builder().target(LatLng(start.latitude, start.longitude)).zoom(startZoom).build()
+                )
                 .rotateGesturesEnabled(false)
                 .tiltGesturesEnabled(false)
                 .compassEnabled(false)
@@ -75,50 +85,48 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
         mapView = MapView(context, options)
         mapView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         mapView.addOnDidFailLoadingMapListener { errors += it }
+        camera =
+            MapCamera(
+                mapView,
+                onMove = { markers?.cancel() },
+                onRest = { markers?.show(content) },
+                onViewport = { onEvent(MapEvent.ViewportChanged(it)) },
+            )
         val style = context.assets.open("basemap.json").bufferedReader().use { it.readText() }
         mapView.getMapAsync { map ->
             this.map = map
-            map.addOnCameraMoveStartedListener { moving = true }
-            map.addOnCameraIdleListener {
-                moving = false
-                applyInsets()
-            }
-            map.setStyle(Style.Builder().fromJson(style)) { ready = true }
-            applyInsets()
+            camera.attach(map)
+            map.setStyle(Style.Builder().fromJson(style)) { addMarkers(context, map, it) }
         }
     }
 
+    private fun addMarkers(context: Context, map: MapLibreMap, style: Style) {
+        markers = MarkerLayer(context, scope, map, style).also { if (!camera.moving) it.show(content) }
+        map.addOnMapClickListener { at ->
+            markers?.let { onEvent(it.tapped(at)) }
+            true
+        }
+        ready = true
+    }
+
     @Composable
-    override fun Content(insets: MapInsets, modifier: Modifier) {
+    override fun Content(content: MapContent, insets: MapInsets, onEvent: (MapEvent) -> Unit, modifier: Modifier) {
         AndroidView({ mapView }, modifier)
-        SideEffect { setInsets(insets) }
+        SideEffect {
+            this.onEvent = onEvent
+            setContent(content)
+            camera.setInsets(insets)
+        }
     }
 
-    internal fun setInsets(insets: MapInsets) {
-        this.insets = insets
-        applyInsets()
+    private fun setContent(content: MapContent) {
+        if (content == this.content) return
+        this.content = content
+        // A moving map shows it when it rests.
+        if (!camera.moving) markers?.show(content)
     }
 
-    /**
-     * Moves the map's centre to the middle of what the panels leave free, once any gesture or camera move has ended: in
-     * the middle of one it would stop it short.
-     */
-    private fun applyInsets() {
-        val map = map ?: return
-        // Compared with what was asked, not with the camera's padding: that comes back rounded, so it would never
-        // match,
-        // and each move ends in another idle.
-        if (moving || insets == applied) return
-        applied = insets
-        map.moveCamera(
-            CameraUpdateFactory.paddingTo(
-                insets.left.toDouble(),
-                insets.top.toDouble(),
-                insets.right.toDouble(),
-                insets.bottom.toDouble(),
-            )
-        )
-    }
+    override fun frame(box: GeoBox, minimumSpan: Double): Unit = camera.frame(box, minimumSpan)
 
     /** Forgets the tiles kept from earlier. For the test that opens the app as on a new phone without a network. */
     public fun clearTileCache(onDone: () -> Unit) {
@@ -132,10 +140,22 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
             )
     }
 
+    /** MapLibre doesn't listen itself. */
+    private val memory =
+        object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) = mapView.onLowMemory()
+
+            @Deprecated("Android calls onTrimMemory instead since version 14.")
+            override fun onLowMemory() = mapView.onLowMemory()
+
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        }
+
     override fun onCreate(owner: LifecycleOwner) {
         val registry = (owner as? SavedStateRegistryOwner)?.savedStateRegistry
         mapView.onCreate(registry?.consumeRestoredStateForKey(SAVED))
         registry?.registerSavedStateProvider(SAVED) { Bundle().also(mapView::onSaveInstanceState) }
+        mapView.context.applicationContext.registerComponentCallbacks(memory)
     }
 
     override fun onStart(owner: LifecycleOwner): Unit = mapView.onStart()
@@ -146,11 +166,13 @@ public class MapHost(context: Context) : MapSurface, DefaultLifecycleObserver {
 
     override fun onStop(owner: LifecycleOwner): Unit = mapView.onStop()
 
-    override fun onDestroy(owner: LifecycleOwner): Unit = mapView.onDestroy()
+    override fun onDestroy(owner: LifecycleOwner) {
+        mapView.context.applicationContext.unregisterComponentCallbacks(memory)
+        scope.cancel()
+        mapView.onDestroy()
+    }
 
     private companion object {
         const val SAVED = "map"
-        const val START_ZOOM = 1.0
-        val START = LatLng(20.0, 0.0)
     }
 }
