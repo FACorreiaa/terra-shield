@@ -38,6 +38,7 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 
 - **Heartbeat.** The stream's heartbeat is an `id`-only line. `okhttp-sse` reports nothing for it and does not advance the id. Use our own reader.
 - **Basemap.** `core/map/src/main/assets/basemap.json` is generated from the web's `basemapStyle.ts` (`tools/export-basemap.ts` there); CI web fails when it is stale. Never edit it.
+- **Icons.** `Glyphs.gen.kt` is Lucide's path data, written by the web's `tools/export-glyphs.ts`; CI web fails when it is stale. To use another icon, add its name there. Apple's symbols may not be used on Android.
 - **Zoom.** The API counts zoom in 256 px tiles and MapLibre in 512 px, so send `floor(zoom) + 1`.
 - **Map insets.** Compare new insets with the last ones applied, never with `cameraPosition.padding`: that comes back rounded, and the map then corrects itself for ever.
 - **MapLibre first.** `MapLibre.getInstance` runs before any MapLibre object is made. Use `android-sdk-opengl`; the default build needs Vulkan. Its native library can't load on the JVM, so tests that aren't device tests put a flat colour behind `MapSurface`.

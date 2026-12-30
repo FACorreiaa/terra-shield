@@ -5,7 +5,8 @@
 //                                                          severity / kind / hazard-type mappings)
 //   shield-app-web/apps/web/src/styles/tokens.gen.css     (Tailwind theme)
 //   shield-app-web/apps/web/src/design/tokens.gen.ts      (for what is drawn without CSS)
-//   shield-android/core/designsystem/.../Tokens.gen.kt    (colours, space, radius, alpha, motion, type)
+//   shield-android/core/designsystem/.../Tokens.gen.kt    (colours, space, radius, alpha, motion, type,
+//                                                          severity / hazard-type mappings)
 // and fails when a pair in `contrastPairs` is under its minimum (WCAG 2.x contrast).
 //
 //   node scripts/generate-tokens.mjs           write
@@ -309,6 +310,7 @@ K('package com.fernandocorreia.shield.core.designsystem')
 K()
 for (const i of ['ui.graphics.Color', 'ui.text.TextStyle', 'ui.text.font.FontWeight', 'ui.unit.Dp', 'ui.unit.dp', 'ui.unit.sp'])
   K(`import androidx.compose.${i}`)
+for (const i of ['HazardType', 'Severity']) K(`import com.fernandocorreia.shield.core.model.${i}`)
 ktObject('ShieldColors', '', [
   ...tokensOf(t.colors).map(([k, v]) => [camel(k), 'Color', argb(v.dark)]),
   ...sevKeys.map((k) => [`severity${cap(k)}`, 'Color', argb(t.severity[k].dark)]),
@@ -327,6 +329,29 @@ ktObject('ShieldType', "Type scale (DESIGN.md §7) in the phone's own font. `sp`
   Object.entries(t.type.scale).map(([k, v]) => [k, 'TextStyle',
     `TextStyle(fontSize = ${ktSp(v.size)}, fontWeight = FontWeight.${{ regular: 'Normal', medium: 'Medium', semibold: 'SemiBold', bold: 'Bold' }[v.weight]}, letterSpacing = ${ktSp(v.tracking)}${v.digits === 'monospaced' ? ', fontFeatureSettings = "tnum"' : ''})`,
   ]))
+K()
+K('/** [y] down and [blur] around, in [color] with its opacity (DESIGN.md §8). */')
+K('public class Shadow(public val y: Dp, public val blur: Dp, public val color: Color)')
+ktObject('ShieldElevation', '', tokensOf(t.elevation).map(([k, v]) => [camel(k), 'Shadow', `Shadow(${v.y}.dp, ${v.blur}.dp, ${argb(v.color)}.copy(alpha = ${v.opacity}f))`]))
+// An icon that shield-app-web's tools/export-glyphs.ts doesn't write fails the Kotlin build.
+const ktWhen = (doc, receiver, name, type, cases) => {
+  K()
+  K(`/** ${doc} */`)
+  K(`public val ${receiver}.${name}: ${type}`)
+  K('    get() =')
+  K('        when (this) {')
+  for (const [k, value] of cases) K(`            ${receiver}.${cap(camel(k))} -> ${value}`)
+  K('        }')
+}
+K()
+K('/** The four marker shapes: severity is never colour alone (DESIGN.md §4). */')
+K('public enum class SeverityShape {')
+for (const k of sevKeys) K(`    ${cap(t.severity[k].shape)},`)
+K('}')
+ktWhen('Severity sets the marker\'s shape.', 'Severity', 'shape', 'SeverityShape', sevKeys.map((k) => [k, `SeverityShape.${cap(t.severity[k].shape)}`]))
+ktWhen('Its size, as a multiple of a moderate marker\'s.', 'Severity', 'markerScale', 'Float', sevKeys.map((k) => [k, `${t.severity[k].markerScale}f`]))
+ktWhen('And its colour.', 'Severity', 'color', 'Color', sevKeys.map((k) => [k, `ShieldColors.severity${cap(k)}`]))
+ktWhen('The icon of a type (DESIGN.md §6).', 'HazardType', 'glyph', 'Glyph', tokensOf(t.hazardType).map(([k, v]) => [k, `Glyphs.${camel(v.webIcon)}`]))
 out.set(
   join(root, 'shield-android/core/designsystem/src/main/kotlin/com/fernandocorreia/shield/core/designsystem/Tokens.gen.kt'),
   kt.join('\n') + '\n',

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fernandocorreia.shield.core.model.Severity
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -37,6 +38,24 @@ class TokensTest {
         assertEquals(0.14f, ShieldAlpha.hairlineStrong)
         assertEquals(240, ShieldMotion.standard)
         assertEquals(0.86f, ShieldMotion.springDamping)
+    }
+
+    @Test
+    fun `severity sets shape, size and colour`() {
+        Severity.entries.forEach { severity ->
+            val token = source["severity"][severity.wire]
+            assertEquals(token["shape"].jsonPrimitive.content, severity.shape.name.lowercase())
+            assertEquals(token["markerScale"].jsonPrimitive.float, severity.markerScale)
+            assertEquals(token["dark"].jsonPrimitive.content, hex(severity.color))
+        }
+    }
+
+    @Test
+    fun `a shadow keeps its offset, blur and strength`() {
+        val token = source["elevation"]["marker"]
+        assertEquals(token["y"].jsonPrimitive.float.dp, ShieldElevation.marker.y)
+        assertEquals(token["blur"].jsonPrimitive.float.dp, ShieldElevation.marker.blur)
+        assertEquals(token["opacity"].jsonPrimitive.float, ShieldElevation.marker.color.alpha, 0.01f)
     }
 
     @Test

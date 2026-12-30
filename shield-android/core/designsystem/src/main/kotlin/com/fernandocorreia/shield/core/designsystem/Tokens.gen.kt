@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fernandocorreia.shield.core.model.HazardType
+import com.fernandocorreia.shield.core.model.Severity
 
 public object ShieldColors {
     public val canvas: Color = Color(0xFF080E1A)
@@ -86,3 +88,71 @@ public object ShieldType {
     public val meta: TextStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp, fontFeatureSettings = "tnum")
     public val micro: TextStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp)
 }
+
+/** [y] down and [blur] around, in [color] with its opacity (DESIGN.md §8). */
+public class Shadow(public val y: Dp, public val blur: Dp, public val color: Color)
+
+public object ShieldElevation {
+    public val floating: Shadow = Shadow(8.dp, 24.dp, Color(0xFF000000).copy(alpha = 0.35f))
+    public val marker: Shadow = Shadow(1.dp, 3.dp, Color(0xFF000000).copy(alpha = 0.5f))
+}
+
+/** The four marker shapes: severity is never colour alone (DESIGN.md §4). */
+public enum class SeverityShape {
+    Circle,
+    Diamond,
+    Triangle,
+    Octagon,
+}
+
+/** Severity sets the marker's shape. */
+public val Severity.shape: SeverityShape
+    get() =
+        when (this) {
+            Severity.Minor -> SeverityShape.Circle
+            Severity.Moderate -> SeverityShape.Diamond
+            Severity.Severe -> SeverityShape.Triangle
+            Severity.Extreme -> SeverityShape.Octagon
+        }
+
+/** Its size, as a multiple of a moderate marker's. */
+public val Severity.markerScale: Float
+    get() =
+        when (this) {
+            Severity.Minor -> 0.8f
+            Severity.Moderate -> 1f
+            Severity.Severe -> 1.15f
+            Severity.Extreme -> 1.3f
+        }
+
+/** And its colour. */
+public val Severity.color: Color
+    get() =
+        when (this) {
+            Severity.Minor -> ShieldColors.severityMinor
+            Severity.Moderate -> ShieldColors.severityModerate
+            Severity.Severe -> ShieldColors.severitySevere
+            Severity.Extreme -> ShieldColors.severityExtreme
+        }
+
+/** The icon of a type (DESIGN.md §6). */
+public val HazardType.glyph: Glyph
+    get() =
+        when (this) {
+            HazardType.Earthquake -> Glyphs.activity
+            HazardType.Wildfire -> Glyphs.flame
+            HazardType.Flood -> Glyphs.waves
+            HazardType.Storm -> Glyphs.cloudLightning
+            HazardType.TropicalCyclone -> Glyphs.tornado
+            HazardType.Volcano -> Glyphs.mountain
+            HazardType.Drought -> Glyphs.sunDim
+            HazardType.Heat -> Glyphs.thermometerSun
+            HazardType.Cold -> Glyphs.thermometerSnowflake
+            HazardType.HeavyRain -> Glyphs.cloudRain
+            HazardType.Wind -> Glyphs.wind
+            HazardType.SnowIce -> Glyphs.snowflake
+            HazardType.Tsunami -> Glyphs.wavesArrowUp
+            HazardType.Other -> Glyphs.triangleAlert
+            HazardType.Conflict -> Glyphs.crosshair
+            HazardType.VolcanicAsh -> Glyphs.cloudFog
+        }

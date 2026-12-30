@@ -6,11 +6,24 @@ The work list is `docs/BACKLOG.md`. This file says only where a piece of work st
 
 ## Android
 
-*Written 2026-12-29 at `main` = `d217033`.*
+*Written 2026-12-30 on branch `android/phase-2b`, from `main` = `ea986cc`.*
 
 **Goal:** the same behaviour as the iPhone app. `shield-android/docs/parity-checklist.md` lists it row by row, and phase A1 to A8 in `docs/BACKLOG.md` is the order.
 
-**Where it stopped:** Phase 1 and part 2a are merged. The app opens on the map, and the live state is built and tested, but no screen uses it yet.
+**Where it stopped:** Phase 1 and part 2a are merged. Part 2b, the map, is in progress on `android/phase-2b`. Its tasks, as numbered in the plan:
+
+- [x] 1. Glyphs and marker tokens
+- [ ] 2. Marker and cluster drawing
+- [ ] 3. Markers, clusters, viewport and taps on the map
+- [ ] 4. Areas, tracks and cones
+- [ ] 5. What moves, and what TalkBack reads
+- [ ] 6. The screen
+
+Decided while building 2b, where the plan was silent or wrong:
+
+- `MarkerArt` has a state (live, stale, resolved) in place of `muted`: iPhone and web put a clock on stale markers and a check on resolved ones.
+- A marker's shadow is the `elevation.marker` token, as on the web, not the 0.45 written in `HazardMarker.swift`.
+- The shares in a cluster's ring have no gaps between them, on iPhone or the web, so they add up to 360°.
 
 **Next, in this order:**
 
