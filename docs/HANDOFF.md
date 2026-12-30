@@ -13,7 +13,7 @@ The work list is `docs/BACKLOG.md`. This file says only where a piece of work st
 **Where it stopped:** Phase 1 and part 2a are merged. Part 2b, the map, is in progress on `android/phase-2b`. Its tasks, as numbered in the plan:
 
 - [x] 1. Glyphs and marker tokens
-- [ ] 2. Marker and cluster drawing
+- [x] 2. Marker and cluster drawing
 - [ ] 3. Markers, clusters, viewport and taps on the map
 - [ ] 4. Areas, tracks and cones
 - [ ] 5. What moves, and what TalkBack reads
