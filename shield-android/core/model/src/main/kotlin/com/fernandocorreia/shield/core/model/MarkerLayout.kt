@@ -1,10 +1,7 @@
 package com.fernandocorreia.shield.core.model
 
 import java.util.UUID
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.log10
@@ -119,7 +116,7 @@ private class Bubble(override val x: Double, override val y: Double, val radius:
 private class PlacedCluster(val members: List<Placed>, val x: Double, val y: Double) {
     fun toCluster(world: Double) =
         MarkerCluster(
-            Coordinate(latitudeOf(y / world), longitudeOf(x / world)),
+            Coordinate(mercatorLatitude(y / world), longitudeOf(x / world)),
             members.first().point.group,
             members.map { it.point },
         )
@@ -203,5 +200,3 @@ private const val FULL_TURN = 360
 private const val HALF_TURN = 180
 
 private fun longitudeOf(x: Double) = x * FULL_TURN - HALF_TURN
-
-private fun latitudeOf(y: Double) = HALF_TURN / 2 - FULL_TURN * atan(exp((y - 1.0 / 2) * 2 * PI)) / PI

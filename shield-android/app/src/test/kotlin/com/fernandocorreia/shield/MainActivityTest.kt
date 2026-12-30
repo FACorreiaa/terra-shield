@@ -12,8 +12,11 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fernandocorreia.shield.core.designsystem.ShieldColors
+import com.fernandocorreia.shield.core.map.MapContent
+import com.fernandocorreia.shield.core.map.MapEvent
 import com.fernandocorreia.shield.core.map.MapInsets
 import com.fernandocorreia.shield.core.map.MapSurface
+import com.fernandocorreia.shield.core.model.GeoBox
 import com.fernandocorreia.shield.feature.monitor.MonitorViewModel
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -44,7 +47,14 @@ class MainActivityTest {
     val map: MapSurface =
         object : MapSurface {
             @Composable
-            override fun Content(insets: MapInsets, modifier: Modifier) = Box(modifier.background(ShieldColors.canvas))
+            override fun Content(
+                content: MapContent,
+                insets: MapInsets,
+                onEvent: (MapEvent) -> Unit,
+                modifier: Modifier,
+            ) = Box(modifier.background(ShieldColors.canvas))
+
+            override fun frame(box: GeoBox, minimumSpan: Double) = Unit
         }
 
     @Test @Config(qualifiers = "notnight") fun systemBarIconsAreLightOnALightPhone() = assertDarkWindow()
