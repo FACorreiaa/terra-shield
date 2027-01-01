@@ -6,7 +6,8 @@
 #   beta         Beta config ("Evenwatch Beta", bundle id + .beta) -> TestFlight, internal testers
 #   release      Release config ("Evenwatch") -> App Store, phased, submitted for review
 #   hotfix       Release config -> App Store, not phased. Also for the very first version: Apple
-#                phases updates only
+#                phases updates only. Both stop at once while a version on a platform they
+#                ship is still with Apple
 #   seed_signing creates (or reissues) Shield's App Store profiles in the match repo it shares
 #                with Khepri, Aaru and ScanItNow (ADR 24). Run once before the first beta and
 #                after any entitlement change. The repo already holds the distribution and the
@@ -44,6 +45,14 @@ def release_platforms(platform)
   UI.user_error!("Not a platform: #{platform} (#{PLATFORMS.join(", ")} or all)") unless PLATFORMS.include?(platform.to_s)
   [platform.to_s]
 end
+
+# A version in one of these states is with Apple, or approved and not out yet. deliver counts
+# WAITING_FOR_REVIEW as a version it may edit: it gives that version the new number and text, and
+# only then finds that its build cannot change.
+WITH_APPLE = %w[
+  READY_FOR_REVIEW WAITING_FOR_REVIEW IN_REVIEW ACCEPTED WAITING_FOR_EXPORT_COMPLIANCE
+  PENDING_APPLE_RELEASE PENDING_DEVELOPER_RELEASE PROCESSING_FOR_DISTRIBUTION
+].freeze
 
 # deliver's name for a platform.
 def store_platform(platform)
@@ -139,6 +148,7 @@ platform :ios do
   private_lane :store_release do |options|
     platforms = release_platforms(options[:platform])
     api_key = asc_api_key
+    ensure_nothing_with_apple(api_key: api_key, platforms: platforms)
     setup_ci if is_ci
     set_marketing_version(options[:version]) if options[:version]
     bump_build_number(api_key: api_key, bundle_id: BUNDLE_ID)
@@ -168,6 +178,28 @@ platform :ios do
         }
       )
     end
+  end
+
+  # Stops a store release before anything is built or changed while a version, on any platform it
+  # ships, is still with Apple. All are checked first: a release that finds the Mac's busy after
+  # sending the iPhone's leaves the two apart.
+  private_lane :ensure_nothing_with_apple do |options|
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: options[:api_key])
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("Could not find #{BUNDLE_ID} on App Store Connect.") unless app
+
+    busy = options[:platforms].flat_map do |platform|
+      filter = { platform: Spaceship::ConnectAPI::Platform.map(platform), appVersionState: WITH_APPLE.join(",") }
+      app.get_app_store_versions(filter: filter).map do |version|
+        "#{platform} #{version.version_string} is #{version.app_version_state}"
+      end
+    end
+    next UI.success("No version is with Apple: #{options[:platforms].join(" and ")} can be released") if busy.empty?
+
+    UI.user_error!(
+      "#{busy.join("; ")}. Nothing was built or changed. Wait until it is on the App Store, " \
+      "or remove it from review in App Store Connect, then run this again."
+    )
   end
 
   # Signs, archives, and (for TestFlight) uploads one platform's build.
