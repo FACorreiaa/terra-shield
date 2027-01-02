@@ -35,6 +35,7 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 - Tests never use a real API key or a real feed.
 
 <!-- ui-rules:android -->
+
 ## Android UI rules
 
 - **Native navigation:** Use a navigation bar (3–5 destinations) and this repo's Compose navigation. NEVER put a web-style top-left logo on every screen, hide primary routes in a hamburger menu, or show tutorial tooltips on first tap.
@@ -45,6 +46,7 @@ Kotlin + Jetpack Compose port of the iPhone app. Code folders and ids say `shiel
 - **True dark mode:** Do NOT invert the light palette. Use stepped dark gray surfaces, not pure `#000` everywhere, and lower accent saturation.
 - **Offline states:** Never answer a dropped connection with a generic "Something went wrong". Show an offline indicator, keep cached content, and offer an explicit retry.
 - **Single framework era:** Match the repo's API generation. NEVER mix deprecated and current patterns, such as `LiveData` with `StateFlow`, or Material 2 with Material 3 components.
+
 <!-- /ui-rules:android -->
 
 ## Traps

@@ -129,8 +129,8 @@ Kind changes the **form** of a mark. Colour stays with severity.
   burned area it reads "Estimated from burned area; the source publishes no severity." Without
   a scale (volcanoes, landslides, defaulted to minor) it reads "The source publishes no scale;
   shown as minor until an official source rates it." An empty `sourceSeverity` shows no source label.
-- **Stale** (older than 3× the source's poll interval, from `/v1/sources`): the marker drops to
-  45% opacity and desaturates, a small clock badge appears, and rows show `warning` text "Stale · last update 3 h ago".
+- **Stale** (older than 3× the source's poll interval, from `/v1/sources`): the marker
+  desaturates and fades, but never below 3:1 against the map (owner, 2027-01-02; 45% in the code until UIX-025), a small clock badge appears, and rows show `warning` text "Stale · last update 3 h ago".
 - **Resolved** events leave the live map, unless the filter includes them (§10.6). Then they are
   faded and desaturated like a stale marker, with a `muted` checkmark badge instead of the clock,
   no pulse, and below every active marker. `ok` stays off the map. In lists, cards, history and
@@ -241,8 +241,10 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
     from medium up (owner, 2026-11-19). Focusing search opens the sheet to large.
   - *medium*: the event list for the current viewport, or the selected event / country.
   - *large*: full detail.
-- The map stays interactive at peek and medium. Saved, Alerts and Sources open from the
-  sheet's header buttons and Settings from the capsule, so there is no tab bar and the map keeps the screen.
+- The map stays interactive at peek and medium.
+- **Tab bar** (owner, 2027-01-02; not built yet, UIX-024): *Map*, *Sources* and *Settings*. *Saved* and *Alerts*
+  join it when they are built. The map's sheet rests above the bar. Until then Sources opens from the sheet's
+  header and Settings from the capsule.
 
 **macOS:** `NavigationSplitView`.
 - **Sidebar** (220–260 pt): *Monitor* (Live map), *Countries* (searchable list with active

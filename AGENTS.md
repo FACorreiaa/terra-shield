@@ -3,6 +3,7 @@
 A map of natural hazards, published as **Evenwatch**. `README.md` has the layout. Decisions are in `docs/DECISIONS.md` and the work list in `docs/BACKLOG.md`. Before you work on Android, read `shield-android/CLAUDE.md`; for the web app, `shield-app-web/AGENTS.md`.
 
 <!-- ui-rules:shared -->
+
 ## UI/UX rules
 
 These rules override default template patterns and win over this repo's `DESIGN.md`, except where a rule allows the repo's own choice. Prefer calm, restrained, utility-first interfaces over decorative chrome.
@@ -22,6 +23,7 @@ Before finishing UI work:
 - Confirm empty, loading, error, offline (mobile) and long-text states exist.
 - Confirm icon-only controls have accessibility labels and targets meet the platform minimum.
 - Report which states and breakpoints you could not verify visually.
+
 <!-- /ui-rules:shared -->
 
 ## Handoff

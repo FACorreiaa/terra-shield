@@ -381,17 +381,23 @@ Measured against the UI rules in this repo's agent files (`84222f5` on `main`). 
 
 **Done when:** Compose tests run the Accessibility Test Framework checks on every main screen in CI (target size, contrast, labels), and those screens have a golden at font scale 2. Each exception names the element and the reason.
 
-### UIX-024 · Decide whether the iPhone app gets a tab bar · OPEN, owner
+### UIX-024 · Give the iPhone app a tab bar · L
 
-**iPhone.** The rules ask for a tab bar with 3 to 5 destinations. Evenwatch has one map with a permanent sheet, and opens Saved, Alerts, Sources and Settings from buttons. Changing that is a new structure, so nothing was changed in `DESIGN.md`.
+**iPhone.** The owner decided on 2027-01-02 (ADR 47): the app gets a tab bar. Today it is one map with a permanent sheet, and Sources and Settings open from buttons. Draft for the owner's verdict: *Map*, *Sources*, *Settings*, with *Saved* and *Alerts* joining when they are built after the gate. Rule: Native navigation. Severity: visible.
 
-**Done when:** the owner has chosen, and `DESIGN.md` §8 records it: a tab bar, or the map and sheet as a dated exception.
+To settle in the mock-up: how the sheet rests above the bar at each height, and how much map is left on the smallest iPhone. iPad and Mac keep their sidebar. Android copies the result, so its shell (part 2c) should wait for it.
 
-### UIX-025 · Decide how faded stale and resolved markers may be · OPEN, owner
+**Evidence:** `shield-apple/Shield/Map/MapScreen.swift:609`, `shield-apple/Shield/Map/MapScreen.swift:367`, `shield-apple/Shield/Map/MapScreen.swift:369`.
 
-**All platforms.** These markers drop to 45% opacity, which computes to 1.9 to 2.9:1 against the map, under the 3:1 the rules ask of icons. The fade is also what says "old".
+**Done when:** the owner has approved a mock-up, every tab keeps its own `NavigationStack`, the sheet and the map's controls stay clear of the bar at the largest text size, and `DESIGN.md` no longer says "not built yet".
 
-**Done when:** the owner has chosen: a stronger fade level that reaches 3:1, or the fade as a dated exception because the clock and check badges carry the meaning.
+### UIX-025 · Weaken the fade of stale and resolved markers until they reach 3:1 · S
+
+**All platforms.** The owner decided on 2027-01-02 (ADR 47): the fade gets weaker. At 45% these markers compute to 1.9 to 2.9:1 against the map. By the severity colours alone, 3:1 needs about 46% for moderate, 54% for severe, 56% for minor and 64% for extreme, before the desaturation. Rule: Contrast. Severity: blocks use or access.
+
+**Evidence:** `design/tokens.json:245`.
+
+**Done when:** every severity, faded and desaturated, is at least 3:1 against `canvas` on all three platforms, `contrastPairs` or a marker test checks it, and the clock and check badges still tell old from current at a glance.
 
 
 ## 9. Verification
