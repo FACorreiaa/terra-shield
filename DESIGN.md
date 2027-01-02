@@ -34,8 +34,8 @@ gradients and glass.
 
 ## 2. Identity and voice
 
-- **Name:** "Evenwatch" in UI, store listing and marketing. The nav micro-label is
-  `EVENWATCH`, with the tagline `GLOBAL HAZARD INTELLIGENCE` on onboarding and About only.
+- **Name:** "Evenwatch" in UI, store listing and marketing. The nav label is
+  `Evenwatch`, with the tagline "Global hazard intelligence" on onboarding and About only.
 - **Voice:** a calm duty officer. It is factual, short and specific, and it gives times in relative + absolute
   form ("12 min ago · 14:02 UTC").
   - **Amended 2026-12-16 (owner, after a visitor's comment; web first):** the absolute time is on the
@@ -129,8 +129,8 @@ Kind changes the **form** of a mark. Colour stays with severity.
   burned area it reads "Estimated from burned area; the source publishes no severity." Without
   a scale (volcanoes, landslides, defaulted to minor) it reads "The source publishes no scale;
   shown as minor until an official source rates it." An empty `sourceSeverity` shows no source label.
-- **Stale** (older than 3× the source's poll interval, from `/v1/sources`): the marker drops to
-  45% opacity and desaturates, a small clock badge appears, and rows show `warning` text "Stale · last update 3 h ago".
+- **Stale** (older than 3× the source's poll interval, from `/v1/sources`): the marker
+  desaturates and fades, but never below 3:1 against the map (owner, 2027-01-02; 45% in the code until UIX-025), a small clock badge appears, and rows show `warning` text "Stale · last update 3 h ago".
 - **Resolved** events leave the live map, unless the filter includes them (§10.6). Then they are
   faded and desaturated like a stale marker, with a `muted` checkmark badge instead of the clock,
   no pulse, and below every active marker. `ok` stays off the map. In lists, cards, history and
@@ -155,9 +155,9 @@ no native symbol (`mountain.2.fill` stands in), and a custom symbol is allowed l
   event IDs use SF Mono.
 - **Web:** the `system-ui` stack. Bundle no proprietary fonts.
 - **Scale** (`tokens.json → type.scale`): `statHero 34` · `title 22` · `headline 17` ·
-  `body 15` · `meta 13` · `micro 11` uppercase, tracked +0.9.
-- `micro` labels (`EARTH / MONITOR`, `SOURCE`, `TIMELINE`) give the mission-control feel.
-  Use at most one per card.
+  `body 15` · `meta 13` · `micro 11`, sentence case, no added tracking.
+- `micro` is for short secondary labels (`Source`, `Timeline`), never a label above a heading.
+  Use at most one per card. (Changed 2027-01-02 with the UI rules; the code follows in UIX-004 and UIX-007.)
 - Numbers lead and words follow: **`2,481`** above `Observed events`.
 
 ---
@@ -216,7 +216,7 @@ user location (accent). The front line layer sits under everything that can be s
 hazard over a changed place always wins the tap.
 
 **Clusters:** a circle in `panel` with a 2 px ring in the **highest severity inside**, the count
-in `ink` mono, and a severity-coloured arc segment proportional to the share at that severity.
+in `ink` with tabular figures, and a severity-coloured arc segment proportional to the share at that severity.
 Tap or click zooms to the cluster's extent. Server-side clustering sets the low-zoom payload
 (DECISIONS #9).
 
@@ -233,16 +233,18 @@ empty, stale, offline, error and no-coverage** states. They are listed under eac
 ### Platform shells
 
 **iOS:** one full-screen map, always present.
-- Top: a compact status capsule (`EVENWATCH` micro-label · live dot · "Updated 30 s ago")
+- Top: a compact status capsule (`Evenwatch`, the live dot, "Updated 30 s ago")
   and below it a horizontal row of `FilterChips` (type, severity, kind, time window).
 - Bottom: an interactive **sheet with three detents**:
   - *peek* (≈ 96 pt): search field + the `StatStrip` in its compact one-line style
-    ("4 events · 1 high severity · 1 warning"); the full strip (big numbers, words below) shows
+    ("4 events, 1 high severity, 1 warning"); the full strip (big numbers, words below) shows
     from medium up (owner, 2026-11-19). Focusing search opens the sheet to large.
   - *medium*: the event list for the current viewport, or the selected event / country.
   - *large*: full detail.
-- The map stays interactive at peek and medium. Saved, Alerts and Sources open from the
-  sheet's header buttons and Settings from the capsule, so there is no tab bar and the map keeps the screen.
+- The map stays interactive at peek and medium.
+- **Tab bar** (owner, 2027-01-02; not built yet, UIX-024): *Map*, *Sources* and *Settings*. *Saved* and *Alerts*
+  join it when they are built. The map's sheet rests above the bar. Until then Sources opens from the sheet's
+  header and Settings from the capsule.
 
 **macOS:** `NavigationSplitView`.
 - **Sidebar** (220–260 pt): *Monitor* (Live map), *Countries* (searchable list with active
@@ -279,13 +281,13 @@ components, names and copy.
   `GET /v1/stream` SSE for `event.created|updated|resolved`, plus `GET /v1/fires` when the layer is
   on.
 - **Stat strip** (`StatStrip`), three cells: **Observed events** (count in view), **High
-  severity** (severe + extreme), **Official warnings**. Numbers are `statHero` mono with words
+  severity** (severe + extreme), **Official warnings**. Numbers are `statHero` with tabular figures and words
   below. Tapping a cell filters the map to that set. Next to it: the live dot + "Updated 30 s ago".
 - **List** (sheet medium / macOS sidebar list when Monitor is selected) holds the events in the
   viewport, sorted by severity then recency. Each `EventRow` shows the type glyph in its severity
   shape, the title, the kind chip, the source badge and freshness.
 - **New event** from SSE fades in on the map (`motion.arrive`). If it is severe or extreme and
-  in view, a one-line toast appears at the top ("New · Severe earthquake · M6.1 · Chile"). There is
+  in view, a one-line toast appears at the top ("New: severe earthquake, M6.1, Chile"; UIX-005 and UIX-010). There is
   no sound and no vibration (no push in the MVP).
 - **States:**
   - *Loading:* the map shows immediately, with a thin accent progress line under the capsule
@@ -303,7 +305,7 @@ components, names and copy.
   sidebar, or a long-press on the map → "Country overview".
 - **Data:** `GET /v1/countries/{iso2}/summary`.
 - **Layout (sheet large / macOS inspector, or full content pane from the Countries sidebar):**
-  1. Header: the country name (`title`), ISO code mono, and "Updated 2 min ago". Map fits the country
+  1. Header: the country name (`title`), ISO code in `meta`, and "Updated 2 min ago". Map fits the country
      bounds and dims everything outside (scrim 60%).
   2. `StatStrip`: Active · Severe+ · Official warnings.
   3. `TypeSeverityMatrix`: rows are hazard types present, columns minor → extreme. Cells are
@@ -325,9 +327,9 @@ components, names and copy.
      place + countries. On iOS large, a background matches the type, at 30% under a vignette
      (§12).
   2. **Severity row:** `SeverityBadge` (app) **and** the verbatim source value side by side,
-     under the micro-label `SEVERITY · EVENWATCH / SOURCE`.
+     under the label "Severity: Evenwatch and source".
   3. **Kind + status:** `KindChip` · status (Active / Resolved) · started, observed and
-     updated times (`meta` mono, relative + clock time, local by default; §2).
+     updated times (`meta` with tabular figures, relative + clock time, local by default; §2).
   4. **Key figures** (type-specific, from `attrs`): earthquake → magnitude (statHero),
      depth, PAGER. Cyclone → category, max wind, pressure. Wildfire → area, FRP. Flood →
      affected area. Show only what exists, and never invent a figure.
@@ -461,8 +463,8 @@ taps Locate.
   - `events.highlight` rings events like the selection ring, until the next question or any map tap.
 - **Permission** (owner, 2026-12-23; App Store guideline 5.1.2(i)). The first question waits, and a notice under the
   turns says: "Ask sends your question and what the map shows to our server and to Anthropic, whose AI model writes
-  the answer. Don't include personal details." It has a Privacy link, **Continue** and **Not now**.
-  - *Continue* sends the question and is remembered on the device. *Not now* sends nothing; what was typed stays in the
+  the answer. Don't include personal details." It has a Privacy link, **Send question** and **Not now** (UIX-009).
+  - *Send question* sends the question and is remembered on the device. *Not now* sends nothing; what was typed stays in the
     field, and the next question asks again.
   - It names every company that can answer. When another provider is switched on, it asks once more.
 - **What it is told** (the request's `context`): the view, zoom, filters, layers, selection and the open
@@ -496,8 +498,8 @@ taps Locate.
 - **Day slider:** in the Replay bar's place (under the capsule on a phone, along the map's bottom on
   desktop; one row with the phone's sheet up). Steps over published days, newest chosen. "A day
   earlier", "A day later", the range named "Front line day", the group "Front line days".
-- **Headline:** "7 places changed hands" over "5 to Russia · 2 to Ukraine · as of 15 Dec, VIINA",
-  or "No places changed hands · as of 15 Dec, VIINA". Desktop: a card under the Summary card. Phone:
+- **Headline:** "7 places changed hands" over "5 to Russia, 2 to Ukraine" with "As of 15 Dec, VIINA" on its own line,
+  or "No places changed hands" over the same date line. Desktop: a card under the Summary card. Phone:
   a row in the sheet's strip from half height up; at peek the sheet keeps its one line and the key
   stays on the map.
 - **Detail** (inspector / sheet), from the headline or a press on a changed place: "Changed hands,
