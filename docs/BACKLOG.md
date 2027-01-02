@@ -151,6 +151,249 @@
 - **Phase 5 — Layers:** licensed rain radar/precipitation, smoke, storm tracks, timeline replay, `ST_AsMVT` vector tiles, Copernicus EFFIS, cross-source merging.
 
 
+## UI/UX audit (2027-01-02)
+
+Measured against the UI rules in this repo's agent files (`84222f5` on `main`). Code was read and public pages and stored screenshots were looked at; nothing was run on a phone. Order: what blocks use or access first, then what people see, then tokens. Where a rule and `DESIGN.md` disagreed, the rule won and `DESIGN.md` was changed, so until an item here is done the code is behind the document.
+
+| Rule | Web | iPhone | Android |
+| --- | --- | --- | --- |
+| Tokens only | partly | partly | pass |
+| No starter-kit look | partly | pass | pass |
+| Stop boxing everything | pass | pass | not checked |
+| Cut badge and icon noise | pass | pass | pass |
+| Typography discipline | **no** | **no** | partly |
+| Tight, specific copy | partly | partly | pass |
+| No gratuitous gamification | pass | pass | pass |
+| Contrast | **no** | **no** | partly |
+| Customize primitives | pass | – | – |
+| Layout and responsive range | partly | – | – |
+| Full state coverage | partly | – | – |
+| Semantics and accessibility | pass | – | – |
+| Task-first navigation | pass | – | – |
+| Native navigation | – | partly | not checked |
+| Platform fidelity | – | pass | not checked |
+| Safe areas and gestures | – | partly | pass |
+| Ergonomics and targets | – | partly | partly |
+| Dynamic Type | – | partly | – |
+| Glass restraint | – | pass | – |
+| True dark mode | – | pass | pass |
+| Offline states | – | pass | **no** |
+| Single framework era | – | pass | pass |
+| Font scale | – | – | pass |
+
+**Not verified visually:**
+
+- Web: The live site may lag main: it was loaded at 320, 640 and 1280 px (11 public pages), with data as it was that minute.
+- Web: Real 200% browser zoom (640 px wide was used as its equivalent) and text-only zoom.
+- Web: Event detail, Ask, the filter sheet, alerts with rows, saved regions with rows, replay and the front line layer: read in code, not opened in the browser.
+- Web: Loading, failed, offline and not-found states: read in code only.
+- Web: The faint label contrast on the desktop inspector, whose background is a blurred translucent panel over the map.
+- Web: Keyboard tab order and focus rings in a real browser.
+- Web: Ultrawide screens: nothing wider than 1280 px was loaded.
+- iPhone: All iOS screens: the repo has no iOS screenshot goldens and no simulator was run.
+- iPhone: Dynamic Type at AX sizes: stat strip wrap, filter chips, replay bar, event rows with lineLimit(1), widget.
+- iPhone: The faint-label contrast on the iPhone sheet, whose background is a material over the map, not a flat panel.
+- iPhone: Swipe and drag conflicts between the horizontal filter chip row, the replay slider and the bottom sheet.
+- iPhone: Keyboard over the Ask composer and the search field at the medium detent.
+- iPhone: VoiceOver order and marker exploration on a device (docs/BACKLOG.md, L4 note 'Still only on an iPhone with VoiceOver').
+- iPhone: Nested borders and material-over-material where floating legends overlap the sheet.
+- Android: Anything on a device or emulator: none was run.
+- Android: The credit over real map tiles: the monitor goldens draw it on a plain canvas, so its contrast over the basemap was computed against canvas only.
+- Android: Stale and resolved markers against the basemap: the goldens draw them on the raised colour, and the contrast figures are computed against canvas.
+- Android: TalkBack on the map and the 24 dp tap reach: markers are not shown on the screen yet (backlog A2 2b).
+- Android: Predictive back, keyboard and bottom sheets: no such screens exist yet.
+
+### UIX-001 · Raise the contrast of faint label text to 4.5:1 · S
+
+**Web.** The event detail's section labels and the map snippet's caption use the faint colour at 11 px. On the panel surface that is 4.30:1, just under the 4.5:1 minimum; the token file asks only 3.0 of this pair. Rule: Contrast. Severity: blocks use or access.
+
+**Evidence:** `shield-app-web/apps/web/src/features/detail/Eyebrow.tsx:5`, `shield-app-web/apps/web/src/features/sources/SourceBadge.tsx:46`, `shield-app-web/apps/web/src/features/detail/EventMapSnippet.tsx:101`, `design/tokens.json:277`. 3 matches: `git grep -nP '(?<!:)text-faint' -- 'shield-app-web/apps/web/src' ':!*.test.*'`.
+
+**Done when:** No text uses a colour under 4.5:1 on its surface, and contrastPairs in design/tokens.json asks 4.5 of every pair used for text.
+
+### UIX-002 · Give text fields and the sheet handle a 3:1 edge · M
+
+**Web.** Text fields are marked only by a fill that is 1.23:1 against the panel, the Ask field by a 1.5:1 border, and the sheet's drag handle is 2.49:1. The rule asks 3:1 for control borders. Rule: Contrast. Severity: blocks use or access.
+
+**Evidence:** `shield-app-web/apps/web/src/features/regions/RegionForm.tsx:39`, `shield-app-web/apps/web/src/features/ask/AskComposer.tsx:91`, `shield-app-web/apps/web/src/app/shell/BottomSheet.tsx:130`, `shield-app-web/apps/web/src/features/countries/CountriesPane.tsx:88`.
+
+**Done when:** Each control's edge or fill is at least 3:1 against the surface behind it, with the pairs added to contrastPairs.
+
+### UIX-003 · Raise the contrast of faint label text to 4.5:1 · S
+
+**iPhone.** Section labels and the 'Official source' chevron use the faint colour, which is 4.30:1 on the panel surface and 3.13:1 on raised. At 11 pt this is below the 4.5:1 minimum; the token file only asks 3.0 of this pair. Rule: Contrast. Severity: blocks use or access.
+
+**Evidence:** `shield-apple/Shield/Map/EventDetailView.swift:295`, `shield-apple/Shield/Components/SourceBadge.swift:32`, `shield-apple/ShieldWidgets/CountryWidgetView.swift:104`, `shield-apple/Shield/Map/EventDetailView.swift:515`. 7 matches: `git grep -nP 'foregroundStyle\(Color\.faint\)' -- 'shield-apple/Shield' 'shield-apple/ShieldWidgets' ':!shield-apple/Shield/Gallery'`.
+
+**Done when:** No text uses Color.faint on panel or raised, or the faint/panel pair in design/tokens.json contrastPairs has min 4.5 and the token check passes.
+
+### UIX-004 · Replace uppercase micro labels with sentence case · M
+
+**Web.** Section headings across the app (Source, Timeline, Events, By type and severity, settings groups), the stat strip's labels and the EVENWATCH wordmark are tiny, tracked and all caps. The new rules ban all-caps eyebrow labels and ask for sentence case on headings. Rule: Typography discipline. Severity: visible.
+
+**Evidence:** `shield-app-web/apps/web/src/features/detail/Eyebrow.tsx:5`, `shield-app-web/apps/web/src/features/countries/Section.tsx:7`, `shield-app-web/apps/web/src/features/monitor/StatStrip.tsx:27`, `shield-app-web/apps/web/src/app/shell/Brand.tsx:4`, `shield-app-web/apps/web/src/features/landing/WorldStrip.tsx:24`. 21 matches: `git grep -nP 'text-micro[^"]*\buppercase\b' -- 'shield-app-web/apps/web/src' ':!*.test.*'`.
+
+**Done when:** The count command prints nothing, and design/tokens.json no longer gives micro an uppercase case.
+
+### UIX-005 · Break up lines that chain two or more middle dots · M
+
+**Web.** The arrival toast ("New · Severe earthquake · M6.1 · Chile"), alert rows and notifications, the phone sheet's one-line stat strip and a region's filter line join three or four parts with middle dots. Rule: Tight, specific copy. Severity: visible.
+
+**Evidence:** `shield-app-web/apps/web/src/domain/eventFacts.ts:258`, `shield-app-web/apps/web/src/features/alerts/AlertRow.tsx:44`, `shield-app-web/apps/web/src/features/alerts/notifications.ts:33`, `shield-app-web/apps/web/src/features/regions/regionWords.ts:49`, `shield-app-web/apps/web/src/features/monitor/StatStrip.tsx:96`.
+
+**Done when:** No string shown to a person holds more than one middle dot.
+
+### UIX-006 · Keep the sheet's search placeholder whole at 320 px · S
+
+**Web.** On a 320 px wide phone the search field in the bottom sheet shares its row with four 44 px buttons, so the word Search is cut off at the field's edge. Seen on the live site; the same layout is on main. Rule: Layout and responsive range. Severity: visible.
+
+**Evidence:** `shield-app-web/apps/web/src/features/search/SearchField.tsx:95`, `shield-app-web/apps/web/src/app/shell/SheetHeader.tsx:48`.
+
+**Done when:** At 320 px the placeholder shows in full, or the field shows only its icon with its accessible name kept.
+
+### UIX-007 · Replace uppercase micro labels with sentence case · M
+
+**iPhone.** Section labels above content are tiny, tracked and all caps (SOURCE, TIMELINE, FORECAST TRACK, TIME, PRIVACY), and the map's status capsule opens with an all-caps EVENWATCH wordmark. The new rules ban all-caps eyebrow labels. Rule: Typography discipline. Severity: visible.
+
+**Evidence:** `shield-apple/Shield/Map/EventDetailView.swift:292`, `shield-apple/Shield/Map/MapScreen.swift:1474`, `shield-apple/Shield/Components/StatStrip.swift:198`, `shield-apple/Shield/Map/SettingsView.swift:18`, `design/tokens.json:237`. 23 matches: `git grep -nP 'textCase\(\.uppercase\)|Text\([a-zA-Z.]+\.uppercased\(\)\)|Text\("[A-Z][A-Z ·/]{3,}"\)' -- 'shield-apple/Shield' 'shield-apple/ShieldWidgets' ':!shield-apple/Shield/Gallery'`.
+
+**Done when:** The count command returns 0 and the micro entry in design/tokens.json no longer says uppercase.
+
+### UIX-008 · Give chips, matrix cells and close buttons a 44 pt hit region · S
+
+**iPhone.** Filter chips and matrix cells are 32 pt high, the country filter chip 28 pt, and the close or dismiss buttons on the event detail, the arrival toast and Ask's undo toast are 28 to 32 pt squares. They are harder to hit than the 44 pt minimum. Rule: Ergonomics and targets. Severity: visible.
+
+**Evidence:** `shield-apple/Shield/Components/FilterChips.swift:83`, `shield-apple/Shield/Map/CountryView.swift:216`, `shield-apple/Shield/Map/EventDetailView.swift:139`, `shield-apple/Shield/Components/NewEventToast.swift:34`, `shield-apple/Shield/Components/TypeSeverityMatrix.swift:106`.
+
+**Done when:** Each of these controls has a content shape of at least 44 by 44 pt (the drawn chip may stay 32), and ShieldUITests asserts the frames as it does for map markers.
+
+### UIX-009 · Name the action on Ask's permission button and onboarding's next button · S
+
+**iPhone.** Ask's permission step offers 'Continue' for sending the question to the AI provider, and onboarding's main button says 'Next' until the last card. Rule: Tight, specific copy. Severity: visible.
+
+**Evidence:** `shield-apple/Shield/Ask/AskPanel.swift:566`, `shield-apple/Shield/Map/OnboardingView.swift:43`.
+
+**Done when:** Neither button reads Continue or Next; each names what happens (for example 'Send question').
+
+### UIX-010 · Break up lines that chain two or more middle dots · M
+
+**iPhone.** The arrival toast ('New · Severe earthquake · M6.1 · Chile'), the front-line headline detail, the heat-detections legend and a source's stale status line join three or four parts with middle dots. Rule: Tight, specific copy. Severity: visible.
+
+**Evidence:** `shield-core/Sources/ShieldCore/EventFacts.swift:320`, `shield-core/Sources/ShieldCore/FrontLine.swift:238`, `shield-apple/Shield/Map/MapScreen.swift:1789`, `shield-core/Sources/ShieldCore/Source.swift:89`, `shield-apple/Shield/Components/StatStrip.swift:52`. 4 matches: `git grep -nP 'joined\(separator: " · "\)' -- 'shield-apple/Shield' 'shield-core/Sources'`.
+
+**Done when:** No user-facing line built in these files shows more than one middle dot; the unit tests that pin these strings are updated.
+
+### UIX-011 · Give the map credit links a 48 dp touch target · S
+
+**Android.** The three licence links in the map credit are single lines of 11 sp text, one space apart, so each is about 15 dp tall and a finger can easily hit the wrong one or miss. Rule: Ergonomics and targets. Severity: visible.
+
+**Evidence:** `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/MapCredit.kt:46`, `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/MapCredit.kt:54`, `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/MapCredit.kt:36`.
+
+**Done when:** Every tappable part of the credit has touch bounds of at least 48 by 48 dp (for example the credit is one 48 dp target that opens the three links), checked by a Compose test on the node's touch bounds.
+
+### UIX-012 · Show load failure, stale data and offline on the monitor screen · L
+
+**Android.** The screen draws an empty map whatever the state: a failed load, old data or a lost connection look the same as no events, and there is no retry. Rule: Offline states. Severity: visible.
+
+**Evidence:** `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/MonitorScreen.kt:23`, `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/state/MonitorState.kt:18`, `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/state/MonitorState.kt:44`. See also A2 2b.
+
+**Done when:** MonitorScreen reads MonitorState and shows, with screenshot tests for each: loading, a failed first load with Retry, stale or offline data with the time of the last load while the markers stay, and no events in view.
+
+### UIX-013 · Drop the monospace font on the country code · S
+
+**Web.** The ISO code beside a country's name is set in a monospace font, on a label that is not for developers. Rule: Typography discipline. Severity: tokens and consistency.
+
+**Evidence:** `shield-app-web/apps/web/src/features/countries/CountryHeader.tsx:49`, `shield-app-web/apps/web/src/features/regions/CountryChoice.tsx:33`. 2 matches: `git grep -nP '(?<!-)font-mono' -- 'shield-app-web/apps/web/src' ':!*.test.*' ':!*ShortcutsHelp.tsx' ':!*SettingsView.tsx'`.
+
+**Done when:** font-mono is left only on keyboard keys and the build label.
+
+### UIX-014 · Use one radius for buttons of the same rank · S
+
+**Web.** Filled primary buttons are 8 px cornered in the shared Button and on the landing page, 12 px in Ask and fully round in Saved regions; outlined buttons vary the same way. Rule: No starter-kit look. Severity: tokens and consistency.
+
+**Evidence:** `shield-app-web/apps/web/src/components/ui/button.tsx:9`, `shield-app-web/apps/web/src/features/ask/AskComposer.tsx:105`, `shield-app-web/apps/web/src/features/regions/RegionEditor.tsx:14`, `shield-app-web/apps/web/src/features/countries/CountryEvents.tsx:47`.
+
+**Done when:** Every primary and secondary button takes its radius from the shared Button, or from one named interactive radius.
+
+### UIX-015 · Move arbitrary sizes, the off-scale radius and the hand-set tracking to tokens · M
+
+**Web.** A few components size things with raw pixel values, one legend uses Tailwind's own 2xl radius instead of a token, and 15 labels override the micro style's tracking by hand. Rule: Tokens only. Severity: tokens and consistency.
+
+**Evidence:** `shield-app-web/apps/web/src/features/detections/DetectionLegend.tsx:27`, `shield-app-web/apps/web/src/features/frontLine/FrontLegend.tsx:28`, `shield-app-web/apps/web/src/features/detail/RevisionTimeline.tsx:33`, `shield-app-web/apps/web/src/features/replay/ReplayBar.tsx:250`, `shield-app-web/apps/web/src/features/detail/Eyebrow.tsx:5`. 30 matches: `git grep -nP '\b(w|h|size|mt|rounded)-\[[0-9.]+px\]|rounded-2xl|tracking-\[0\.08em\]' -- 'shield-app-web/apps/web/src' ':!*.test.*'`.
+
+**Done when:** The count command prints nothing, apart from sizes kept in one named constant file.
+
+### UIX-016 · Cap or window the lists that can reach hundreds of rows · M
+
+**Web.** A saved region asks for up to 2,000 events and the alert list keeps up to 500, and both are rendered whole, as is the monitor's list. On a busy region that is thousands of DOM nodes in the sheet. Rule: Full state coverage. Severity: tokens and consistency.
+
+**Evidence:** `shield-app-web/apps/web/src/domain/regions.ts:64`, `shield-app-web/apps/web/src/features/regions/RegionEvents.tsx:41`, `shield-app-web/apps/web/src/features/events/EventList.tsx:19`, `shield-app-web/apps/web/src/features/alerts/alertStore.ts:19`.
+
+**Done when:** A list of 500 or more rows renders only the rows near the viewport, or shows a first page with a way to see more.
+
+### UIX-017 · Drop the monospaced font on the country code · S
+
+**iPhone.** The ISO code beside the country name is set in SF Mono, a monospace font on a label that is not for developers. Rule: Typography discipline. Severity: tokens and consistency.
+
+**Evidence:** `shield-apple/Shield/Map/CountryView.swift:43`. 1 matches: `git grep -nP '\.monospaced\(\)' -- 'shield-apple/Shield' 'shield-apple/ShieldWidgets' ':!shield-apple/Shield/Gallery'`.
+
+**Done when:** The count command returns 0.
+
+### UIX-018 · Move literal paddings and spacings to space tokens · S
+
+**iPhone.** Seventeen views pad or space by raw numbers (2, 3, 5, 6 pt) that are not on the 4 pt token grid, so they drift from ShieldSpace. Rule: Tokens only. Severity: tokens and consistency.
+
+**Evidence:** `shield-apple/Shield/Components/KindChip.swift:20`, `shield-apple/Shield/Components/FilterChips.swift:47`, `shield-apple/Shield/Map/EventDetailView.swift:547`, `shield-apple/Shield/Map/MapSearch.swift:278`. 17 matches: `git grep -nP '\.padding\((\.[a-z]+, )?[0-9.]+\)|spacing: [1-9][0-9]*[,)]|cornerRadius: [0-9]+' -- 'shield-apple/Shield' 'shield-apple/ShieldWidgets' ':!*Tokens.gen.swift' ':!shield-apple/Shield/Gallery'`.
+
+**Done when:** The count command returns 0, with any new half-step added to design/tokens.json rather than written in a view.
+
+### UIX-019 · Size in-text icons with text styles, not fixed points · M
+
+**iPhone.** Icons inside rows and buttons (chip close marks, the detail's close and link icons, legend and layer icons) use fixed point sizes, so they stay small while the text beside them grows with Dynamic Type. Map markers are a fair exception. Rule: Dynamic Type. Severity: tokens and consistency.
+
+**Evidence:** `shield-apple/Shield/Map/EventDetailView.swift:457`, `shield-apple/Shield/Components/FilterChips.swift:62`, `shield-apple/Shield/Map/FilterSheet.swift:85`, `shield-apple/Shield/Map/MapScreen.swift:1821`. 30 matches: `git grep -nP '\.font\(\.system\(size' -- 'shield-apple/Shield' ':!shield-apple/Shield/Gallery'`.
+
+**Done when:** Icons outside map markers use a ShieldFont style or imageScale, and the count command lists only marker views.
+
+### UIX-020 · Take the eyebrow tracking and weight out of the micro text style · S
+
+**Android.** The micro style is still defined as the all-caps eyebrow (semibold, +0.9 sp tracking), so its only user overrides it by hand and Material's labelSmall inherits the eyebrow spacing. Rule: Typography discipline. Severity: tokens and consistency.
+
+**Evidence:** `design/tokens.json:237`, `shield-android/feature/monitor/src/main/kotlin/com/fernandocorreia/shield/feature/monitor/MapCredit.kt:46`, `shield-android/core/designsystem/src/main/kotlin/com/fernandocorreia/shield/core/designsystem/ShieldTheme.kt:52`.
+
+**Done when:** design/tokens.json defines the 11 sp style without uppercase or tracking, Tokens.gen.kt is generated again, and MapCredit uses the style with no copy(...) override.
+
+### UIX-021 · Make CI enforce the UI rules · M
+
+**Web.** The default palette is already off and axe already runs, but nothing checks narrow screens, arbitrary values or control edges. Rule: self-check. Severity: tokens and consistency.
+
+**Done when:** an e2e run at 320 px fails on horizontal overflow, lint fails on arbitrary Tailwind values and on `uppercase` or `font-mono` outside an allow list, and `contrastPairs` in `design/tokens.json` covers control edges at 3 and every text pair at 4.5.
+
+### UIX-022 · Make CI enforce the UI rules · M
+
+**iPhone.** No test catches small targets, low contrast or clipped text yet. Rule: self-check. Severity: tokens and consistency.
+
+**Done when:** a UI test calls `performAccessibilityAudit(for: [.hitRegion, .contrast, .dynamicType])` on the root screen of every tab and passes in CI. Each exception names the element and the reason.
+
+### UIX-023 · Make CI enforce the UI rules · M
+
+**Android.** No test catches small targets, low contrast or missing labels yet. Rule: self-check. Severity: tokens and consistency.
+
+**Done when:** Compose tests run the Accessibility Test Framework checks on every main screen in CI (target size, contrast, labels), and those screens have a golden at font scale 2. Each exception names the element and the reason.
+
+### UIX-024 · Decide whether the iPhone app gets a tab bar · OPEN, owner
+
+**iPhone.** The rules ask for a tab bar with 3 to 5 destinations. Evenwatch has one map with a permanent sheet, and opens Saved, Alerts, Sources and Settings from buttons. Changing that is a new structure, so nothing was changed in `DESIGN.md`.
+
+**Done when:** the owner has chosen, and `DESIGN.md` §8 records it: a tab bar, or the map and sheet as a dated exception.
+
+### UIX-025 · Decide how faded stale and resolved markers may be · OPEN, owner
+
+**All platforms.** These markers drop to 45% opacity, which computes to 1.9 to 2.9:1 against the map, under the 3:1 the rules ask of icons. The fade is also what says "old".
+
+**Done when:** the owner has chosen: a stronger fade level that reaches 3:1, or the fade as a dated exception because the clock and check badges carry the meaning.
+
+
 ## 9. Verification
 
 - **Backend:** `make test` covers adapter fixture tests, severity table tests, sqlc/store tests against PostGIS (`TEST_DATABASE_URL`), the SSE hub test and the routes ⊆ spec test. `make lint` + `sqlc diff` clean.
